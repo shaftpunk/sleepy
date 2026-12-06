@@ -281,7 +281,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: min(100%, clamp(90px, 14svh, 136px));
+    width: min(100%, clamp(128px, calc(100svh - 525px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 198px));
     aspect-ratio: 1;
     border-radius: 50%;
     background: radial-gradient(ellipse at 50% 30%, var(--hero-top), var(--hero-bottom) 80%);
@@ -292,6 +292,11 @@
     height: 70%;
   }
   & .home-current[data-forecast="true"] :is(.home-awake-summary, p) { margin-block: 2px 0; }
+  & .home-current[data-forecast="true"] + .home-quick-actions { margin-top: 4px; }
+  @media (max-height: 700px) {
+    & .home-minimal:has(.home-current[data-forecast="true"]) { row-gap: 6px; }
+    & .home-current[data-forecast="true"] + .home-quick-actions { margin-top: 0; }
+  }
   & .home-current[data-sleeping="true"] {
     --orb-cycle: 7.5s;
     --fox-width: 96%;
@@ -391,7 +396,7 @@
     color: var(--text-secondary);
   }
   & .home-awake-duration { font-weight: 600; font-variant-numeric: tabular-nums; }
-  & .home-current h2 { margin-top: 4px; font-size: 1rem; font-weight: 550; }
+  & .home-current h2:not(.home-window-underway) { margin-top: 4px; font-size: 1rem; font-weight: 550; }
   & .home-current .home-current-value {
     font-size: clamp(1.625rem, 7.6vw, 2.375rem);
     font-weight: 750;

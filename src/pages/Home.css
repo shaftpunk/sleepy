@@ -41,7 +41,29 @@
 .home-orb-visual { display: contents; }
 .home-current .home-preparation { max-width: 34ch; font-size: .8125rem; }
 .home-current .home-onset-range { font-size: .875rem; }
-.home-window-underway { font-size: 1.125rem; font-weight: 650; }
+.home-current h2.home-window-underway {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  margin: 3px 0 0;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--lavender-soft, var(--control-bg));
+  color: var(--lavender-ink, var(--ui-text));
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.home-window-underway svg {
+  flex: 0 0 1em;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
 .home-current .home-current-value {
   font-size: clamp(1.75rem, 8vw, 2.5rem);
   font-weight: 650;
@@ -124,6 +146,11 @@ button.home-recent-row { cursor: pointer; }
 }
 .home-recent-value span { color: var(--ui-muted); }
 .home-minimal :is(button, select):focus-visible {
+  outline: 2px solid var(--focus-ring, currentColor);
+  outline-offset: 2px;
+}
+.home-current[data-forecast="true"] .forecast-trigger:focus-visible { outline: none; }
+.home-current[data-forecast="true"]:has(.forecast-trigger:focus-visible) h2 {
   outline: 2px solid var(--focus-ring, currentColor);
   outline-offset: 2px;
 }

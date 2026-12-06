@@ -257,19 +257,24 @@ function HomeActivity() {
         <span className="home-awake-label">{t("home.awakeFor")}</span>
         <strong className="home-awake-duration">{formatHomeDuration(Math.floor(Math.max(0, now - Date.parse(completedSleepEnd)) / 60000), lang)}</strong>
       </div>}
-      <h2 id="home-current-title">{t(activeSleep ? (isDefault ? "home.sleepingFor" : "common.sleeping") :
-        forecast?.phase === "upcoming" && !loading ? "home.nextSleepIn" : "home.nextSleepTitle")}</h2>
+      {!loading && forecast?.phase === "underway" ? (
+        <h2 id="home-current-title" className="home-window-underway">
+          <SleepyIcon name="sleep" />
+          {t("home.nextSleepUnderway")}
+        </h2>
+      ) : (
+        <h2 id="home-current-title">{t(activeSleep ? (isDefault ? "home.sleepingFor" : "common.sleeping") :
+          forecast?.phase === "upcoming" && !loading ? "home.nextSleepIn" : "home.nextSleepTitle")}</h2>
+      )}
       {loading ? <p>{t("common.loading")}</p> : activeSleep ? <>
         <p className="home-current-value">{formatHomeDuration(Math.floor(Math.max(0, now - Date.parse(activeSleep.starttime)) / 60000), lang)}</p>
         <button type="button" className="home-started" onClick={() => setEditingSleep(activeSleep)}>
           {t("home.startedAt", { time: clock(Date.parse(activeSleep.starttime)) })} <SleepyIcon name="edit" />
         </button>
       </> : forecast ? <>
-        <p className={forecast.phase === "upcoming" ? "home-current-value" : "home-window-underway"}>
-          {forecast.phase === "upcoming" ? t("home.nextSleepMinutes", { minutes: forecast.minutes }) : t("home.nextSleepUnderway")}
-        </p>
+        {forecast.phase === "upcoming" && <p className="home-current-value">{t("home.nextSleepMinutes", { minutes: forecast.minutes })}</p>}
         <p className="home-onset-range">{t("home.estimatedOnset", { range: `${clock(forecast.opensAt)}–${clock(forecast.expiresAt)}` })}</p>
-        {forecast.preparing && <p className="home-preparation">{t("home.sleepPreparation")}</p>}
+        {forecast.phase === "upcoming" && forecast.preparing && <p className="home-preparation">{t("home.sleepPreparation")}</p>}
       </> : <p>{t(windowEstimate && windowEstimate.phase === "expired" ? "home.nextSleepExpired" : "home.nextSleepLearning")}</p>}
       {!loading && !activeSleep && !active && <button type="button" className="forecast-trigger" aria-haspopup="dialog"
         aria-label={t("care.forecast")} onClick={() => setForecastOpen(true)} />}

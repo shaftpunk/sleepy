@@ -228,7 +228,7 @@ const en = {
     nextSleepIn: "Next sleep in",
     nextSleepMinutes: "{{minutes}} min",
     estimatedOnset: "Estimated onset: {{range}}",
-    nextSleepUnderway: "Sleep window underway",
+    nextSleepUnderway: "Sleep window is open",
     nextSleepExpired: "Estimated sleep window has passed.",
     sleepPreparation: "Consider starting the sleep routine if you’re seeing sleepy cues.",
     nextSleepBetween: "Likely asleep between",

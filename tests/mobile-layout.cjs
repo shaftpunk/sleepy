@@ -998,16 +998,30 @@ async function main() {
         }
         await checkMarkers();
         await check('minimal-home-forecast', true);
+        if (skin === 'default') {
+          const [ring, foxWidth, foxHeight] = await home.locator('.home-orb-visual').evaluate(orb => {
+            const fox = orb.querySelector('.home-current-animal');
+            return [orb.offsetWidth, fox.offsetWidth, fox.offsetHeight];
+          });
+          console.log(`${context} forecast ring ${ring}px, fox image box ${foxWidth} × ${foxHeight}px`);
+          if (width === 390 && height === 844) assert.ok(ring >= 180 && ring <= 210);
+        }
         await home.locator('.forecast-trigger').focus();
         await page.keyboard.press('Enter');
         await page.getByRole('dialog').waitFor();
         await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await home.locator('.forecast-trigger').evaluate(trigger => trigger.blur());
         const minutesToOpening = parseInt(await countdown.innerText(), 10);
         await page.clock.fastForward(minutesToOpening * 60000 + 1000);
         await page.evaluate(() => document.dispatchEvent(new Event('resume')));
         await home.locator('.home-window-underway').waitFor();
+        assert.equal(await home.locator('.home-window-underway').innerText(),
+          lang === 'en' ? 'Sleep window is open' : 'Søvnvinduet er i gang');
+        assert.equal(await home.locator('.home-window-underway svg').count(), 1);
         assert.equal(await range.innerText(), estimatedOnset);
         assert.equal(await countdown.count(), 0);
+        await check('minimal-home-window-open', true);
         if (width === 320 && skin === 'default') {
           await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Home does not overflow horizontally at 200% text');
@@ -1022,6 +1036,10 @@ async function main() {
           await cdp.detach();
           await page.setViewportSize({ width, height });
         }
+        await page.clock.fastForward(3 * 60 * 60000);
+        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
+        await home.getByText(lang === 'en' ? 'Estimated sleep window has passed.' : 'Det forventede søvnvinduet er over.').waitFor();
+        assert.equal(await home.locator('.home-window-underway').count(), 0);
         await visit('/', 'empty');
         await page.waitForFunction(() => !document.querySelector('.sleep-action').disabled);
         assert.equal(await home.locator('button.home-recent-row').count(), 0);
