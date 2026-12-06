@@ -438,15 +438,6 @@
   }
   & .home-quick-actions .home-change-time > svg { display: block; }
   & .home-recent h2 { font-size: 1rem; font-weight: 700; }
-  & .home-recent-row {
-    grid-template-columns: 18px minmax(3.25rem, 1fr) minmax(0, 2.4fr);
-    gap: 6px;
-    border-color: color-mix(in srgb, var(--separator) 45%, transparent);
-  }
-  & .home-recent-value { justify-content: flex-end; }
-  & .home-recent-row > span:last-child { text-align: end; }
-  & .home-recent-icon { display: block; width: 16px; height: 16px; color: var(--lavender); }
-  & .home-recent-row > svg:last-child { display: none; }
 
   & .log-page { gap: 18px; }
   & .log-header-actions > button, & .log-date button, & .log-date-picker {
@@ -509,7 +500,7 @@
   stroke-linejoin: round;
 }
 
-:root[data-visual-theme="default"] [data-theme] :is(.home-baby-avatar svg, .home-baby-chevron, .home-recent-icon) {
+:root[data-visual-theme="default"] [data-theme] :is(.home-baby-avatar svg, .home-baby-chevron) {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;

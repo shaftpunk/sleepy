@@ -225,6 +225,8 @@ const en = {
     deleteDiaper: "Delete diaper change",
     mostLikely: "Most likely {{time}}",
     nextSleepTitle: "Next Sleep",
+    recordedSleepDuration: "Recorded duration",
+    recordedSleepNote: "Sleep note",
     nextSleepIn: "Next sleep in",
     nextSleepMinutes: "{{minutes}} min",
     estimatedOnset: "Estimated onset: {{range}}",

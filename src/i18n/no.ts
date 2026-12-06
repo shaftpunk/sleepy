@@ -224,6 +224,8 @@ const no = {
     deleteDiaper: "Slett bleieskift",
     mostLikely: "Mest sannsynlig {{time}}",
     nextSleepTitle: "Neste søvn",
+    recordedSleepDuration: "Registrert varighet",
+    recordedSleepNote: "Søvnnotat",
     nextSleepIn: "Neste søvn om",
     nextSleepMinutes: "{{minutes}} min",
     estimatedOnset: "Forventet innsovning {{range}}",

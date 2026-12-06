@@ -59,7 +59,12 @@ function mock(url) {
       if(babyId!=='baby')return [];
       if(limit===1){
         if(new URLSearchParams(location.search).has('empty'))return [];
-        return [window.__savedDiaper||{id:'both',type:'both',baby_id:babyId,changed_at:${process.argv.includes('--minimal-home') ? 'new Date(Date.now()-900000).toISOString()' : "'2026-11-21T11:00:00Z'"}}];
+        const query = new URLSearchParams(location.search);
+        const type = query.get('recent-diaper') || 'both';
+        const changedAt = query.get('recent-order') === 'diaper' ? '2026-11-16T07:00:00Z' :
+          query.has('recent-order') ? '2026-11-16T06:10:00Z' :
+          ${process.argv.includes('--minimal-home') ? 'new Date(Date.now()-900000).toISOString()' : "'2026-11-21T11:00:00Z'"};
+        return [window.__savedDiaper||{id:type,type,baby_id:babyId,changed_at:changedAt}];
       }
       return [...rows.map(([id,time,baby_id])=>({id,type:id,baby_id,changed_at:'2026-11-21T'+time+':00Z'})),
         {id:'yesterday',type:'wet',baby_id:'baby',changed_at:'2026-11-20T18:00:00Z'}];
@@ -86,6 +91,7 @@ function mock(url) {
     }
     if(p.has('home-fixture')&&!p.has('empty')){sleeps.splice(0,sleeps.length,...Array.from({length:24},(_,i)=>({...sleeps[0],id:'history-'+i,baby_id:'baby',starttime:iso(now-(63+i*120)*60000),endtime:iso(now-(18+i*120)*60000),durationminutes:45,sleep_type:'sleep',rate:'4.8',deleted_at:null})));}
     if(p.has('last-slept-fixture')&&sleeps[0])Object.assign(sleeps[0],{starttime:iso(now-223*60000),endtime:iso(now-151*60000),durationminutes:72});
+    if(p.has('recent-variant')&&sleeps[0])Object.assign(sleeps[0],{starttime:'2026-11-15T22:45:00Z',endtime:'2026-11-16T06:20:00Z',durationminutes:null,note:null});
     export const getActiveSleep=async()=>window.__homeActive!==undefined?window.__homeActive:p.has('active')?{...sleeps[0],id:'active',baby_id:'baby',sleep_type:'sleep',starttime:p.has('wave-fixture')||p.has('home-fixture')||p.has('last-slept-fixture')?iso(now-42*60000):sleeps[0].starttime,endtime:null}:null,
     getLastCompletedSleep=async()=>window.__homeLast||(p.has('hold-room')?{...sleeps[0],endtime:iso(now-2*3600000)}:sleeps[0])||null,getRecentSleeps=async()=>sleeps.slice(0,8),getAllSleeps=async()=>sleeps,getSleepsFromDate=async()=>sleeps,getSleepsOverlappingPeriod=async(id,from,to)=>(p.has("insights-fixture")&&(window.__insightsReads=(window.__insightsReads||0)+1),p.has("log-fixture")?[...sleeps,{...sleeps[0],id:"overnight",starttime:"2026-11-20T22:40:00.000Z",endtime:"2026-11-21T00:20:00.000Z",durationminutes:100},{...sleeps[0],id:"active",starttime:window.__logActiveStart??"2026-11-21T17:00:00.000Z",endtime:null}].filter(row=>row.baby_id===id&&row.starttime<to&&(!row.endtime||row.endtime>from)):window.__waveRows??sleeps);
     export async function startSleep(babyId,minutes=0,created){if(!p.has('home-actions'))return blocked();(window.__sleepActions??=[]).push({kind:'start',minutes});if(p.has('action-error'))return blocked();await new Promise(r=>setTimeout(r,100));window.__homeActive={...sleeps[0],id:'started',baby_id:babyId,starttime:iso(Date.now()-minutes*60000),endtime:null};created?.(window.__homeActive);return window.__homeActive;}
@@ -98,7 +104,7 @@ function mock(url) {
     export async function splitSleep(id,at){if(!p.has("log-fixture"))return blocked();const row=sleeps.find(row=>row.id===id);sleeps.push({...row,id:id+"-split",starttime:at});row.endtime=at;}
     export async function createManualSleep(row){if(!p.has("log-fixture"))return blocked();sleeps.push({...row,id:"new-sleep"});}`;
   if(url.endsWith('/sleepEstimateService.ts')&&process.argv.includes('--home-only'))return params+`export const getActiveSleepEstimate=async sleep=>({classification:p.get('classification')||'SHORT_SLEEP_LIKE',estimatedWakeTime:!p.has('classification')||p.get('classification')==='SHORT_SLEEP_LIKE'?new Date(Date.parse(sleep.starttime)+57*60000).toISOString():null}),sleepEstimateHistoryRevision=()=>0,subscribeSleepEstimateHistory=()=>()=>{},publishSleepEstimateHistory=()=>{};`;
-  if (url === '/src/services/feedService.ts') return records + failure + `if(p.has("log-fixture"))window.__logFeeds=feeds;export async function countFeedsBetween(...args){window.__feedCountQuery=args;return p.has("empty")?0:4;} export const getLastFeed=async()=>feeds[0]||null,getRecentFeeds=async()=>feeds,getFeedsFromDate=async()=>feeds,getFeedsBetween=async(id,from,to)=>feeds.filter(row=>row.baby_id===id&&row.starttime>=from&&row.starttime<to);export async function createFeed(row){if(!p.has("log-fixture"))return blocked();feeds.push({...row,id:"new-feed"});}
+  if (url === '/src/services/feedService.ts') return records + failure + `if(p.has("log-fixture"))window.__logFeeds=feeds;if(p.has("recent-variant")&&feeds[0])Object.assign(feeds[0],{feedtype:p.get("recent-variant"),amountml:null,side:null,note:null,starttime:"2026-11-16T06:00:00Z"});export async function countFeedsBetween(...args){window.__feedCountQuery=args;return p.has("empty")?0:4;} export const getLastFeed=async()=>feeds[0]||null,getRecentFeeds=async()=>feeds,getFeedsFromDate=async()=>feeds,getFeedsBetween=async(id,from,to)=>feeds.filter(row=>row.baby_id===id&&row.starttime>=from&&row.starttime<to);export async function createFeed(row){if(!p.has("log-fixture"))return blocked();feeds.push({...row,id:"new-feed"});}
 export async function updateFeed(id,row){if(!p.has("log-fixture"))return blocked();Object.assign(feeds.find(record=>record.id===id),row);}
 export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();feeds.splice(feeds.findIndex(row=>row.id===id),1);}`;
   if (url.endsWith('/sleepRealtime.ts')) return `export const subscribeToSleepChanges=()=>()=>{};`;
@@ -573,7 +579,7 @@ async function main() {
       }
       if(process.argv.includes('--home-refinement')){
         await visit('/','home-fixture&long');
-        await page.locator('button.home-recent-row').first().click();
+        await page.locator('.home-recent-list [data-kind="sleep"] .home-recent-row').click();
         assert.equal(await page.locator('input[type=datetime-local]').count(),2);
         await page.keyboard.press('Escape');
         await visit('/','home-fixture&active&long&home-refinement');
@@ -950,17 +956,40 @@ async function main() {
         }
         await checkOrb(false);
         assert.equal(await home.locator('.home-recent-row').count(), 3);
+        const recent = home.locator('.home-recent-list');
+        assert.deepEqual(await recent.getByRole('listitem').evaluateAll(items => items.map(item => item.dataset.kind)),
+          ['feed', 'diaper', 'sleep']);
+        assert.ok(await recent.getByRole('button').evaluateAll(rows =>
+          rows.every(row => row.offsetHeight >= 44 && row.querySelector('.home-recent-icon').offsetWidth === 40)));
+        assert.ok(await recent.locator('time[datetime]').count() === 3);
+        assert.match(await recent.locator('[data-kind="feed"] .home-recent-detail').innerText(), /120 ml/);
         assert.equal(await home.locator('.sleep-wave, .home-today, .family-message-card').count(), 0);
         assert.deepEqual(await home.locator('.home-quick-actions :is(.secondary-button,.sleep-action)').allTextContents(),
           lang === 'en' ? ['Diaper', 'Feed', 'Sleep'] : ['Bleie', 'Mating', 'S\u00f8vn']);
         if (width >= 375) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'awake Home fits the viewport');
-        for (const row of [0, 1, 2]) {
-          const edit = home.locator('button.home-recent-row').nth(row);
-          await edit.click();
-          await page.locator('[role="dialog"]').waitFor();
+        for (const kind of ['feed', 'diaper', 'sleep']) {
+          const edit = recent.locator(`[data-kind="${kind}"] button`);
+          await edit.focus();
+          await page.keyboard.press('Enter');
+          const dialog = page.getByRole('dialog');
+          await dialog.waitFor();
+          assert.equal(await dialog.locator('input[type="datetime-local"]').count(), kind === 'sleep' ? 2 : 1);
+          if (kind === 'sleep') {
+            assert.match(await dialog.locator('.home-sleep-record-details').innerText(), /10 h|10 t/);
+            assert.equal(await dialog.locator('.home-sleep-record-details dd').count(), 2);
+          } else if (kind === 'feed') {
+            assert.equal(await dialog.locator('textarea').inputValue(), 'A synthetic feeding note');
+          } else {
+            assert.equal(await dialog.locator('[aria-pressed="true"]').count(), 1);
+          }
           await page.keyboard.press('Escape');
-          await page.locator('[role="dialog"]').waitFor({ state: 'hidden' });
+          await dialog.waitFor({ state: 'hidden' });
+          await edit.evaluate(row => {
+            if (document.activeElement !== row) throw Error('Recent activity row did not regain focus');
+          });
         }
+        await recent.getByRole('button').last().evaluate(row => row.blur());
+        await check('recent-activity', true);
         await home.locator('.sleep-action').click();
         await home.locator('.home-started').waitFor();
         await checkOrb(true);
@@ -1043,11 +1072,42 @@ async function main() {
         await visit('/', 'empty');
         await page.waitForFunction(() => !document.querySelector('.sleep-action').disabled);
         assert.equal(await home.locator('button.home-recent-row').count(), 0);
+        await home.locator('.home-recent-empty').waitFor();
+        assert.equal(await home.locator('.home-recent-empty').innerText(),
+          lang === 'en' ? 'No activity recorded' : 'Ingen aktivitet registrert');
         assert.equal(await home.locator('.home-current-value').count(), 0);
         assert.equal(await home.locator('.home-awake-duration').count(), 0);
         assert.equal(await home.locator('.home-orb-markers').count(), 0);
         await checkNowMarker();
         await check('minimal-home');
+        const feedingType = ({ 320: 'bottle', 375: 'breast', 390: 'food', 430: 'breast' })[width];
+        const diaperType = ({ 320: 'wet', 375: 'dirty', 390: 'dry', 430: 'both' })[width];
+        const newestKind = lang === 'en' ? 'diaper' : 'sleep';
+        await visit('/', `recent-variant=${feedingType}&recent-diaper=${diaperType}&recent-order=${newestKind}`);
+        const variant = home.locator('.home-recent-list');
+        await variant.locator('[data-kind="diaper"] .home-recent-row').waitFor();
+        const variantSleep = variant.locator('[data-kind="sleep"] .home-recent-row');
+        assert.deepEqual(await variant.getByRole('listitem').evaluateAll(items => items.map(item => item.dataset.kind)),
+          newestKind === 'diaper' ? ['diaper', 'sleep', 'feed'] : ['sleep', 'diaper', 'feed']);
+        assert.match(await variantSleep.innerText(), /7 [ht] 35 min/);
+        const rangeLabel = variantSleep.locator('.home-recent-range');
+        assert.equal(await rangeLabel.innerText(), '23:45–07:20');
+        assert.ok(await rangeLabel.evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const fragments = [...range.getClientRects()];
+          const row = element.closest('button').getBoundingClientRect();
+          return fragments.length > 0 && fragments.every(rect =>
+            rect.top === fragments[0].top && rect.left >= row.left && rect.right <= row.right);
+        }), 'overnight clocks stay on one line and within the row');
+        assert.doesNotMatch(await variant.locator('[data-kind="feed"] .home-recent-detail').innerText(), /\bml\b|·/);
+        await check('recent-activity-midnight', true);
+        await variantSleep.click();
+        const variantDetails = page.locator('.home-sleep-record-details dd');
+        await variantDetails.first().waitFor();
+        assert.equal(await variantDetails.count(), 1);
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
         await visit('/settings/notifications/sound', 'active&sound=listening');
         await page.locator('.sound-settings .home-sound-controls > summary').click();
         await page.locator('.sound-settings .sound-panel').waitFor();

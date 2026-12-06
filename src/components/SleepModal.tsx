@@ -17,6 +17,7 @@ type Props = {
   sleep?: SleepRecord | null;
   allowDelete?: boolean;
   activeDetails?: ReactNode;
+  completedDetails?: ReactNode;
   initialTime?: Date;
   onSplit?: () => void;
   onResume?: () => Promise<void>;
@@ -37,6 +38,7 @@ export default function SleepModal({
   sleep,
   allowDelete,
   activeDetails,
+  completedDetails,
   initialTime,
   onSplit,
   onResume,
@@ -279,6 +281,7 @@ export default function SleepModal({
         </>}
 
         {active && activeDetails}
+        {sleep && !active && completedDetails}
         {sleep?.endtime && !sleep.deleted_at && <SleepSoundActivity key={sleep.id} sleep={sleep} />}
 
         {error && (

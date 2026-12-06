@@ -19,9 +19,9 @@ import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { computeNextFeedSide } from "../analytics/home";
 import { useNextSleepPrediction } from "../hooks/useNextSleepPrediction";
 import { getNextSleepWindow } from "../analytics/nextSleep";
-import { feedTypeLabel, formatClock, formatSleepRange, sideLabel } from "../lib/format";
+import { feedTypeLabel, formatClock, formatSleepRange, sameDay, sideLabel } from "../lib/format";
 import { formatHomeDuration } from "../lib/homePresentation";
-import { useTranslation } from "../i18n";
+import { LOCALES, useTranslation } from "../i18n";
 import "./SleepButton.css";
 import "./Home.css";
 
@@ -153,7 +153,7 @@ function HomeActivity() {
     const typeLabel = feedTypeLabel(feed.feedtype, lang);
 
     if (feed.feedtype === "bottle") {
-      return feed.amountml !== null ? `${typeLabel} \u00b7 ${feed.amountml} ml` : typeLabel;
+      return feed.amountml != null ? `${typeLabel} \u00b7 ${feed.amountml} ml` : typeLabel;
     }
 
     if (feed.feedtype === "breast") {
@@ -166,6 +166,44 @@ function HomeActivity() {
 
   const completedSleepEnd = lastSleep?.endtime;
   const clock = (timestamp: number) => formatClock(timestamp, lang);
+  const recentSleep = lastSleep && completedSleepEnd ? {
+    record: lastSleep,
+    timestamp: completedSleepEnd,
+    start: Date.parse(lastSleep.starttime),
+    end: Date.parse(completedSleepEnd),
+  } : null;
+  const recentSleepDuration = recentSleep
+    ? formatHomeDuration(recentSleep.record.durationminutes ?? (recentSleep.end - recentSleep.start) / 60000, lang)
+    : null;
+  const recentRows: RecentRowProps[] = [];
+  if (recentSleep) {
+    const endsToday = sameDay(recentSleep.end, now);
+    const crossesMidnight = !sameDay(recentSleep.start, recentSleep.end);
+    const offsetChanges = new Date(recentSleep.start).getTimezoneOffset() !== new Date(recentSleep.end).getTimezoneOffset();
+    const day = endsToday ? "" : new Intl.DateTimeFormat(LOCALES[lang], { day: "numeric", month: "short" }).format(recentSleep.end);
+    recentRows.push({
+      kind: "sleep", label: t("common.sleep"), editLabel: t("sleep.editTitle"),
+      timestamp: recentSleep.timestamp, time: [day, clock(recentSleep.end)].filter(Boolean).join(" "),
+      detail: <>
+        {recentSleepDuration}
+        {offsetChanges ? <> · {formatSleepRange(recentSleep.start, recentSleep.end, now, lang)}</> :
+          (crossesMidnight || !endsToday) && <> · <span className="home-recent-range">{clock(recentSleep.start)}–{clock(recentSleep.end)}</span></>}
+      </>,
+      onEdit: () => setEditingSleep(recentSleep.record),
+    });
+  }
+  if (lastFeed) recentRows.push({
+    kind: "feed", label: t("diaper.feed"), editLabel: t("feeding.editTitle"),
+    timestamp: lastFeed.starttime, time: clock(Date.parse(lastFeed.starttime)), detail: feedDescription(lastFeed),
+    onEdit: () => setFeedEditor({ feed: lastFeed }),
+  });
+  if (lastDiaper) recentRows.push({
+    kind: "diaper", label: t("diaper.label"), editLabel: t("diaper.edit"), timestamp: lastDiaper.changed_at,
+    time: clock(Date.parse(lastDiaper.changed_at)),
+    detail: t(lastDiaper.type === "both" ? "diaper.historyBoth" : `diaper.${lastDiaper.type}`),
+    onEdit: () => openDiaper(lastDiaper),
+  });
+  recentRows.sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
 
   const sleepActionBusy = useRef(false);
   async function handleSleep(minutesAgo = 0): Promise<boolean> {
@@ -309,24 +347,19 @@ function HomeActivity() {
 
     <section className="home-recent" aria-labelledby="home-recent-title">
       <h2 id="home-recent-title">{t("common.recent")}</h2>
-      <RecentRow kind="sleep" label={t("common.sleep")} editLabel={t("sleep.editTitle")} onEdit={lastSleep && completedSleepEnd ? () => setEditingSleep(lastSleep) : undefined}>
-        {lastSleep && completedSleepEnd && <>
-          <strong>{formatSleepRange(Date.parse(lastSleep.starttime), Date.parse(completedSleepEnd), now, lang)}</strong>
-          <span>{formatHomeDuration(lastSleep.durationminutes ?? (Date.parse(completedSleepEnd) - Date.parse(lastSleep.starttime)) / 60000, lang)}</span>
-        </>}
-      </RecentRow>
-      <RecentRow kind="feed" label={t("diaper.feed")} editLabel={t("feeding.editTitle")} onEdit={lastFeed ? () => setFeedEditor({ feed: lastFeed }) : undefined}>
-        {lastFeed && <><strong>{clock(Date.parse(lastFeed.starttime))}</strong><span>{feedDescription(lastFeed)}</span></>}
-      </RecentRow>
-      <RecentRow kind="diaper" label={t("diaper.label")} editLabel={t("diaper.edit")} onEdit={lastDiaper ? () => openDiaper(lastDiaper) : undefined}>
-        {lastDiaper && <><strong>{clock(Date.parse(lastDiaper.changed_at))}</strong><span>{t(lastDiaper.type === "both" ? "diaper.historyBoth" : `diaper.${lastDiaper.type}`)}</span></>}
-      </RecentRow>
+      {recentRows.length ? <ul className="home-recent-list" role="list">
+        {recentRows.map(row => <RecentRow key={row.kind} {...row} />)}
+      </ul> : <p className="home-recent-empty">{t(loading ? "common.loading" : "log.empty")}</p>}
     </section>
 
     <SoundMonitorPanel sleep={activeSleep} showControls={false} />
 
     {editingSleep && <SleepModal allowDelete sleep={editingSleep} onClose={() => setEditingSleep(null)} onSaved={loadSleepData}
-      activeDetails={activeSleep?.id === editingSleep.id && <CurrentSleepEstimate sleep={activeSleep} now={now} />} />}
+      activeDetails={activeSleep?.id === editingSleep.id && <CurrentSleepEstimate sleep={activeSleep} now={now} />}
+      completedDetails={recentSleep?.record.id === editingSleep.id && <dl className="home-sleep-record-details">
+        <div><dt>{t("home.recordedSleepDuration")}</dt><dd>{recentSleepDuration}</dd></div>
+        {editingSleep.note?.trim() && <div><dt>{t("home.recordedSleepNote")}</dt><dd>{editingSleep.note}</dd></div>}
+      </dl>} />}
     {diaperEditor && currentBabyId && <DiaperModal allowDelete babyId={currentBabyId} change={diaperEditor.change ?? undefined}
       onClose={() => setDiaperEditor(null)} onSaved={() => {
         setDiaperEditor(null);
@@ -355,21 +388,26 @@ function RecentOrbMarkers({ now, sleep, feed, diaper }: {
   </div>;
 }
 
-function RecentRow({ kind, label, editLabel, onEdit, children }: {
+type RecentRowProps = {
   kind: "sleep" | "feed" | "diaper";
   label: string;
   editLabel: string;
-  onEdit?: () => void;
-  children: ReactNode;
-}) {
-  const icon = <SleepyIcon className="home-recent-icon" name={kind} />;
-  if (!onEdit) return <div className="home-recent-row">{icon}<span>{label}</span><span>&mdash;</span></div>;
-  return <button type="button" className="home-recent-row" onClick={onEdit}>
-    {icon}
-    <span><span className="sr-only">{editLabel}: </span>{label}</span>
-    <span className="home-recent-value">{children}</span>
-    <SleepyIcon name="edit" />
-  </button>;
+  timestamp: string;
+  time: string;
+  detail: ReactNode;
+  onEdit: () => void;
+};
+
+function RecentRow({ kind, label, editLabel, timestamp, time, detail, onEdit }: RecentRowProps) {
+  return <li data-kind={kind}>
+    <button type="button" className="home-recent-row" aria-haspopup="dialog" onClick={onEdit}>
+      <span className="home-recent-icon"><SleepyIcon name={kind} /></span>
+      <strong className="home-recent-label"><span className="sr-only">{editLabel}. </span>{label}</strong>
+      <time className="home-recent-time" dateTime={timestamp}>{time}</time>
+      <span className="home-recent-detail">{detail}</span>
+      <SleepyIcon className="home-recent-chevron" name="chevron" />
+    </button>
+  </li>;
 }
 
 function CurrentSleepEstimate({ sleep, now }: { sleep: SleepRecord; now: number }) {
