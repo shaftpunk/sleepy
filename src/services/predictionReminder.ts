@@ -99,3 +99,41 @@ export function reconcileReminder(candidate: Candidate | null, isCurrent = () =>
   }).catch(error => console.warn("Sleep reminder reconciliation failed", error));
   return queue;
 }
+
+/**
+ * A failed history read is not evidence that a forecast became ineligible.
+ * Preserve only the already queued OS request for this exact account/baby
+ * scope. This path never schedules, changes its trigger, or revives a receipt.
+ */
+export function preservePendingReminder(expectedEvent: string | null, isCurrent = () => true) {
+  const version = ++revision;
+  queue = queue.then(async () => {
+    if (version !== revision || !reminderAvailable() || !isCurrent()) return;
+    let state: Awaited<ReturnType<typeof native.getState>>;
+    try { state = await native.getState(); }
+    catch (error) {
+      console.warn("Could not inspect queued sleep reminder", error);
+      return;
+    }
+    if (version !== revision || !isCurrent()) return;
+    const { pending, delivered } = state;
+    if (delivered) localStorage.setItem(passedKey(delivered.event), "1");
+    if (!pending) return;
+    recordPassedTrigger(pending);
+    if (!expectedEvent || pending.event !== expectedEvent || pending.at == null || pending.at <= Date.now() ||
+      alreadyIssued(pending.event!) || delivered?.event === pending.event) {
+      await cancelPendingReminder();
+      if (recordedSchedule()?.event === pending.event) localStorage.removeItem(pendingKey);
+      return;
+    }
+    let permission;
+    try { permission = await PushNotifications.checkPermissions(); }
+    catch { return; } // Unknown permission state is not a reason to discard a valid OS request.
+    if (version !== revision || !isCurrent()) return;
+    if (permission.receive !== "granted") {
+      await cancelPendingReminder();
+      if (recordedSchedule()?.event === pending.event) localStorage.removeItem(pendingKey);
+    }
+  }).catch(error => console.warn("Sleep reminder preservation failed", error));
+  return queue;
+}

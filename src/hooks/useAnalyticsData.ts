@@ -41,7 +41,8 @@ export function useAnalyticsData(
   onReminderSleepChange?: () => void,
 ) {
   const [sleepData, setSleepData] = useState<{
-    babyId: string | null; rows: SleepRecord[]; revision?: number; generation?: number; request?: number;
+    babyId: string | null; rows: SleepRecord[]; lastKnownRows?: SleepRecord[]; revision?: number; generation?: number; request?: number;
+    freshness?: "fresh" | "unavailable" | "sleeping";
   }>({ babyId: null, rows: [] });
   const requestEpoch = useRef({ value: 0 });
   const sleepRequest = useRef(0);
@@ -52,7 +53,7 @@ export function useAnalyticsData(
   const rawSleeps = useMemo(() => sleepData.babyId === babyId ? sleepData.rows : [], [sleepData, babyId]);
   const isSleepHistoryCurrent = useCallback(() => sleepData.babyId === babyId &&
     sleepData.revision === sleepRevision.current && sleepData.generation === sessionGeneration() &&
-    sleepData.request === appliedSleepRequest.current && !confirmedActive.current, [sleepData, babyId]);
+    sleepData.request === appliedSleepRequest.current && sleepData.freshness === "fresh" && !confirmedActive.current, [sleepData, babyId]);
 
   const [
     rawFeeds,
@@ -95,7 +96,16 @@ export function useAnalyticsData(
       } catch (error) {
         if (isSessionGenerationCurrent(generation) && epoch === requestEpoch.current.value && request === sleepRequest.current) {
           appliedSleepRequest.current = request;
-          setSleepData({ babyId, rows: [], revision, generation, request });
+          setSleepData(previous => ({
+            babyId,
+            // Keep the same baby's last successful inputs for the UI, but mark
+            // them unavailable so consumers cannot treat them as fresh evidence.
+            rows: previous.babyId === babyId && previous.generation === generation ? previous.rows : [],
+            revision, generation, request,
+            freshness: confirmedActive.current ? "sleeping" : "unavailable",
+            lastKnownRows: previous.babyId === babyId && previous.generation === generation
+              ? previous.lastKnownRows ?? previous.rows : undefined,
+          }));
         }
         console.error("Analytics sleep load failed:", error);
         return;
@@ -105,7 +115,8 @@ export function useAnalyticsData(
       appliedSleepRequest.current = request;
       if (data.some(row => row.id === confirmedActive.current)) confirmedActive.current = null;
       publishSleepEstimateHistory(babyId, data, from.getTime(), to.getTime(), generation);
-      setSleepData({ babyId, rows: data.filter(row => row.baby_id === babyId), revision, generation, request });
+      setSleepData({ babyId, rows: data.filter(row => row.baby_id === babyId), revision, generation, request,
+        freshness: confirmedActive.current ? "sleeping" : "fresh" });
     }, [babyId]);
 
   const loadFeeds =
@@ -238,6 +249,7 @@ export function useAnalyticsData(
 
     document.addEventListener("visibilitychange", refetchIfVisible);
     window.addEventListener("focus", refetchIfVisible);
+    window.addEventListener("online", refetchIfVisible);
     document.addEventListener("resume", refetchIfVisible);
     const onSleepWrite = (event: Event) => {
       const change = (event as Event & { sleepChange?: SleepPresentationChange }).sleepChange;
@@ -257,6 +269,7 @@ export function useAnalyticsData(
     return () => {
       document.removeEventListener("visibilitychange", refetchIfVisible);
       window.removeEventListener("focus", refetchIfVisible);
+      window.removeEventListener("online", refetchIfVisible);
       document.removeEventListener("resume", refetchIfVisible);
       window.removeEventListener(SLEEP_PRESENTATION_CHANGED, onSleepWrite);
     };
@@ -292,6 +305,9 @@ export function useAnalyticsData(
     ]);
 
   return {
+    sleepRows: sleepData.babyId === babyId ? sleepData.lastKnownRows ?? rawSleeps : rawSleeps,
+    feedRows: rawFeeds,
+    reloadFeeds: loadFeeds,
     sessions:
       normalizedSleep.sessions,
 
@@ -303,6 +319,7 @@ export function useAnalyticsData(
     loading,
 
     isSleepHistoryCurrent,
+    sleepHistoryFreshness: sleepData.babyId === babyId ? sleepData.freshness ?? "unavailable" : "unavailable",
 
     reload,
   };

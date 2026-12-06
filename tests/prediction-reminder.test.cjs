@@ -61,7 +61,9 @@ function setup() {
         return { SLEEP_PREPARATION_LEAD_MS: 10 * minute };
       },
     });
-    return exports.reconcileReminder;
+    const reconcile = exports.reconcileReminder;
+    reconcile.preserve = exports.preservePendingReminder;
+    return reconcile;
   }
   const candidate = { event: 'account.baby.wake', peak: state.now + 40 * minute, title: 'Sleepy', body: 'Sleep may be approaching.' };
   return { state, store, launch, blocked, candidate };
@@ -144,6 +146,52 @@ test('observed notification center entry deduplicates even when the receipt is a
   state.delivered = { event: candidate.event, at: state.now - minute };
   await launch()(candidate);
   assert.equal(state.attempts, 0);
+});
+
+test('offline history failure preserves only the existing future request in its account and baby scope', async () => {
+  const { state, launch, candidate } = setup();
+  const reconcile = launch();
+  await reconcile(candidate);
+  const queued = state.pending;
+  await reconcile.preserve('account.baby.wake');
+  assert.equal(state.pending, queued);
+  assert.equal(state.writes, 1);
+  await reconcile(candidate); // connectivity returns with the same eligible forecast
+  assert.equal(state.writes, 1);
+  await reconcile(null); // fresh evidence says there is no longer an eligible peak
+  assert.equal(state.pending, null);
+
+  await reconcile(candidate);
+  await reconcile.preserve('other-account.baby.wake');
+  assert.equal(state.pending, null);
+});
+
+test('preservation expires elapsed requests and never resurrects delivered requests', async () => {
+  const { state, store, launch, candidate } = setup();
+  const reconcile = launch();
+  await reconcile(candidate);
+  state.now = state.pending.at;
+  await reconcile.preserve(candidate.event);
+  assert.equal(state.pending, null);
+  assert.equal(store.get('sleepy.onset.trigger-passed.' + candidate.event), '1');
+  state.now += minute;
+  await reconcile(candidate);
+  assert.equal(state.pending, null);
+});
+
+test('sleep, baby switch, and permission revocation still cancel while history is unavailable', async () => {
+  const { state, launch, candidate } = setup();
+  const reconcile = launch();
+  await reconcile(candidate);
+  await reconcile(null); // confirmed sleep has precedence over an offline-preserve path
+  assert.equal(state.pending, null);
+  await reconcile({ ...candidate, event: 'account.other.wake' });
+  await reconcile.preserve('account.baby.wake');
+  assert.equal(state.pending, null);
+  await reconcile(candidate);
+  state.allowed = false;
+  await reconcile.preserve(candidate.event);
+  assert.equal(state.pending, null);
 });
 
 test('a trigger cannot be repeated after the WebView loses the scheduling acknowledgement', async () => {

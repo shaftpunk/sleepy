@@ -4,7 +4,8 @@ import { useAppStore } from "../stores/appStore";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { calculateNextSleep } from "../analytics/nextSleep";
 import { useTranslation } from "../i18n";
-import { preferenceChanged, reconcileReminder, reminderAvailable, reminderKey, requestReminderPermission } from "../services/predictionReminder";
+import { preferenceChanged, preservePendingReminder, reconcileReminder, reminderAvailable, reminderKey, requestReminderPermission } from "../services/predictionReminder";
+import { sessionGeneration, isSessionGenerationCurrent } from "../auth/sessionLifecycle";
 
 function subscribe(listener: () => void) {
   window.addEventListener(preferenceChanged, listener);
@@ -45,13 +46,28 @@ function cancelReminder() {
 }
 
 function EnabledReminder({ user, baby }: { user: string; baby: { id: string; birth_date?: string | null } }) {
-  const { sessions, active, loading, isSleepHistoryCurrent } = useAnalyticsData(baby.id, cancelReminder);
+  const { sessions, active, loading, isSleepHistoryCurrent, sleepHistoryFreshness } = useAnalyticsData(baby.id, cancelReminder);
   const { t } = useTranslation();
+  const generation = sessionGeneration();
   useLayoutEffect(() => cancelReminder, []);
   useEffect(() => {
-    const isCurrent = () => useAppStore.getState().currentBabyId === baby.id &&
+    const isCurrent = () => isSessionGenerationCurrent(generation) && useAppStore.getState().currentBabyId === baby.id &&
       localStorage.getItem(reminderKey(user, baby.id)) === "1" && isSleepHistoryCurrent();
-    if (loading || !isCurrent()) return;
+    const scopeIsCurrent = () => isSessionGenerationCurrent(generation) && useAppStore.getState().currentBabyId === baby.id &&
+      localStorage.getItem(reminderKey(user, baby.id)) === "1";
+    if (loading || !scopeIsCurrent()) return;
+    if (sleepHistoryFreshness === "sleeping" || active) {
+      void reconcileReminder(null, scopeIsCurrent);
+      return;
+    }
+    if (sleepHistoryFreshness === "unavailable") {
+      const wakeAnchor = sessions.reduce<typeof sessions[number] | null>((latest, session) =>
+        !latest || session.endMs > latest.endMs ? session : latest, null);
+      const expectedEvent = wakeAnchor ? [user, baby.id, wakeAnchor.id].join(".") : null;
+      void preservePendingReminder(expectedEvent, scopeIsCurrent);
+      return;
+    }
+    if (!isCurrent()) return;
     const { peak } = calculateNextSleep({ sessions, active, now: Date.now(), wakeWindow: { birthDate: baby.birth_date } });
     const anchor = peak && sessions.find(s => s.endMs === peak.anchorEnd);
     void reconcileReminder(peak && anchor ? {
@@ -60,7 +76,7 @@ function EnabledReminder({ user, baby }: { user: string; baby: { id: string; bir
       title: t("common.appName"),
       body: t("onsetReminder.body"),
     } : null, isCurrent);
-  }, [sessions, active, loading, user, baby, t, isSleepHistoryCurrent]);
+  }, [sessions, active, loading, user, baby, t, generation, isSleepHistoryCurrent, sleepHistoryFreshness]);
   return null;
 }
 

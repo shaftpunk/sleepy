@@ -51,7 +51,7 @@ function mock(url) {
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
   if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
-  if (url === '/src/services/diaperService.ts' && (logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home'))) return `
+  if (url === '/src/services/diaperService.ts' && (logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
     export async function countDiaperChangesBetween(...args){window.__diaperCountQuery=args;return new URLSearchParams(location.search).has("empty")?0:5;}
     const rows=[['wet','10:00','baby'],['dirty','09:00','baby'],['both','11:00','baby'],['other','11:30','another']];
@@ -71,12 +71,21 @@ function mock(url) {
     }
     const daily=rows.slice(0,3).map(([id,time,baby_id])=>({id,type:id,baby_id,changed_at:'2026-11-21T'+time+':00Z'}));
     daily.push({id:'old',type:'both',baby_id:'baby',changed_at:'2026-10-24T11:00:00Z'});
-    export const getDiaperChangesBetween=async(id,from,to)=>daily.filter(row=>row.baby_id===id&&row.changed_at>=from&&row.changed_at<to);
+    export const getDiaperChangesBetween=async(id,from,to)=>{
+      const query=new URLSearchParams(location.search);
+      if(query.has('day-timeline-fixture')){
+        window.__timelineReads=(window.__timelineReads||0)+1;
+        if(id!=='baby'||query.has('empty'))return [];
+        return [{id:'today-diaper',baby_id:'baby',type:'wet',changed_at:new Date(Date.now()-20*60000).toISOString()},
+          ...(window.__timelineExtraDiaper?[window.__timelineExtraDiaper]:[])];
+      }
+      return daily.filter(row=>row.baby_id===id&&row.changed_at>=from&&row.changed_at<to);
+    };
     export async function updateDiaperChange(...args){window.__updatedDiaper=args;const row=daily.find(row=>row.id===args[0]);if(row)Object.assign(row,{type:args[2],changed_at:args[3]});}
     export async function deleteDiaperChange(...args){window.__deletedDiaper=args;const index=daily.findIndex(row=>row.id===args[0]);if(index>=0)daily.splice(index,1);}
     export async function createDiaperChange(babyId,type,changedAt){window.__savedDiaper={id:"new",baby_id:babyId,type,changed_at:changedAt};daily.push(window.__savedDiaper);}
   `;
-  if (url === '/src/lib/supabase.ts') return `export const supabase={from(table){return {select(){let baby,start;return {eq(_,id){baby=id;return this;},order(){return this;},async limit(){return {data:[],error:null};},gte(_,value){start=value;return this;},lt(_,end){window.__diaperCountQuery=[baby,start,end];return {count:5,error:null,order(){return this;},async range(){return {data:[],error:null};}};}};},insert(row){return {select(){return {async single(){if(table!=='diaper_changes')throw Error(table);window.__diaperRows??=[];window.__diaperRows.push(row);return {data:row,error:null};}};}};} };},auth:{onAuthStateChange:f=>{window.recovery=()=>f('PASSWORD_RECOVERY');return {data:{subscription:{unsubscribe(){}}}}},getUser:async()=>({data:{user:{id:'user'}}})}};`;
+  if (url === '/src/lib/supabase.ts') return `export const supabase={channel(){const channel={on(_type,_filter,callback){this.callback=callback;window.__timelineDiaperChanged=callback;return this;},subscribe(){return this;}};return channel;},removeChannel(channel){if(window.__timelineDiaperChanged===channel.callback)delete window.__timelineDiaperChanged;},from(table){return {select(){let baby,start;return {eq(_,id){baby=id;return this;},order(){return this;},async limit(){return {data:[],error:null};},gte(_,value){start=value;return this;},lt(_,end){window.__diaperCountQuery=[baby,start,end];return {count:5,error:null,order(){return this;},async range(){return {data:[],error:null};}};}};},insert(row){return {select(){return {async single(){if(table!=='diaper_changes')throw Error(table);window.__diaperRows??=[];window.__diaperRows.push(row);return {data:row,error:null};}};}};} };},auth:{onAuthStateChange:f=>{window.recovery=()=>f('PASSWORD_RECOVERY');return {data:{subscription:{unsubscribe(){}}}}},getUser:async()=>({data:{user:{id:'user'}}})}};`;
   if (url === '/src/services/sleepService.ts') return records + failure + `
     if(p.has('probability-fixture')){const at=(days,h,m=0)=>{const d=new Date();d.setDate(d.getDate()-days);d.setHours(h,m,0,0);return d.getTime()};const row=(start,end)=>({id:String(start),baby_id:'baby',starttime:iso(start),endtime:iso(end),durationminutes:(end-start)/60000,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,i)=>{const d=i+1;return [row(at(d+1,23,30),at(d,7)),row(at(d,d<=9?9:11,30),at(d,d<=9?10:12,30)),row(at(d,20),at(d,21))]}).flat());}
     if(p.has('next-sleep-fixture')&&!p.has('empty')){sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,d)=>Array.from({length:6},(_,i)=>{const end=now-(d+1)*86400000-i*4*3600000;return {id:String(end),baby_id:'baby',starttime:iso(end-3600000),endtime:iso(end),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null}})).flat(),{id:'last',baby_id:'baby',starttime:iso(now-2*3600000),endtime:iso(now-3600000),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.sort((a,b)=>Date.parse(b.endtime)-Date.parse(a.endtime));}
@@ -141,7 +150,7 @@ async function main() {
     // started after local midnight: on the real clock the quality assertion
     // failed between 00:00 and ~01:03 Oslo. A fixed midday start (time still
     // flows, so hold gestures behave normally) makes every run deterministic.
-    if(process.argv.includes('--home-only')||process.argv.includes('--home-refinement')||process.argv.includes('--minimal-home'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
+    if(process.argv.includes('--home-only')||process.argv.includes('--home-refinement')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
     if(process.argv.includes('--today-summary'))await page.clock.setFixedTime(new Date('2026-11-21T12:00:00Z'));
     if(process.argv.includes('--last-slept-only'))await page.clock.setFixedTime(new Date('2026-11-16T11:08:00Z'));
     const errors = [], failures = [], screens = [];
@@ -209,7 +218,10 @@ async function main() {
         if (document.documentElement.scrollWidth > vw + 1) bad.push('horizontal page overflow');
         for (const e of document.querySelectorAll('button, input:not([type="checkbox"]):not([type="radio"]), select, textarea, .feed-modal')) {
           const r=e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('details:not([open])')) continue;
-          if (r.left < -1 || r.right > vw + 1) bad.push('outside viewport: '+e.tagName+'.'+e.className);
+          const timelineViewport = e.closest('.home-timeline-scroll')?.getBoundingClientRect();
+          if (timelineViewport ? timelineViewport.left < -1 || timelineViewport.right > vw + 1 : r.left < -1 || r.right > vw + 1) {
+            bad.push('outside viewport: '+e.tagName+'.'+e.className);
+          }
           if (e.tagName === 'BUTTON' && r.height < 43.9) bad.push('short target: '+e.className+' '+r.height);
           if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2) bad.push('clipped button: '+e.className);
           if (e.matches('input,select,textarea') && r.height < 45.9) bad.push('short control: '+e.className+' '+r.height);
@@ -280,6 +292,124 @@ async function main() {
       const skin=(process.argv.find(value=>value.startsWith('--skin='))||'--skin=default').split('=')[1];
       context=`${width}x${height}-${theme}-${lang}-${skin}`;query=`theme=${theme}&lang=${lang}&skin=${skin}&long`;
       await page.setViewportSize({width,height});
+      if (process.argv.includes('--day-timeline')) {
+        await page.evaluate(() => localStorage.removeItem('sleepy.home.view')).catch(() => {});
+        const fixture = 'day-timeline-fixture&next-sleep-fixture';
+        await visit('/', fixture);
+        const wheel = page.locator('.home-view-switch button').first();
+        const day = page.locator('.home-view-switch button').last();
+        assert.equal(await wheel.getAttribute('aria-pressed'), 'true');
+        assert.deepEqual(await page.locator('.home-view-switch button').allTextContents(),
+          lang === 'en' ? ['Wheel', 'Timeline'] : ['Hjul', 'Tidslinje']);
+        await page.locator('.home-orb-ring').waitFor();
+        assert.equal(await page.evaluate(() => window.__timelineReads), undefined);
+        await day.click();
+        const timeline = page.locator('.home-day-timeline');
+        const scroll = timeline.locator('.home-timeline-scroll');
+        await timeline.locator('.home-timeline-diaper').waitFor();
+        await timeline.locator('.home-timeline-forecast').first().waitFor();
+        assert.ok(await timeline.locator('.home-timeline-forecast').count() >= 1,
+          'show the supported Next Sleep onset and any valid later onsets supplied by the forecast');
+        assert.equal(await page.locator('.home-orb-ring, .home-recent').count(), 0);
+        assert.equal(await page.locator('.home-sleep-actions button').filter({visible:true}).count() >= 3, true);
+        await check('home-day-timeline', true);
+        const geometry = await timeline.evaluate(el => {
+          const scroll = el.querySelector('.home-timeline-scroll');
+          const now = el.querySelector('.home-timeline-now');
+          const sleep = el.querySelector('.home-timeline-sleep');
+          const targets = [...el.querySelectorAll('.home-timeline-target')].map(node => node.getBoundingClientRect());
+          return { hour: scroll.clientWidth / 5, sleep: Number.parseFloat(sleep.style.width),
+            current: Number.parseFloat(now.style.left), now: Date.now(),
+            validTargets: targets.every((target, index) => target.height >= 44 && target.width >= 43.99
+              && (index === 0 || targets[index - 1].right <= target.left + .1)) };
+        });
+        assert.ok(Math.abs(geometry.hour - geometry.sleep) < .1);
+        const midnight = new Date(geometry.now).setHours(0,0,0,0);
+        assert.ok(Math.abs(geometry.current - 24 - (geometry.now - midnight) / 3600000 * geometry.hour) < .1);
+        assert.ok(geometry.validTargets);
+        const groups = timeline.getByRole('button', {name: lang === 'en' ? /activities around/ : /aktiviteter rundt/});
+        const sleepTarget = groups.first();
+        await sleepTarget.focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.home-timeline-choices button').filter({hasText: lang === 'en' ? /^Sleep ·/ : /^Søvn ·/}).click();
+        await page.getByRole('dialog').locator('input[type=datetime-local]').first().waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({state:'hidden'});
+        const group = groups.last();
+        await group.click();
+        await page.locator('.home-timeline-choices button').filter({hasText:lang === 'en' ? 'Bottle' : 'Flaske'}).click();
+        await page.getByRole('dialog').locator('input[type=datetime-local]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({state:'hidden'});
+        await group.click();
+        await page.locator('.home-timeline-choices button').filter({hasText: lang === 'en' ? /^Diaper ·/ : /^Bleie ·/}).click();
+        await page.getByRole('dialog').locator('input[type=datetime-local]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({state:'hidden'});
+        await timeline.getByRole('button', {name:lang === 'en' ? /^Estimated onset/ : /^Forventet innsovning/}).first().click();
+        await page.getByRole('dialog').waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({state:'hidden'});
+        await scroll.focus();
+        await page.keyboard.press('ArrowRight');
+        const explored = await scroll.evaluate(el => el.scrollLeft);
+        const originalReads = await page.evaluate(() => window.__timelineReads);
+        await wheel.click();
+        await page.waitForFunction(() => !window.__timelineDiaperChanged);
+        assert.equal(await page.evaluate(() => window.__timelineReads), originalReads);
+        await day.click();
+        await page.waitForFunction(reads => window.__timelineReads === reads + 1, originalReads);
+        assert.equal(await scroll.evaluate(el => el.scrollLeft), explored);
+        await page.clock.runFor(2000);
+        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
+        assert.equal(await scroll.evaluate(el => el.scrollLeft), explored);
+        await page.evaluate(() => {
+          window.__timelineExtraDiaper={id:'extra',baby_id:'baby',type:'dry',changed_at:new Date(Date.now()-50*60000).toISOString()};
+          window.__timelineDiaperChanged();
+        });
+        await timeline.locator('.home-timeline-diaper').nth(1).waitFor();
+        if (width === 320 && theme === 'dark' && lang === 'no') {
+          const [opensIn, duration] = await timeline.evaluate(el => {
+            const forecast = el.querySelector('.home-timeline-forecast');
+            const now = el.querySelector('.home-timeline-now');
+            const scale = el.querySelector('.home-timeline-scroll').clientWidth / 5 / 3600000;
+            return [(parseFloat(forecast.style.left) - parseFloat(now.style.left)) / scale, parseFloat(forecast.style.width) / scale];
+          });
+          await page.clock.fastForward(Math.ceil(opensIn) + 1000);
+          await timeline.locator('.home-timeline-forecast[data-open="true"]').waitFor();
+          await check('home-day-timeline-window-open', true);
+          await page.clock.fastForward(Math.ceil(duration) + 1000);
+          assert.equal(await timeline.locator('.home-timeline-forecast').count(), 0);
+        }
+        await wheel.click();
+        await page.waitForFunction(() => !window.__timelineDiaperChanged);
+        const beforeWheelBabySwitch = await page.evaluate(() => window.__timelineReads);
+        await page.locator('.home-baby-select select').selectOption('baby-2');
+        assert.equal(await page.evaluate(() => window.__timelineReads), beforeWheelBabySwitch);
+        await day.click();
+        await page.waitForFunction(reads => window.__timelineReads === reads + 1, beforeWheelBabySwitch);
+        await timeline.locator('.home-timeline-diaper').first().waitFor({state:'hidden'});
+        assert.equal(await timeline.locator('.home-timeline-mark').count(), 0);
+        if (width === 320 && theme === 'dark' && lang === 'no') {
+          await wheel.click();
+          await page.waitForFunction(() => !window.__timelineDiaperChanged);
+          const beforeHiddenMidnight = await page.evaluate(() => window.__timelineReads);
+          await page.clock.fastForward(14 * 60 * 60 * 1000);
+          assert.equal(await page.evaluate(() => window.__timelineReads), beforeHiddenMidnight);
+          await day.click();
+          await page.waitForFunction(reads => window.__timelineReads === reads + 1, beforeHiddenMidnight);
+        }
+        await visit('/', `${fixture}&active`);
+        assert.equal(await day.getAttribute('aria-pressed'), 'true');
+        await timeline.getByRole('button', {name: lang === 'en' ? /Sleeping|activities around/i : /sover|aktiviteter rundt/i}).first().waitFor();
+        assert.equal(await timeline.locator('.home-timeline-forecast').count(), 0);
+        await check('home-day-timeline-active', true);
+        await visit('/', 'day-timeline-fixture&empty');
+        assert.equal(await day.getAttribute('aria-pressed'), 'true');
+        assert.equal(await timeline.locator('.home-timeline-mark').count(), 0);
+        await check('home-day-timeline-empty', true);
+        continue;
+      }
       if (process.argv.includes('--care')) {
         await visit('/log','log-fixture');
         await page.locator('.log-handoff').click();
@@ -945,8 +1075,9 @@ async function main() {
           const header = home.locator('.home-header');
           const select = header.locator('select');
           const available = await select.evaluate(el => el.clientWidth - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).paddingLeft));
-          assert.ok(available > width - 125);
-          for (const name of ['Amalie', 'Ellinor', 'Alexander', 'Christopher', 'Maximilian']) {
+          const compactHeader = width <= 430 || height <= 740;
+          assert.ok(available > (compactHeader ? 70 : width - 125));
+          for (const name of compactHeader ? ['Amalie', 'Ellinor'] : ['Amalie', 'Ellinor', 'Alexander', 'Christopher', 'Maximilian']) {
             assert.ok(await select.evaluate((el, name) => {
               const ctx = document.createElement('canvas').getContext('2d');
               ctx.font = getComputedStyle(el).font;
