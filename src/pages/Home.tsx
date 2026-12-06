@@ -18,6 +18,7 @@ import SleepPrimaryAction from "../components/SleepPrimaryAction";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { computeNextFeedSide } from "../analytics/home";
 import { useNextSleepPrediction } from "../hooks/useNextSleepPrediction";
+import { getNextSleepWindow } from "../analytics/nextSleep";
 import { feedTypeLabel, formatClock, formatSleepRange, sideLabel } from "../lib/format";
 import { formatHomeDuration } from "../lib/homePresentation";
 import { useTranslation } from "../i18n";
@@ -61,7 +62,7 @@ function HomeActivity() {
   const [feedEditor, setFeedEditor] = useState<{ feed: FeedRecord | null } | null>(null);
   const [diaperEditor, setDiaperEditor] = useState<{ change: DiaperChange | null } | null>(null);
   const [diaperSaved, setDiaperSaved] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(currentBabyId));
   const [saving, setSaving] = useState(false);
   const [sleepActionError, setSleepActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<SleepRecord | null>(null);
@@ -73,7 +74,9 @@ function HomeActivity() {
   }, [undo]);
   const [now, setNow] = useState(Date.now);
   const { sessions, active, feeds } = useAnalyticsData(currentBabyId);
-  const nextSleep = useNextSleepPrediction(sessions, active, now, currentBaby?.birth_date);
+  const nextSleep = useNextSleepPrediction(sessions, active, now, currentBaby?.birth_date, true);
+  const windowEstimate = !activeSleep && getNextSleepWindow(nextSleep, now);
+  const forecast = windowEstimate && windowEstimate.phase !== "expired" ? windowEstimate : null;
   const nextFeedSide = computeNextFeedSide(feeds);
 
   const sleepRequest = useRef(0);
@@ -104,7 +107,7 @@ function HomeActivity() {
   }
 
   useEffect(() => {
-    if (!currentBabyId) { setLoading(false); return; }
+    if (!currentBabyId) return;
     const report = (error: unknown) => console.error("Failed loading Home:", error);
     const refreshSleep = () => loadSleepData().catch(report);
     const refreshFeed = () => loadFeedData().catch(report);
@@ -228,8 +231,8 @@ function HomeActivity() {
   }
 
   return <>
-    <section className="home-current" data-sleeping={Boolean(activeSleep)} aria-labelledby="home-current-title">
-      {isDefault && <>
+    <section className="home-current" data-sleeping={Boolean(activeSleep)} data-forecast={Boolean(forecast && !loading)} aria-labelledby="home-current-title">
+      {isDefault && <div className="home-orb-visual">
         <svg className="home-orb-ring" aria-hidden="true" viewBox="0 0 200 200">
           <defs>
             <path id="home-ring-arc" d="M 28 163 A 96 96 0 1 1 172 163" />
@@ -249,27 +252,32 @@ function HomeActivity() {
         </svg>
         <RecentOrbMarkers now={now} sleep={completedSleepEnd} feed={lastFeed?.starttime} diaper={lastDiaper?.changed_at} />
         <AnimatedSleepyFox sleeping={Boolean(activeSleep)} />
-      </>}
+      </div>}
       {isDefault && !loading && !activeSleep && completedSleepEnd && <div className="home-awake-summary">
         <span className="home-awake-label">{t("home.awakeFor")}</span>
         <strong className="home-awake-duration">{formatHomeDuration(Math.floor(Math.max(0, now - Date.parse(completedSleepEnd)) / 60000), lang)}</strong>
       </div>}
-      <h2 id="home-current-title">{t(activeSleep ? (isDefault ? "home.sleepingFor" : "common.sleeping") : "home.nextSleepTitle")}</h2>
+      <h2 id="home-current-title">{t(activeSleep ? (isDefault ? "home.sleepingFor" : "common.sleeping") :
+        forecast?.phase === "upcoming" && !loading ? "home.nextSleepIn" : "home.nextSleepTitle")}</h2>
       {loading ? <p>{t("common.loading")}</p> : activeSleep ? <>
         <p className="home-current-value">{formatHomeDuration(Math.floor(Math.max(0, now - Date.parse(activeSleep.starttime)) / 60000), lang)}</p>
         <button type="button" className="home-started" onClick={() => setEditingSleep(activeSleep)}>
           {t("home.startedAt", { time: clock(Date.parse(activeSleep.starttime)) })} <SleepyIcon name="edit" />
         </button>
-      </> : nextSleep.status === "ready" && nextSleep.earliestStart != null && nextSleep.latestStart != null ? <>
-        <p className="home-current-value">{clock(nextSleep.earliestStart)}&ndash;{clock(nextSleep.latestStart)}</p>
-        {nextSleep.peak && <p>{t("home.mostLikely", { time: clock(nextSleep.peak.peakTime) })}</p>}
-      </> : <p>{t("home.nextSleepLearning")}</p>}
-      {!loading && !activeSleep && <button type="button" className="forecast-trigger" aria-haspopup="dialog"
+      </> : forecast ? <>
+        <p className={forecast.phase === "upcoming" ? "home-current-value" : "home-window-underway"}>
+          {forecast.phase === "upcoming" ? t("home.nextSleepMinutes", { minutes: forecast.minutes }) : t("home.nextSleepUnderway")}
+        </p>
+        <p className="home-onset-range">{t("home.estimatedOnset", { range: `${clock(forecast.opensAt)}–${clock(forecast.expiresAt)}` })}</p>
+        {forecast.preparing && <p className="home-preparation">{t("home.sleepPreparation")}</p>}
+      </> : <p>{t(windowEstimate && windowEstimate.phase === "expired" ? "home.nextSleepExpired" : "home.nextSleepLearning")}</p>}
+      {!loading && !activeSleep && !active && <button type="button" className="forecast-trigger" aria-haspopup="dialog"
         aria-label={t("care.forecast")} onClick={() => setForecastOpen(true)} />}
     </section>
     {forecastOpen && <CareSheet title={t("care.forecast")} onClose={() => setForecastOpen(false)}>
-      {nextSleep.status === "ready" ? <>
+      {forecast ? <>
         <p>{t("care.basis", { count: nextSleep.sampleSize })}</p>
+        {nextSleep.peak && <p>{t("home.mostLikely", { time: clock(nextSleep.peak.peakTime) })}</p>}
         {nextSleep.typicalAwakeMinutes && <p>{t("care.typical")} · {formatHomeDuration(nextSleep.typicalAwakeMinutes.min, lang)}
           {nextSleep.typicalAwakeMinutes.max !== nextSleep.typicalAwakeMinutes.min && <>–{formatHomeDuration(nextSleep.typicalAwakeMinutes.max, lang)}</>}</p>}
       </> : <p>{t(nextSleep.status === "sleeping" ? "analysis.prediction.sleepingNowDescription" : "analysis.prediction.unavailableDescription")}</p>}

@@ -16,13 +16,16 @@ public class SleepyFeedbackPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 import UserNotifications
+import OSLog
 
 @objc(SleepyPredictionReminderPlugin)
 public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     public let identifier = "SleepyPredictionReminderPlugin"
     public let jsName = "SleepyPredictionReminder"
     private let requestID = "sleepy.next-onset"
+    private let log = Logger(subsystem: "no.strandeconsulting.sleepy", category: "PreparationReminder")
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise)
     ]
@@ -30,25 +33,77 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
         bridge?.notificationRouter.localNotificationHandler = self
     }
     public func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions {
-        return notification.request.identifier == requestID ? [.banner, .sound] : []
+        return notification.request.identifier == requestID ? [.banner, .list, .sound] : []
     }
     public func didReceive(response: UNNotificationResponse) {}
+    @objc public func getState(_ call: CAPPluginCall) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.getDeliveredNotifications { delivered in
+                var state: [String: Any] = [:]
+                if let request = pending.first(where: { $0.identifier == self.requestID }) {
+                    var details = self.receipt(for: request)
+                    details["title"] = request.content.title
+                    details["body"] = request.content.body
+                    state["pending"] = details
+                }
+                if let notification = delivered.first(where: { $0.request.identifier == self.requestID }) {
+                    let details = self.receipt(for: notification.request)
+                    if !details.isEmpty { state["delivered"] = details }
+                }
+                call.resolve(state)
+            }
+        }
+    }
+    private func receipt(for request: UNNotificationRequest) -> [String: Any] {
+        guard let event = request.content.userInfo["event"] as? String,
+              let at = request.content.userInfo["at"] as? NSNumber else { return [:] }
+        return ["event": event, "at": at.doubleValue]
+    }
     @objc public func cancel(_ call: CAPPluginCall) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [requestID])
-        call.resolve()
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [requestID])
+        center.getPendingNotificationRequests { pending in
+            if pending.contains(where: { $0.identifier == self.requestID }) {
+                call.reject("Reminder cancellation has not cleared the pending request")
+            } else {
+                self.log.notice("Preparation reminder pending request cleared")
+                call.resolve()
+            }
+        }
     }
     @objc public func schedule(_ call: CAPPluginCall) {
-        guard let at = call.getDouble("at"), let title = call.getString("title"),
+        guard let at = call.getDouble("at"), at.isFinite, let event = call.getString("event"),
+              let title = call.getString("title"),
               let body = call.getString("body") else { call.reject("Invalid reminder"); return }
-        let delay = at / 1000 - Date().timeIntervalSince1970
-        guard delay > 0 else { cancel(call); return }
+        guard at / 1000 > Date().timeIntervalSince1970 else {
+            call.reject("Reminder trigger has passed")
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger)) { error in
-            if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+        content.userInfo = ["event": event, "at": at]
+        // Bind the one-shot calendar trigger to an instant, even if the
+        // device changes time zone before it fires.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = Date(timeIntervalSince1970: ceil(at / 1000))
+        var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        components.calendar = calendar
+        components.timeZone = calendar.timeZone
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let center = UNUserNotificationCenter.current()
+        center.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger)) { error in
+            if let error = error { call.reject(error.localizedDescription); return }
+            center.getPendingNotificationRequests { requests in
+                let pending = requests.first { $0.identifier == self.requestID }
+                let next = (pending?.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+                let pendingTime = next?.timeIntervalSince1970 ?? 0
+                self.log.notice("Preparation reminder intended epoch seconds=\(at / 1000, privacy: .public) pending epoch seconds=\(pendingTime, privacy: .public)")
+                call.resolve()
+            }
         }
     }
 }

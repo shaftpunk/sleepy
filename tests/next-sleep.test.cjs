@@ -1,7 +1,7 @@
 ﻿const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 process.env.TZ='Europe/Oslo';
 function loader(){const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Date,Intl,require:name=>load(path.join(path.dirname(file),name)+'.ts')});return exports;}return load;}
-const load=loader(),{calculateNextSleep:predict}=load('src/analytics/nextSleep.ts');
+const load=loader(),{calculateNextSleep:predict,getNextSleepWindow}=load('src/analytics/nextSleep.ts');
 const minute=60000,now=new Date(2026,10,16,9).getTime();
 function session(startMs,endMs){return {id:String(startMs),startMs,endMs,durationMin:(endMs-startMs)/minute,rate:null,note:null,sleepTypeRaw:'sleep'};}
 function history(anchor=now, gap=d=>120){const out=[];for(let d=12;d>=1;d--){const date=new Date(anchor);date.setDate(date.getDate()-d);date.setHours(0,0,0,0);for(const hour of [0,4,8,12,16,20]){const end=new Date(date);end.setHours(hour);out.push(session(end.getTime()-60*minute,end.getTime()));if(hour===8){out.push(session(end.getTime()+gap(d)*minute,end.getTime()+(gap(d)+30)*minute));}}}out.push(session(anchor-120*minute,anchor-60*minute));return out;}
@@ -35,6 +35,62 @@ test('midnight and both DST transitions use elapsed instants',()=>{for(const anc
 test('expired windows abstain instead of returning past times',()=>{assert.equal(run(history(),{now:now+7*3600000}).status,'insufficient_data');const r=run(history(),{now:now+65*minute});assert.ok(r.status==='insufficient_data'||r.earliestStart>=now+65*minute);});
 test('young or unknown age widens uncertainty without inventing data',()=>{const a=run(),b=run(history(),{ageDays:30});assert.ok(b.latestStart-b.earliestStart>a.latestStart-a.earliestStart);assert.equal(b.confidence,'low');assert.equal(run([],{ageDays:30}).status,'insufficient_data');});
 test('invalid newer sleep prevents using an obsolete wake-up',()=>{assert.equal(run([...history(),session(now-14*3600000,now)]).status,'insufficient_data');});
+
+const wakeWindow = { birthDate: '2026-05-20' };
+const forecastAt = (sessions, time, active = null) =>
+  getNextSleepWindow(predict({ sessions, active, now: time, wakeWindow }), time);
+
+test('counts down to a fixed opening and expires at the original close, even after resume', () => {
+  const rows = history();
+  const { opensAt, expiresAt, anchorEnd } = forecastAt(rows, now);
+  for (const [time, phase, minutes] of [
+    [opensAt - 30 * minute, 'upcoming', 30],
+    [opensAt - minute, 'upcoming', 1],
+    [opensAt - 1, 'upcoming', 1],
+    [opensAt, 'underway', 0],
+    [opensAt + 3 * minute, 'underway', 0],
+    [expiresAt - 1, 'underway', 0],
+    [expiresAt, 'expired', 0],
+    [expiresAt + 20 * minute, 'expired', 0],
+  ]) {
+    const forecast = forecastAt(rows, time);
+    assert.deepEqual([forecast.opensAt, forecast.expiresAt, forecast.anchorEnd], [opensAt, expiresAt, anchorEnd]);
+    assert.deepEqual([forecast.phase, forecast.minutes], [phase, minutes]);
+  }
+  assert.equal(forecastAt(rows, opensAt, { id: 'new-sleep', startMs: opensAt - 1 }), null);
+  assert.equal(forecastAt([], now), null);
+  const edited = history(now, () => 145);
+  assert.equal(forecastAt(edited, now).anchorEnd, anchorEnd);
+  assert.ok(forecastAt(edited, now).opensAt > opensAt);
+});
+
+test('a local day boundary or DST transition does not move an existing window', () => {
+  for (const instant of [
+    Date.parse('2026-11-15T23:59:59+01:00'),
+    Date.parse('2026-03-29T01:59:59+01:00'),
+    Date.parse('2026-10-25T02:59:59+02:00'),
+  ]) {
+    const rows = history(instant);
+    const before = forecastAt(rows, instant);
+    const after = forecastAt(rows, instant + 2000);
+    assert.ok(before && after);
+    assert.equal(after.opensAt, before.opensAt);
+    assert.equal(after.expiresAt, before.expiresAt);
+  }
+});
+
+test('in-app preparation follows a supported peak and falls back to the opening without a peak', () => {
+  const base = predict({ sessions: history(), now, active: null, wakeWindow });
+  const peakTime = base.wakeWindow.opensAt + 15 * minute;
+  const supported = { ...base, peak: { peakTime } };
+  const at = peakTime - 10 * minute;
+  assert.equal(getNextSleepWindow(supported, at - 1).preparing, false);
+  assert.equal(getNextSleepWindow(supported, at).preparing, true);
+  const lowConfidence = predict({ sessions: history(), now, active: null, wakeWindow: { birthDate: '2026-11-01' } });
+  assert.equal(lowConfidence.confidence, 'low');
+  assert.equal(lowConfidence.peak, undefined);
+  assert.equal(getNextSleepWindow(lowConfidence, lowConfidence.wakeWindow.opensAt - 10 * minute).preparing, true);
+});
 
 test('same clock and awake duration respond to different preceding sleep durations', () => {
   const s = history(now, d => d % 2 ? 90 : 165).map(row => {

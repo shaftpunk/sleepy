@@ -270,6 +270,28 @@
     pointer-events: none;
     overflow: visible;
   }
+  & .home-current[data-forecast="true"] {
+    width: 100%;
+    aspect-ratio: auto;
+    padding: 0 8px;
+    background: none;
+    box-shadow: none;
+  }
+  & .home-current[data-forecast="true"] .home-orb-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(100%, clamp(90px, 14svh, 136px));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 30%, var(--hero-top), var(--hero-bottom) 80%);
+    box-shadow: 0 4px 18px color-mix(in srgb, var(--shadow) 45%, transparent);
+  }
+  & .home-current[data-forecast="true"] .home-orb-fox-slot {
+    width: 72%;
+    height: 70%;
+  }
+  & .home-current[data-forecast="true"] :is(.home-awake-summary, p) { margin-block: 2px 0; }
   & .home-current[data-sleeping="true"] {
     --orb-cycle: 7.5s;
     --fox-width: 96%;

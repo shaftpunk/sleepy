@@ -38,11 +38,21 @@ const HEARTBEAT_MS = 60000;
 
 export function useAnalyticsData(
   babyId: string | null,
+  onReminderSleepChange?: () => void,
 ) {
-  const [sleepData, setSleepData] = useState<{ babyId: string | null; rows: SleepRecord[] }>({ babyId: null, rows: [] });
+  const [sleepData, setSleepData] = useState<{
+    babyId: string | null; rows: SleepRecord[]; revision?: number; generation?: number; request?: number;
+  }>({ babyId: null, rows: [] });
   const requestEpoch = useRef({ value: 0 });
   const sleepRequest = useRef(0);
+  const sleepRevision = useRef(0);
+  const appliedSleepRequest = useRef(0);
+  const confirmedActive = useRef<string | null>(null);
+  const lastActiveSnapshot = useRef<string | null>(null);
   const rawSleeps = useMemo(() => sleepData.babyId === babyId ? sleepData.rows : [], [sleepData, babyId]);
+  const isSleepHistoryCurrent = useCallback(() => sleepData.babyId === babyId &&
+    sleepData.revision === sleepRevision.current && sleepData.generation === sessionGeneration() &&
+    sleepData.request === appliedSleepRequest.current && !confirmedActive.current, [sleepData, babyId]);
 
   const [
     rawFeeds,
@@ -72,6 +82,7 @@ export function useAnalyticsData(
 
       const epoch = requestEpoch.current.value;
       const request = ++sleepRequest.current;
+      const revision = sleepRevision.current;
       const generation = sessionGeneration();
       const to = new Date();
       let data: SleepRecord[];
@@ -82,20 +93,24 @@ export function useAnalyticsData(
           to.toISOString(),
         );
       } catch (error) {
-        if (epoch === requestEpoch.current.value && request === sleepRequest.current) {
-          setSleepData({ babyId, rows: [] });
+        if (isSessionGenerationCurrent(generation) && epoch === requestEpoch.current.value && request === sleepRequest.current) {
+          appliedSleepRequest.current = request;
+          setSleepData({ babyId, rows: [], revision, generation, request });
         }
         console.error("Analytics sleep load failed:", error);
         return;
       }
 
       if (!isSessionGenerationCurrent(generation) || epoch !== requestEpoch.current.value || request !== sleepRequest.current) return;
+      appliedSleepRequest.current = request;
+      if (data.some(row => row.id === confirmedActive.current)) confirmedActive.current = null;
       publishSleepEstimateHistory(babyId, data, from.getTime(), to.getTime(), generation);
-      setSleepData({ babyId, rows: data.filter(row => row.baby_id === babyId) });
+      setSleepData({ babyId, rows: data.filter(row => row.baby_id === babyId), revision, generation, request });
     }, [babyId]);
 
   const loadFeeds =
     useCallback(async () => {
+      if (onReminderSleepChange) return;
       if (!babyId) {
         setRawFeeds([]);
         return;
@@ -117,7 +132,15 @@ export function useAnalyticsData(
         );
 
       setRawFeeds(data);
-    }, [babyId]);
+    }, [babyId, onReminderSleepChange]);
+
+  const onSleepChange = useCallback((sleepStarted?: boolean) => {
+    if (onReminderSleepChange) {
+      sleepRevision.current++;
+      if (sleepStarted) onReminderSleepChange();
+    }
+    return loadSessions();
+  }, [loadSessions, onReminderSleepChange]);
 
   useEffect(() => {
     let mounted = true;
@@ -169,10 +192,10 @@ export function useAnalyticsData(
     const offSleep =
       subscribeToSleepChanges(
         babyId,
-        loadSessions,
+        onSleepChange,
       );
 
-    const offFeed =
+    const offFeed = onReminderSleepChange ? null :
       subscribeToFeedChanges(
         babyId,
         loadFeeds,
@@ -187,12 +210,14 @@ export function useAnalyticsData(
       );
 
       offSleep();
-      offFeed();
+      offFeed?.();
     };
   }, [
     babyId,
     loadSessions,
     loadFeeds,
+    onSleepChange,
+    onReminderSleepChange,
   ]);
 
   // The heartbeat above bounds staleness to 60s while the app stays in the
@@ -205,6 +230,7 @@ export function useAnalyticsData(
 
     function refetchIfVisible() {
       if (document.visibilityState === "visible") {
+        if (onReminderSleepChange) sleepRevision.current++;
         void loadSessions();
         void loadFeeds();
       }
@@ -214,8 +240,17 @@ export function useAnalyticsData(
     window.addEventListener("focus", refetchIfVisible);
     document.addEventListener("resume", refetchIfVisible);
     const onSleepWrite = (event: Event) => {
-      // Authoritative active-state snapshots are reads, not history mutations.
-      if (!(event as Event & { sleepChange?: SleepPresentationChange }).sleepChange?.snapshot) void loadSessions();
+      const change = (event as Event & { sleepChange?: SleepPresentationChange }).sleepChange;
+      const snapshot = change?.snapshot;
+      if (!snapshot) {
+        if (confirmedActive.current === change?.endedSleepId) confirmedActive.current = null;
+        void onSleepChange(true);
+      } else if (onReminderSleepChange && snapshot.babyId === babyId && isSessionGenerationCurrent(snapshot.generation) &&
+        lastActiveSnapshot.current !== snapshot.activeSleepId) {
+        lastActiveSnapshot.current = snapshot.activeSleepId;
+        confirmedActive.current = snapshot.activeSleepId;
+        void onSleepChange(Boolean(snapshot.activeSleepId));
+      }
     };
     window.addEventListener(SLEEP_PRESENTATION_CHANGED, onSleepWrite);
 
@@ -225,7 +260,7 @@ export function useAnalyticsData(
       document.removeEventListener("resume", refetchIfVisible);
       window.removeEventListener(SLEEP_PRESENTATION_CHANGED, onSleepWrite);
     };
-  }, [babyId, loadSessions, loadFeeds]);
+  }, [babyId, loadSessions, loadFeeds, onSleepChange, onReminderSleepChange]);
 
   const normalizedSleep =
     useMemo(
@@ -266,6 +301,8 @@ export function useAnalyticsData(
     feeds,
 
     loading,
+
+    isSleepHistoryCurrent,
 
     reload,
   };

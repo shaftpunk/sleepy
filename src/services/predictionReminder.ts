@@ -1,8 +1,13 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { SLEEP_PREPARATION_LEAD_MS } from "../analytics/nextSleep";
+
+type Receipt = { event: string; at: number };
+type NativeRequest = Receipt & { title: string; body: string };
 
 const native = registerPlugin<{
-  schedule(options: { at: number; title: string; body: string }): Promise<void>;
+  getState(): Promise<{ pending?: { event?: string; at?: number; title: string; body: string }; delivered?: Receipt }>;
+  schedule(options: NativeRequest): Promise<void>;
   cancel(): Promise<void>;
 }>("SleepyPredictionReminder");
 export const reminderAvailable = () => Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("SleepyPredictionReminder");
@@ -15,30 +20,82 @@ export async function requestReminderPermission() {
 }
 
 type Candidate = { event: string; peak: number; title: string; body: string };
-type Pending = { event: string; at: number; title: string };
 const pendingKey = "sleepy.onset.pending";
+const passedKey = (event: string) => "sleepy.onset.trigger-passed." + event;
+// Keep minor forecast jitter quiet, but correct shifts that meaningfully
+// change the fixed ten-minute preparation lead.
+const toleranceMs = 2 * 60000;
 let queue = Promise.resolve();
 let revision = 0;
 
-export function reconcileReminder(candidate: Candidate | null) {
+function recordedSchedule(): Receipt | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(pendingKey) ?? "null");
+    return typeof value?.event === "string" && Number.isFinite(value.at) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function recordPassedTrigger(request?: { event?: string; at?: number } | null) {
+  if (request?.event && request.at != null && request.at <= Date.now()) {
+    // The notification might have been shown and dismissed or suppressed by iOS.
+    localStorage.setItem(passedKey(request.event), "1");
+  }
+}
+
+function alreadyIssued(event: string) {
+  return localStorage.getItem(passedKey(event)) || localStorage.getItem("sleepy.onset.sent." + event);
+}
+
+function cancelPendingReminder() {
+  return native.cancel().catch(() => native.cancel());
+}
+
+export function reconcileReminder(candidate: Candidate | null, isCurrent = () => true) {
   const version = ++revision;
-  queue = queue.catch(() => {}).then(async () => {
+  queue = queue.then(async () => {
     if (version !== revision || !reminderAvailable()) return;
-    const permitted = candidate && (await PushNotifications.checkPermissions()).receive === "granted";
+    const { pending, delivered } = await native.getState();
     if (version !== revision) return;
-    const now = Date.now();
-    const previous: Pending | null = JSON.parse(localStorage.getItem(pendingKey) ?? "null");
-    // A past trigger may already have fired even if the OS notification was dismissed.
-    if (previous && previous.at <= now) localStorage.setItem("sleepy.onset.sent." + previous.event, "1");
-    const at = candidate ? candidate.peak - 10 * 60000 : 0;
-    if (!candidate || !permitted || at <= now || localStorage.getItem("sleepy.onset.sent." + candidate.event)) {
-      await native.cancel();
-      localStorage.removeItem(pendingKey);
+    const previous = recordedSchedule();
+    recordPassedTrigger(previous);
+    recordPassedTrigger(pending);
+    if (delivered) localStorage.setItem(passedKey(delivered.event), "1");
+
+    // Legacy requests did not store their identity in the OS queue. Keep the
+    // receipt only to avoid repeating a trigger that may already have fired.
+    const at = candidate ? candidate.peak - SLEEP_PREPARATION_LEAD_MS : 0;
+    const permitted = candidate && (await PushNotifications.checkPermissions().catch(() => null))?.receive === "granted";
+    if (version !== revision || !isCurrent()) return;
+    const eligible = candidate && permitted && at > Date.now() && !alreadyIssued(candidate.event);
+    if (eligible && pending?.event === candidate.event && pending.at != null &&
+      pending.at > Date.now() && Math.abs(pending.at - at) < toleranceMs &&
+      pending.title === candidate.title && pending.body === candidate.body) {
+      localStorage.setItem(pendingKey, JSON.stringify({ event: candidate.event, at: pending.at }));
       return;
     }
-    if (previous?.event === candidate.event && previous.title === candidate.title && Math.abs(previous.at - at) < 10 * 60000) return;
-    await native.schedule({ at, title: candidate.title, body: candidate.body });
-    localStorage.setItem(pendingKey, JSON.stringify({ event: candidate.event, at, title: candidate.title }));
+    if (pending) {
+      await cancelPendingReminder();
+      // If cancellation raced the trigger, conservatively skip another alert.
+      recordPassedTrigger(pending.event ? pending : previous);
+    }
+    localStorage.removeItem(pendingKey);
+    if (!eligible || version !== revision || !isCurrent() || at <= Date.now() || alreadyIssued(candidate.event)) return;
+    // Save the intent before crossing the bridge. iOS can accept and fire the
+    // request even if the WebView dies before receiving the acknowledgement.
+    localStorage.setItem(pendingKey, JSON.stringify({ event: candidate.event, at }));
+    try {
+      await native.schedule({ at, event: candidate.event, title: candidate.title, body: candidate.body });
+    } catch (error) {
+      localStorage.removeItem(pendingKey);
+      throw error;
+    }
+    if (!isCurrent()) {
+      await cancelPendingReminder();
+      recordPassedTrigger({ event: candidate.event, at });
+      localStorage.removeItem(pendingKey);
+    }
   }).catch(error => console.warn("Sleep reminder reconciliation failed", error));
   return queue;
 }

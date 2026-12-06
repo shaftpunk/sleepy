@@ -38,6 +38,10 @@
   font-weight: 650;
 }
 .home-current p { margin: 4px 0 0; }
+.home-orb-visual { display: contents; }
+.home-current .home-preparation { max-width: 34ch; font-size: .8125rem; }
+.home-current .home-onset-range { font-size: .875rem; }
+.home-window-underway { font-size: 1.125rem; font-weight: 650; }
 .home-current .home-current-value {
   font-size: clamp(1.75rem, 8vw, 2.5rem);
   font-weight: 650;

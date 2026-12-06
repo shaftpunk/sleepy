@@ -4,7 +4,7 @@ let subscriptionCounter = 0;
 
 export function subscribeToSleepChanges(
   babyId: string,
-  onChange: () => void,
+  onChange: (sleepStarted?: boolean) => void,
 ) {
   // Each call gets its own channel topic so multiple subscribers
   // can listen to the same baby independently.
@@ -20,8 +20,8 @@ export function subscribeToSleepChanges(
         table: "sleep",
         filter: `baby_id=eq.${babyId}`,
       },
-      () => {
-        onChange();
+      (change) => {
+        onChange(change.eventType !== "DELETE" && change.new.endtime === null && change.new.deleted_at == null);
       },
     )
     .subscribe();

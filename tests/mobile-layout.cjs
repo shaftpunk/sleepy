@@ -851,7 +851,7 @@ async function main() {
           await layer.locator('svg').nth(2).waitFor();
           assert.equal(await layer.locator('svg').count(), 3);
           const clear = await layer.evaluate(el => {
-            const orb = el.parentElement;
+            const orb = el.closest('[data-forecast="true"] .home-orb-visual') ?? el.closest('.home-current');
             const bounds = orb.getBoundingClientRect();
             const occupied = [orb.querySelector('img').getBoundingClientRect()];
             for (const content of orb.querySelectorAll('h2, p, button, strong, span')) {
@@ -888,7 +888,7 @@ async function main() {
           assert.equal(await motion.evaluate(el => getComputedStyle(el).animationDelay), sleeping ? '-1.35s' : '-0.9s');
           assert.equal(await fox.evaluate(animation), sleeping ? 'none' : 'home-fox-sway');
           const anchor = await slot.evaluate(el => {
-            const box = el.getBoundingClientRect(), orb = el.parentElement.getBoundingClientRect();
+            const box = el.getBoundingClientRect(), orb = el.closest('.home-current').getBoundingClientRect();
             return [box.x + box.width / 2 - orb.x, box.bottom - orb.top, box.width, box.height, orb.height];
           });
           if (foxAnchor) assert.deepEqual(anchor, foxAnchor);
@@ -984,10 +984,30 @@ async function main() {
         await page.keyboard.press('Escape');
         await visit('/', 'next-sleep-fixture');
         await home.locator('.home-current-value').waitFor();
+        const countdown = home.locator('.home-current-value');
+        assert.match(await countdown.innerText(), /^\d+ min$/);
+        const range = home.locator('.home-onset-range');
+        const estimatedOnset = await range.innerText();
+        assert.match(estimatedOnset, lang === 'en' ? /^Estimated onset:/ : /^Forventet innsovning /);
+        if (skin === 'default') assert.ok(await home.locator('.home-orb-visual').evaluate(orb =>
+          orb.getBoundingClientRect().bottom <= document.querySelector('.home-current-value').getBoundingClientRect().top));
         assert.equal(await home.locator('.home-current-animal').count(), skin === 'default' ? 1 : 0);
-        if (width >= 375) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'forecast Home fits the viewport');
+        if (width >= 375) {
+          const [height, viewport] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+          assert.ok(height <= viewport + 1, `forecast Home fits the viewport (${context}, ${query}: ${height}px / ${viewport}px)`);
+        }
         await checkMarkers();
         await check('minimal-home-forecast', true);
+        await home.locator('.forecast-trigger').focus();
+        await page.keyboard.press('Enter');
+        await page.getByRole('dialog').waitFor();
+        await page.keyboard.press('Escape');
+        const minutesToOpening = parseInt(await countdown.innerText(), 10);
+        await page.clock.fastForward(minutesToOpening * 60000 + 1000);
+        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
+        await home.locator('.home-window-underway').waitFor();
+        assert.equal(await range.innerText(), estimatedOnset);
+        assert.equal(await countdown.count(), 0);
         if (width === 320 && skin === 'default') {
           await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Home does not overflow horizontally at 200% text');
