@@ -96,6 +96,7 @@ function HomeActivity({ view, timelineEnabled }: { view: HomeView; timelineEnabl
   const [sleepActionError, setSleepActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<SleepRecord | null>(null);
   const [forecastOpen, setForecastOpen] = useState<string | null>(null);
+  const [yesterday, setYesterday] = useState(false);
   const timelineVisible = view === "timeline";
   useEffect(() => {
     if (!undo) return;
@@ -118,7 +119,8 @@ function HomeActivity({ view, timelineEnabled }: { view: HomeView; timelineEnabl
     return calculateDailySleepForecast({ sessions, active: current, now: forecastMinute, nextSleep, ageDays: forecastAge });
   }, [timelineVisible, activeSleep, active, lastSleep?.id, upcomingWindow, sessions, forecastMinute, nextSleep, forecastAge]);
   const nextFeedSide = computeNextFeedSide(feeds);
-  const day = homeTimelineDay(now);
+  const today = homeTimelineDay(now);
+  const day = yesterday ? homeTimelineDay(today.start - 1) : today;
   const { rows: timelineDiapers, refresh: refreshTimelineDiapers } = useHomeTimelineDiapers(
     currentBabyId, day.start, day.end, timelineVisible, timelineVisible,
   );
@@ -280,13 +282,13 @@ function HomeActivity({ view, timelineEnabled }: { view: HomeView; timelineEnabl
       timelineEvents.push({ id: `diaper-${diaper.id}`, kind: "diaper", start, end: start,
         label: `${t("diaper.label")} · ${t(`diaper.${diaper.type}`)} · ${clock(start)}`, onOpen: () => openDiaper(diaper) });
     }
-    if (forecast) {
+    if (!yesterday && forecast) {
       const span = clipTimelineSpan(forecast.opensAt, forecast.expiresAt, day.start, day.end);
       if (span) timelineEvents.push({ id: "forecast", kind: "forecast", ...span,
         label: t("home.estimatedOnset", { range: `${clock(forecast.opensAt)}–${clock(forecast.expiresAt)}` }),
         openWindow: forecast.phase === "underway", onOpen: () => setForecastOpen("next") });
     }
-    for (const nap of timelineContinuationOnsets(dayForecast, now)) {
+    for (const nap of timelineContinuationOnsets(yesterday ? null : dayForecast, now)) {
       const { earliestMs, latestMs } = nap.onset;
       const span = clipTimelineSpan(earliestMs, latestMs, day.start, day.end);
       if (!span) continue;
@@ -363,7 +365,7 @@ function HomeActivity({ view, timelineEnabled }: { view: HomeView; timelineEnabl
 
   return <>
     {timelineEnabled && <div className="home-timeline-panel" hidden={!timelineVisible}>
-      <HomeDayTimeline {...day} now={now} visible={timelineVisible} events={timelineEvents} />
+      <HomeDayTimeline yesterday={yesterday} onDayChange={setYesterday} {...day} now={now} visible={timelineVisible} events={timelineEvents} />
     </div>}
     {!timelineVisible && <section className="home-current" data-sleeping={Boolean(activeSleep)} data-forecast={Boolean(forecast && !loading)} aria-labelledby="home-current-title">
       {isDefault && <div className="home-orb-visual">

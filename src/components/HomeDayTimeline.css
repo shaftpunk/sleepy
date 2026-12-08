@@ -29,6 +29,10 @@
   background: var(--lavender-soft, var(--ui-control));
   color: var(--lavender-ink, var(--ui-text));
 }
+.home-timeline-navigation { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.home-timeline-navigation button { min-width: 44px; min-height: 44px; background: transparent; border: 0; color: var(--ui-text); font: inherit; }
+.home-timeline-navigation button:disabled { opacity: .35; }
+.home-timeline-navigation button:nth-child(4) { margin-inline-start: auto; }
 .home-timeline-panel { min-width: 0; }
 .home-day-timeline {
   --axis-y: 68px;

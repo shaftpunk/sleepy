@@ -15,7 +15,8 @@ export type HomeTimelineEvent = {
   onOpen: () => void;
 };
 
-export default function HomeDayTimeline({ start, end, now, visible, events }: {
+export default function HomeDayTimeline({ start, end, now, visible, events, yesterday, onDayChange }: {
+  yesterday: boolean; onDayChange: (yesterday: boolean) => void;
   start: number; end: number; now: number; visible: boolean; events: HomeTimelineEvent[];
 }) {
   const { t, locale, lang } = useTranslation();
@@ -25,6 +26,7 @@ export default function HomeDayTimeline({ start, end, now, visible, events }: {
   const scroller = useRef<HTMLDivElement>(null);
   const positionedDay = useRef<number | null>(null);
   const [width, setWidth] = useState(0);
+  const [left, setLeft] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);
   const selected = selection.flatMap(id => events.find(event => event.id === id) ?? []);
   const pixelsPerHour = width / 5;
@@ -62,6 +64,7 @@ export default function HomeDayTimeline({ start, end, now, visible, events }: {
     const element = scroller.current;
     if (!visible || !element || !width || positionedDay.current === start) return;
     element.scrollLeft = TIMELINE_GUTTER + (now - start) / HOUR_MS * pixelsPerHour - width * .52;
+    setLeft(element.scrollLeft);
     positionedDay.current = start;
   }, [now, pixelsPerHour, start, visible, width]);
 
@@ -80,10 +83,21 @@ export default function HomeDayTimeline({ start, end, now, visible, events }: {
 
   return <section className="home-day-timeline" aria-labelledby={titleId}>
     <h2 id={titleId}>{t("home.timelineTitle")}</h2>
+    <div className="home-timeline-navigation">
+      <button type="button" disabled={yesterday} aria-label={t("home.timelineYesterday")} onClick={() => onDayChange(true)}>‹</button>
+      <strong aria-live="polite">{t(yesterday ? "home.timelineYesterday" : "home.timelineToday")}</strong>
+      <button type="button" disabled={!yesterday} aria-label={t("home.timelineToday")} onClick={() => onDayChange(false)}>›</button>
+      {width > 0 && (yesterday || position(now) < left || position(now) >= left + width) &&
+        <button type="button" onClick={() => {
+          if (yesterday) onDayChange(false);
+          else if (scroller.current) scroller.current.scrollLeft = position(now) - width * .52;
+          scroller.current?.focus({ preventScroll: true });
+        }}>{t("home.timelineBack")}</button>}
+    </div>
     <p id={instructionsId} className="sr-only">{t("home.timelineInstructions")}</p>
-    <span id={nowId} className="sr-only">{t("home.timelineNow")} {formatClock(now, lang)}</span>
-    <div ref={scroller} className="home-timeline-scroll" tabIndex={0} role="region"
-      aria-labelledby={titleId} aria-describedby={`${instructionsId} ${nowId}`}>
+    {!yesterday && <span id={nowId} className="sr-only">{t("home.timelineNow")} {formatClock(now, lang)}</span>}
+    <div onScroll={event => setLeft(event.currentTarget.scrollLeft)} ref={scroller} className="home-timeline-scroll" tabIndex={0} role="region"
+      aria-labelledby={titleId} aria-describedby={yesterday ? instructionsId : `${instructionsId} ${nowId}`}>
       {width > 0 && <div className="home-timeline-track" style={{ width: trackEnd + TIMELINE_GUTTER }}>
         <div className="home-timeline-axis" aria-hidden="true" />
         {ticks.map(({ time, label, offset }) => <span className="home-timeline-tick" key={time} aria-hidden="true"
@@ -91,9 +105,9 @@ export default function HomeDayTimeline({ start, end, now, visible, events }: {
         {events.map(event => <span key={event.id} aria-hidden="true"
           className={`home-timeline-mark home-timeline-${event.kind}`} data-open={event.openWindow || undefined}
           style={{ left: position(event.start), width: position(event.end) - position(event.start) || undefined }} />)}
-        <span className="home-timeline-now" style={{ left: position(now) }} aria-hidden="true">
+        {!yesterday && <span className="home-timeline-now" style={{ left: position(now) }} aria-hidden="true">
           <span>{t("home.timelineNow")}</span>
-        </span>
+        </span>}
         {clusters.map(cluster => {
           const first = cluster.events[0];
           return <button type="button" key={cluster.events.map(event => event.id).join("|")}
