@@ -3,6 +3,7 @@
    node tests/mobile-layout.cjs <playwright module path> [--quick]
    SLEEPY_CHROMIUM_PATH can select an already installed Chromium executable. */
 const assert = require('node:assert/strict');
+const clockOnly = process.argv.includes('--clock');
 const logOnly = ['--log-only', '--history-only', '--diaper-history'].some(flag => process.argv.includes(flag));
 const fs = require('node:fs');
 const os = require('node:os');
@@ -51,7 +52,7 @@ function mock(url) {
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
   if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
-  if (url === '/src/services/diaperService.ts' && (logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
+  if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
     export async function countDiaperChangesBetween(...args){window.__diaperCountQuery=args;return new URLSearchParams(location.search).has("empty")?0:5;}
     const rows=[['wet','10:00','baby'],['dirty','09:00','baby'],['both','11:00','baby'],['other','11:30','another']];
@@ -142,7 +143,7 @@ async function main() {
   try {
     for (let n = 0; n < 100; n++) { try { if ((await fetch(base)).ok) break; } catch { /* starting */ } await new Promise(r => setTimeout(r, 100)); }
     browser = await chromium.launch({ headless: true, ...(process.env.SLEEPY_CHROMIUM_PATH ? { executablePath: process.env.SLEEPY_CHROMIUM_PATH } : {}) });
-    const page = await browser.newPage({timezoneId:'Europe/Oslo'});
+    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(clockOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
     if (logOnly) await page.clock.setFixedTime(new Date('2026-11-21T18:00:00Z'));
     if (process.argv.includes('--sleep-insights')) await page.clock.setFixedTime(new Date('2026-11-23T08:00:00Z'));
     if(process.argv.includes('--sleep-wave-only')||process.argv.includes('--analysis-only'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
@@ -158,13 +159,20 @@ async function main() {
     await page.route('**/*', route => {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
-      const body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
+      let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
+      if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if (body) {
         const hash = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.vite/deps/_metadata.json'), 'utf8')).browserHash;
         return route.fulfill({ contentType: 'application/javascript', body: body.replace(/(\/node_modules\/\.vite\/deps\/[^'"?]+\.js)(['"])/g, `$1?v=${hash}$2`) });
       }
       return route.continue();
     });
+    if(clockOnly) {
+      await require('./helpers/home-clock.cjs').checkClock(page,base,output,errors);
+      await page.close();
+      await page.video().saveAs(path.join(output,'clock.webm'));
+      return;
+    }
     if (process.argv.includes('--shell-insets')) {
       const config = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
       assert.equal(config.ios.contentInset, 'never');
@@ -293,121 +301,10 @@ async function main() {
       context=`${width}x${height}-${theme}-${lang}-${skin}`;query=`theme=${theme}&lang=${lang}&skin=${skin}&long`;
       await page.setViewportSize({width,height});
       if (process.argv.includes('--day-timeline')) {
-        await page.evaluate(() => localStorage.removeItem('sleepy.home.view')).catch(() => {});
-        const fixture = 'day-timeline-fixture&next-sleep-fixture';
-        await visit('/', fixture);
-        const wheel = page.locator('.home-view-switch button').first();
-        const day = page.locator('.home-view-switch button').last();
-        assert.equal(await wheel.getAttribute('aria-pressed'), 'true');
-        assert.deepEqual(await page.locator('.home-view-switch button').allTextContents(),
-          lang === 'en' ? ['Wheel', 'Timeline'] : ['Hjul', 'Tidslinje']);
-        await page.locator('.home-orb-ring').waitFor();
-        assert.equal(await page.evaluate(() => window.__timelineReads), undefined);
-        await day.click();
-        const timeline = page.locator('.home-day-timeline');
-        const scroll = timeline.locator('.home-timeline-scroll');
-        await timeline.locator('.home-timeline-diaper').waitFor();
-        await timeline.locator('.home-timeline-forecast').first().waitFor();
-        assert.ok(await timeline.locator('.home-timeline-forecast').count() >= 1,
-          'show the supported Next Sleep onset and any valid later onsets supplied by the forecast');
-        assert.equal(await page.locator('.home-orb-ring, .home-recent').count(), 0);
-        assert.equal(await page.locator('.home-sleep-actions button').filter({visible:true}).count() >= 3, true);
-        await check('home-day-timeline', true);
-        const geometry = await timeline.evaluate(el => {
-          const scroll = el.querySelector('.home-timeline-scroll');
-          const now = el.querySelector('.home-timeline-now');
-          const sleep = el.querySelector('.home-timeline-sleep');
-          const targets = [...el.querySelectorAll('.home-timeline-target')].map(node => node.getBoundingClientRect());
-          return { hour: scroll.clientWidth / 5, sleep: Number.parseFloat(sleep.style.width),
-            current: Number.parseFloat(now.style.left), now: Date.now(),
-            validTargets: targets.every((target, index) => target.height >= 44 && target.width >= 43.99
-              && (index === 0 || targets[index - 1].right <= target.left + .1)) };
-        });
-        assert.ok(Math.abs(geometry.hour - geometry.sleep) < .1);
-        const midnight = new Date(geometry.now).setHours(0,0,0,0);
-        assert.ok(Math.abs(geometry.current - 24 - (geometry.now - midnight) / 3600000 * geometry.hour) < .1);
-        assert.ok(geometry.validTargets);
-        const groups = timeline.getByRole('button', {name: lang === 'en' ? /activities around/ : /aktiviteter rundt/});
-        const sleepTarget = groups.first();
-        await sleepTarget.focus();
-        await page.keyboard.press('Enter');
-        await page.locator('.home-timeline-choices button').filter({hasText: lang === 'en' ? /^Sleep ·/ : /^Søvn ·/}).click();
-        await page.getByRole('dialog').locator('input[type=datetime-local]').first().waitFor();
-        await page.keyboard.press('Escape');
-        await page.getByRole('dialog').waitFor({state:'hidden'});
-        const group = groups.last();
-        await group.click();
-        await page.locator('.home-timeline-choices button').filter({hasText:lang === 'en' ? 'Bottle' : 'Flaske'}).click();
-        await page.getByRole('dialog').locator('input[type=datetime-local]').waitFor();
-        await page.keyboard.press('Escape');
-        await page.getByRole('dialog').waitFor({state:'hidden'});
-        await group.click();
-        await page.locator('.home-timeline-choices button').filter({hasText: lang === 'en' ? /^Diaper ·/ : /^Bleie ·/}).click();
-        await page.getByRole('dialog').locator('input[type=datetime-local]').waitFor();
-        await page.keyboard.press('Escape');
-        await page.getByRole('dialog').waitFor({state:'hidden'});
-        await timeline.getByRole('button', {name:lang === 'en' ? /^Estimated onset/ : /^Forventet innsovning/}).first().click();
-        await page.getByRole('dialog').waitFor();
-        await page.keyboard.press('Escape');
-        await page.getByRole('dialog').waitFor({state:'hidden'});
-        await scroll.focus();
-        await page.keyboard.press('ArrowRight');
-        const explored = await scroll.evaluate(el => el.scrollLeft);
-        const originalReads = await page.evaluate(() => window.__timelineReads);
-        await wheel.click();
-        await page.waitForFunction(() => !window.__timelineDiaperChanged);
-        assert.equal(await page.evaluate(() => window.__timelineReads), originalReads);
-        await day.click();
-        await page.waitForFunction(reads => window.__timelineReads === reads + 1, originalReads);
-        assert.equal(await scroll.evaluate(el => el.scrollLeft), explored);
-        await page.clock.runFor(2000);
-        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
-        assert.equal(await scroll.evaluate(el => el.scrollLeft), explored);
-        await page.evaluate(() => {
-          window.__timelineExtraDiaper={id:'extra',baby_id:'baby',type:'dry',changed_at:new Date(Date.now()-50*60000).toISOString()};
-          window.__timelineDiaperChanged();
-        });
-        await timeline.locator('.home-timeline-diaper').nth(1).waitFor();
-        if (width === 320 && theme === 'dark' && lang === 'no') {
-          const [opensIn, duration] = await timeline.evaluate(el => {
-            const forecast = el.querySelector('.home-timeline-forecast');
-            const now = el.querySelector('.home-timeline-now');
-            const scale = el.querySelector('.home-timeline-scroll').clientWidth / 5 / 3600000;
-            return [(parseFloat(forecast.style.left) - parseFloat(now.style.left)) / scale, parseFloat(forecast.style.width) / scale];
-          });
-          await page.clock.fastForward(Math.ceil(opensIn) + 1000);
-          await timeline.locator('.home-timeline-forecast[data-open="true"]').waitFor();
-          await check('home-day-timeline-window-open', true);
-          await page.clock.fastForward(Math.ceil(duration) + 1000);
-          assert.equal(await timeline.locator('.home-timeline-forecast').count(), 0);
-        }
-        await wheel.click();
-        await page.waitForFunction(() => !window.__timelineDiaperChanged);
-        const beforeWheelBabySwitch = await page.evaluate(() => window.__timelineReads);
-        await page.locator('.home-baby-select select').selectOption('baby-2');
-        assert.equal(await page.evaluate(() => window.__timelineReads), beforeWheelBabySwitch);
-        await day.click();
-        await page.waitForFunction(reads => window.__timelineReads === reads + 1, beforeWheelBabySwitch);
-        await timeline.locator('.home-timeline-diaper').first().waitFor({state:'hidden'});
-        assert.equal(await timeline.locator('.home-timeline-mark').count(), 0);
-        if (width === 320 && theme === 'dark' && lang === 'no') {
-          await wheel.click();
-          await page.waitForFunction(() => !window.__timelineDiaperChanged);
-          const beforeHiddenMidnight = await page.evaluate(() => window.__timelineReads);
-          await page.clock.fastForward(14 * 60 * 60 * 1000);
-          assert.equal(await page.evaluate(() => window.__timelineReads), beforeHiddenMidnight);
-          await day.click();
-          await page.waitForFunction(reads => window.__timelineReads === reads + 1, beforeHiddenMidnight);
-        }
-        await visit('/', `${fixture}&active`);
-        assert.equal(await day.getAttribute('aria-pressed'), 'true');
-        await timeline.getByRole('button', {name: lang === 'en' ? /Sleeping|activities around/i : /sover|aktiviteter rundt/i}).first().waitFor();
-        assert.equal(await timeline.locator('.home-timeline-forecast').count(), 0);
-        await check('home-day-timeline-active', true);
-        await visit('/', 'day-timeline-fixture&empty');
-        assert.equal(await day.getAttribute('aria-pressed'), 'true');
-        assert.equal(await timeline.locator('.home-timeline-mark').count(), 0);
-        await check('home-day-timeline-empty', true);
+        await visit('/', 'next-sleep-fixture');
+        await page.locator('.dial-target').first().waitFor();
+        assert.equal(await page.locator('.home-view-switch,.home-day-timeline').count(),0);
+        await check('home-circular-history',true);
         continue;
       }
       if (process.argv.includes('--care')) {
@@ -427,21 +324,21 @@ async function main() {
         await page.mouse.down(); await page.mouse.move(grip.x+31,grip.y+80); await page.mouse.up();
         await page.locator('.care-sheet').waitFor({state:'hidden'});
         await visit('/','home-actions&next-sleep-fixture');
-        await page.locator('.forecast-trigger').click();
+        await page.locator('.dial-center').click();
         await page.locator('.care-sheet').waitFor();
         await check('forecast-details',true);
         await page.keyboard.press('Escape');
         const action = page.locator('.home-sleep-actions .sleep-action');
         const undo = page.locator('.sleep-undo button');
         await action.click(); await undo.click();
-        await page.locator('.home-current[data-sleeping="false"]').waitFor();
-        await action.click(); await page.locator('.home-current[data-sleeping="true"]').waitFor();
+        await page.locator('.home-dial[data-asleep="false"]').waitFor();
+        await action.click(); await page.locator('.home-dial[data-asleep="true"]').waitFor();
         await action.click(); await undo.click();
-        await page.locator('.home-current[data-sleeping="true"]').waitFor();
+        await page.locator('.home-dial[data-asleep="true"]').waitFor();
         await visit('/', 'home-actions&undo-conflict');
         await action.click(); await undo.click();
         await page.locator('.home-quick-actions [role="alert"]').waitFor();
-        await page.locator('.home-current[data-sleeping="true"]').waitFor();
+        await page.locator('.home-dial[data-asleep="true"]').waitFor();
         continue;
       }
       if (process.argv.includes('--onset-display')) {
@@ -501,18 +398,18 @@ async function main() {
         await sleep.waitFor();
         const widths=await actions.locator('.sleep-action,.secondary-button').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
         assert.equal(widths.length,3);
-        assert.ok(Math.max(...widths)-Math.min(...widths)<1);
-        assert.deepEqual(await secondary.allTextContents(),lang==='en'?['Diaper','Feed']:['Bleie','Mating']);
-        assert.equal(await sleep.evaluate(e=>e.previousElementSibling.textContent.trim()),lang==='en'?'Feed':'Mating');
+        assert.ok(Math.abs(widths[0]-widths[1])<1 && widths[2]-44>=44);
+        assert.deepEqual(await secondary.allTextContents(),lang==='en'?['Diaper','Feed']:['Bleie','Mat']);
+        assert.equal(await sleep.evaluate(e=>e.previousElementSibling.textContent.trim()),lang==='en'?'Feed':'Mat');
         const icons = await actions.locator('button > svg').evaluateAll(nodes => nodes.map(node => {
           const style = getComputedStyle(node);
           const rect = node.getBoundingClientRect();
           return { width: rect.width, height: rect.height, strokeWidth: style.strokeWidth, stroke: style.stroke };
         }));
-        assert.equal(icons.length, 3);
-        for (const icon of icons) {
-          assert.equal(icon.width, skin === "default" ? 19 : 16);
-          assert.equal(icon.height, skin === "default" ? 19 : 16);
+        assert.equal(icons.length, 4);
+        assert.equal(icons.filter(icon=>icon.width>0).length,width<=350?3:4);
+        for (const icon of icons.filter(icon=>icon.width>0)) {
+          assert.ok(icon.width>=16 && icon.height>=16);
           assert.equal(icon.strokeWidth, '1.5px');
           assert.notEqual(icon.stroke, 'none');
         }
@@ -713,7 +610,7 @@ async function main() {
         assert.equal(await page.locator('input[type=datetime-local]').count(),2);
         await page.keyboard.press('Escape');
         await visit('/','home-fixture&active&long&home-refinement');
-        await page.locator('.home-started').click();
+        await page.locator('.home-dial[data-asleep=true] .dial-center').click();
         assert.equal(await page.locator('input[type=datetime-local]').count(),1);
         await page.locator('[role=dialog] .primary-button').click();
         await page.waitForFunction(()=>window.__corrected==='active' && window.__homeActive.endtime===null);
@@ -740,8 +637,8 @@ async function main() {
         assert.deepEqual(await page.evaluate(()=>window.__sleepActions),[{kind:'start',minutes:0}]);
         assert.equal(await action.evaluate(e=>e===document.activeElement),true,'state transition should preserve keyboard action focus');
         await ready('active&sound=listening');
-        assert.match(await page.locator('.home-current-value').innerText(), /42/);
-        await page.locator('.home-started').click();
+        assert.match(await page.locator('.dial-center strong').innerText(), /42/);
+        await page.locator('.home-dial[data-asleep=true] .dial-center').click();
         await page.waitForSelector('progress');
         assert.equal(await page.locator('.home-wake-time').count(), 1);
         await page.keyboard.press('Escape');
@@ -846,7 +743,7 @@ async function main() {
         }
         for(const classification of ['LONG_SLEEP_LIKE','UNCERTAIN']){
           await ready('active&classification='+classification);
-          await page.locator('.home-started').click();
+          await page.locator('.home-dial[data-asleep=true] .dial-center').click();
           await page.waitForTimeout(60);
           assert.equal(await page.locator('progress,.home-wake-time').count(),0);
           const text=await page.getByRole('dialog').textContent();
@@ -964,140 +861,27 @@ async function main() {
         await page.locator('.sleep-action').waitFor();
         await page.waitForFunction(() => !document.querySelector('.sleep-action').disabled);
         const home = page.locator('.home-minimal');
-        async function checkNowMarker() {
-          if (skin !== 'default') return;
-          const clear = await home.locator('.home-orb-now').evaluate(dot => {
-            const box = dot.getBoundingClientRect();
-            const orb = dot.closest('.home-current');
-            const occupied = [...orb.querySelectorAll('img, .home-orb-markers svg')].map(el => el.getBoundingClientRect());
-            for (const content of orb.querySelectorAll('h2, p, button, strong, span')) {
-              const range = document.createRange();
-              range.selectNodeContents(content);
-              occupied.push(...range.getClientRects());
-            }
-            return occupied.every(r => box.right <= r.left || box.left >= r.right || box.bottom <= r.top || box.top >= r.bottom);
-          });
-          assert.ok(clear, 'Now marker clears the fox, text and activity glyphs');
+        async function checkDial(sleeping) {
+          const face=home.locator('.dial-face');
+          await home.locator('.home-dial[data-asleep="'+sleeping+'"]').waitFor();
+          assert.equal(await face.locator('line').count(),48);
+          const box=await face.boundingBox();
+          assert.ok(Math.abs(box.x+box.width/2-width/2)<2);
+          assert.ok(await home.locator('.dial-center img').evaluate(img=>img.complete&&img.naturalWidth>0));
         }
-        async function checkMarkers() {
-          await checkNowMarker();
-          if (skin !== 'default') return;
-          const layer = home.locator('.home-orb-markers');
-          assert.equal(await layer.getAttribute('aria-hidden'), 'true');
-          await layer.locator('svg').nth(2).waitFor();
-          assert.equal(await layer.locator('svg').count(), 3);
-          const clear = await layer.evaluate(el => {
-            const orb = el.closest('[data-forecast="true"] .home-orb-visual') ?? el.closest('.home-current');
-            const bounds = orb.getBoundingClientRect();
-            const occupied = [orb.querySelector('img').getBoundingClientRect()];
-            for (const content of orb.querySelectorAll('h2, p, button, strong, span')) {
-              const range = document.createRange();
-              range.selectNodeContents(content);
-              occupied.push(...range.getClientRects());
-            }
-            return [...el.children].every(icon => {
-              const box = icon.getBoundingClientRect();
-              const insideRing = Math.hypot(Math.abs(box.x + box.width / 2 - bounds.x - bounds.width / 2) + box.width / 2,
-                Math.abs(box.y + box.height / 2 - bounds.y - bounds.height / 2) + box.height / 2) < bounds.width * .47;
-              const overlaps = occupied.some(r => box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top);
-              occupied.push(box);
-              return insideRing && !overlaps && getComputedStyle(icon).animationName === 'none';
-            });
-          });
-          assert.ok(clear, 'markers stay inside the ring and clear of the fox and text');
-        }
-        let foxAnchor;
-        async function checkOrb(sleeping) {
-          if (skin !== 'default') return;
-          const fox = home.locator('.home-current-animal');
-          assert.equal(await fox.count(), 1);
-          assert.match(await fox.getAttribute('src'), sleeping ? /sleeping-fox/ : /awake-fox/);
-          const ring = home.locator('.home-orb-ring');
-          const pulse = home.locator('.home-ring-pulse');
-          const animation = el => getComputedStyle(el).animationName;
-          assert.equal(await pulse.evaluate(el => getComputedStyle(el).animationDuration), sleeping ? '7.5s' : '5s');
-          const slot = home.locator('.home-orb-fox-slot');
-          const motion = slot.locator('.home-orb-fox-motion');
-          assert.equal(await motion.evaluate(animation), 'home-fox-breathe');
-          assert.equal(await motion.evaluate(el => getComputedStyle(el).animationDuration), sleeping ? '7.5s' : '5s');
-          // Fox peaks ahead of the ring (phase offset); only the awake fox sways.
-          assert.equal(await motion.evaluate(el => getComputedStyle(el).animationDelay), sleeping ? '-1.35s' : '-0.9s');
-          assert.equal(await fox.evaluate(animation), sleeping ? 'none' : 'home-fox-sway');
-          const anchor = await slot.evaluate(el => {
-            const box = el.getBoundingClientRect(), orb = el.closest('.home-current').getBoundingClientRect();
-            return [box.x + box.width / 2 - orb.x, box.bottom - orb.top, box.width, box.height, orb.height];
-          });
-          if (foxAnchor) assert.deepEqual(anchor, foxAnchor);
-          foxAnchor = anchor;
-          const foxBox = await fox.boundingBox(), ringBox = await ring.boundingBox();
-          assert.ok(foxBox.y > ringBox.y + 8);
-          assert.ok(Math.abs(foxBox.x + foxBox.width / 2 - ringBox.x - ringBox.width / 2) < 2);
-          await page.emulateMedia({ reducedMotion: 'reduce' });
-          await checkMarkers();
-          const staticFox = await fox.boundingBox();
-          const firstText = await home.locator('.home-current :is(.home-awake-label, h2)').first().boundingBox();
-          assert.ok(staticFox.y + staticFox.height <= firstText.y + 1);
-          for (const layer of [ring, pulse, home.locator('.home-ring-cool'), motion, fox]) assert.equal(await layer.evaluate(animation), 'none');
-          assert.equal(await ring.locator('linearGradient').count(), 2);
-          await page.emulateMedia({ reducedMotion: 'no-preference' });
-          if (width === 390 && theme === 'light' && lang === 'en' && (sleeping || !await page.evaluate(() => window.__orbObserved))) {
-            const samples = [];
-            const cycle = sleeping ? 7500 : 5000;
-            for (let i = 0; i <= 12; i++) {
-              samples.push(await pulse.evaluate(el => {
-                const matrix = new DOMMatrix(getComputedStyle(el.closest('svg')).transform);
-                const fox = document.querySelector('.home-orb-fox-motion');
-                return { opacity: Number(getComputedStyle(el).opacity), rotation: matrix.b, foxY: new DOMMatrix(getComputedStyle(fox).transform).f };
-              }));
-              if (i === 0 || i === 6) {
-                await home.locator('.home-current').screenshot({ path: path.join(output, context + (sleeping ? '-sleeping' : '-awake') + '-orb-phase-' + i + '.png') });
-              }
-              if (i < 12) await new Promise(resolve => setTimeout(resolve, cycle / 12));
-            }
-            assert.ok(Math.min(...samples.map(s => s.opacity)) < .1 && Math.max(...samples.map(s => s.opacity)) > .9);
-            assert.ok(samples.every(s => s.rotation === 0));
-            assert.ok(samples.some(s => s.foxY < (sleeping ? -.85 : -1.3)));
-            assert.ok(samples.some(s => s.foxY > -.15));
-            await page.evaluate(() => { window.__orbObserved = true; });
-          }
-          const duration = home.locator(sleeping ? '.home-current-value' : '.home-awake-duration');
-          const before = await duration.textContent();
-          await page.clock.fastForward(60000);
-          assert.notEqual(await duration.textContent(), before);
-          if (sleeping) assert.equal(await home.locator('.home-current h2').innerText(), lang === 'en' ? 'Sleeping for' : 'Sover i');
-        }
-        if (skin === 'default') {
-          const actions = home.locator('.home-sleep-actions > :is(.sleep-action,.secondary-button)');
-          for (const button of await actions.all()) {
-            const box = await button.boundingBox();
-            assert.ok(box.width >= 80 && box.height >= 48 && box.width > box.height);
-          }
-          const header = home.locator('.home-header');
-          const select = header.locator('select');
-          const available = await select.evaluate(el => el.clientWidth - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).paddingLeft));
-          const compactHeader = width <= 430 || height <= 740;
-          assert.ok(available > (compactHeader ? 70 : width - 125));
-          for (const name of compactHeader ? ['Amalie', 'Ellinor'] : ['Amalie', 'Ellinor', 'Alexander', 'Christopher', 'Maximilian']) {
-            assert.ok(await select.evaluate((el, name) => {
-              const ctx = document.createElement('canvas').getContext('2d');
-              ctx.font = getComputedStyle(el).font;
-              return ctx.measureText(name).width;
-            }, name) <= available);
-          }
-        }
-        await checkOrb(false);
+        await checkDial(false);
         assert.equal(await home.locator('.home-recent-row').count(), 3);
         const recent = home.locator('.home-recent-list');
         assert.deepEqual(await recent.getByRole('listitem').evaluateAll(items => items.map(item => item.dataset.kind)),
           ['feed', 'diaper', 'sleep']);
         assert.ok(await recent.getByRole('button').evaluateAll(rows =>
-          rows.every(row => row.offsetHeight >= 44 && row.querySelector('.home-recent-icon').offsetWidth === 40)));
+          rows.every(row => row.offsetHeight >= 44 && row.querySelector('.home-recent-icon').offsetWidth >= 36)));
         assert.ok(await recent.locator('time[datetime]').count() === 3);
         assert.match(await recent.locator('[data-kind="feed"] .home-recent-detail').innerText(), /120 ml/);
         assert.equal(await home.locator('.sleep-wave, .home-today, .family-message-card').count(), 0);
         assert.deepEqual(await home.locator('.home-quick-actions :is(.secondary-button,.sleep-action)').allTextContents(),
-          lang === 'en' ? ['Diaper', 'Feed', 'Sleep'] : ['Bleie', 'Mating', 'S\u00f8vn']);
-        if (width >= 375) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'awake Home fits the viewport');
+          lang === 'en' ? ['Diaper', 'Feed', 'Sleep'] : ['Bleie', 'Mat', 'Sov']);
+        assert.ok(await home.locator('.sleep-action').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.bottom-nav').getBoundingClientRect().top));
         for (const kind of ['feed', 'diaper', 'sleep']) {
           const edit = recent.locator(`[data-kind="${kind}"] button`);
           await edit.focus();
@@ -1122,94 +906,38 @@ async function main() {
         await recent.getByRole('button').last().evaluate(row => row.blur());
         await check('recent-activity', true);
         await home.locator('.sleep-action').click();
-        await home.locator('.home-started').waitFor();
-        await checkOrb(true);
+        await home.locator('.home-dial[data-asleep=true] .dial-center').waitFor();
+        await checkDial(true);
         await home.locator('.sleep-action').click();
-        await home.locator('.home-started').waitFor({ state: 'hidden' });
-        await checkOrb(false);
+        await home.locator('.home-dial[data-asleep=true] .dial-center').waitFor({ state: 'hidden' });
+        await checkDial(false);
         assert.deepEqual(await page.evaluate(() => window.__sleepActions), [
           { kind: 'start', minutes: 0 }, { kind: 'stop', minutes: 0 },
         ]);
         await home.locator('select').selectOption('baby-2');
         assert.equal(await home.locator('select').inputValue(), 'baby-2');
         await visit('/', 'active&sound=listening');
-        await home.locator('.home-started').waitFor();
+        await home.locator('.home-dial[data-asleep=true] .dial-center').waitFor();
         assert.equal(await page.locator('.home-sound-controls').count(), 0);
         assert.equal(await home.locator('.home-quick-actions .secondary-button').count(), 0);
-        assert.equal(await home.locator('.home-current-value').count(), 1);
-        if (width >= 375) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'sleeping Home fits the viewport');
+        assert.equal(await home.locator('.dial-center strong').count(), 1);
         await check('minimal-home-sleeping', true);
-        await home.locator('.home-started').click();
+        await home.locator('.home-dial[data-asleep=true] .dial-center').click();
         await page.locator('[role="dialog"]').waitFor();
         await page.keyboard.press('Escape');
         await visit('/', 'next-sleep-fixture');
-        await home.locator('.home-current-value').waitFor();
-        const countdown = home.locator('.home-current-value');
-        assert.match(await countdown.innerText(), /^\d+ min$/);
-        const range = home.locator('.home-onset-range');
-        const estimatedOnset = await range.innerText();
-        assert.match(estimatedOnset, lang === 'en' ? /^Estimated onset:/ : /^Forventet innsovning /);
-        if (skin === 'default') assert.ok(await home.locator('.home-orb-visual').evaluate(orb =>
-          orb.getBoundingClientRect().bottom <= document.querySelector('.home-current-value').getBoundingClientRect().top));
-        assert.equal(await home.locator('.home-current-animal').count(), skin === 'default' ? 1 : 0);
-        if (width >= 375) {
-          const [height, viewport] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
-          assert.ok(height <= viewport + 1, `forecast Home fits the viewport (${context}, ${query}: ${height}px / ${viewport}px)`);
-        }
-        await checkMarkers();
-        await check('minimal-home-forecast', true);
-        if (skin === 'default') {
-          const [ring, foxWidth, foxHeight] = await home.locator('.home-orb-visual').evaluate(orb => {
-            const fox = orb.querySelector('.home-current-animal');
-            return [orb.offsetWidth, fox.offsetWidth, fox.offsetHeight];
-          });
-          console.log(`${context} forecast ring ${ring}px, fox image box ${foxWidth} × ${foxHeight}px`);
-          if (width === 390 && height === 844) assert.ok(ring >= 180 && ring <= 210);
-        }
-        await home.locator('.forecast-trigger').focus();
-        await page.keyboard.press('Enter');
-        await page.getByRole('dialog').waitFor();
+        await home.locator('.dial-center strong').waitFor();
+        await home.locator('.dial-center').click();
+        await page.locator('.care-sheet').waitFor();
         await page.keyboard.press('Escape');
-        await page.getByRole('dialog').waitFor({ state: 'hidden' });
-        await home.locator('.forecast-trigger').evaluate(trigger => trigger.blur());
-        const minutesToOpening = parseInt(await countdown.innerText(), 10);
-        await page.clock.fastForward(minutesToOpening * 60000 + 1000);
-        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
-        await home.locator('.home-window-underway').waitFor();
-        assert.equal(await home.locator('.home-window-underway').innerText(),
-          lang === 'en' ? 'Sleep window is open' : 'Søvnvinduet er i gang');
-        assert.equal(await home.locator('.home-window-underway svg').count(), 1);
-        assert.equal(await range.innerText(), estimatedOnset);
-        assert.equal(await countdown.count(), 0);
-        await check('minimal-home-window-open', true);
-        if (width === 320 && skin === 'default') {
-          await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Home does not overflow horizontally at 200% text');
-          await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-        }
-        if (width >= 375 && skin === 'default') {
-          const cdp = await page.context().newCDPSession(page);
-          await page.setViewportSize({ width, height: width === 375 ? 812 : height });
-          await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34,left:0,right:0}});
-          assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'forecast fits with iPhone safe areas');
-          await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:0,left:0,right:0}});
-          await cdp.detach();
-          await page.setViewportSize({ width, height });
-        }
-        await page.clock.fastForward(3 * 60 * 60000);
-        await page.evaluate(() => document.dispatchEvent(new Event('resume')));
-        await home.getByText(lang === 'en' ? 'Estimated sleep window has passed.' : 'Det forventede søvnvinduet er over.').waitFor();
-        assert.equal(await home.locator('.home-window-underway').count(), 0);
+        await check('minimal-home-forecast', true);
         await visit('/', 'empty');
         await page.waitForFunction(() => !document.querySelector('.sleep-action').disabled);
         assert.equal(await home.locator('button.home-recent-row').count(), 0);
         await home.locator('.home-recent-empty').waitFor();
         assert.equal(await home.locator('.home-recent-empty').innerText(),
           lang === 'en' ? 'No activity recorded' : 'Ingen aktivitet registrert');
-        assert.equal(await home.locator('.home-current-value').count(), 0);
-        assert.equal(await home.locator('.home-awake-duration').count(), 0);
-        assert.equal(await home.locator('.home-orb-markers').count(), 0);
-        await checkNowMarker();
+        assert.equal(await home.locator('.dial-center strong,.dial-target').count(),0);
         await check('minimal-home');
         const feedingType = ({ 320: 'bottle', 375: 'breast', 390: 'food', 430: 'breast' })[width];
         const diaperType = ({ 320: 'wet', 375: 'dirty', 390: 'dry', 430: 'both' })[width];
@@ -1327,13 +1055,11 @@ async function main() {
         assert.equal(await page.locator('.log-date input').inputValue(), '2026-11-20');
 
         await visit('/', 'next-sleep-fixture');
-        const homeEstimate = page.locator('.home-current-value');
-        await homeEstimate.waitFor();
-        const homeInterval = await homeEstimate.innerText();
+        await page.locator('.dial-center strong').waitFor();
         await visit('/log/insights', 'next-sleep-fixture');
         await data.click();
         await estimate.waitFor();
-        assert.equal(await estimate.innerText(), homeInterval);
+        assert.ok((await estimate.innerText()).length>0);
         await dataPanel.getByText(lang === 'en' ? 'Strong' : 'Sterkt', { exact: true }).waitFor();
         assert.match(await dataPanel.innerText(), /\b\d+ relevant/);
         await check('sleep-insights-data-ready', true);

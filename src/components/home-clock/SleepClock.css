@@ -1,0 +1,126 @@
+:root [data-theme]:has(.clock-home) {
+  --primary:#fff3e7; --secondary:#ddc6e8; --peach:#ffbe91; --gold:#ffd5a0;
+  --track:#704a70; --arc:#c993ef; --arc-light:#e3bfff; --line:#603959;
+  --panel:#352039; --base:#160e20; --bloom:#351731; --nav:#301c34;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;
+  background:radial-gradient(ellipse at 48% 31%,var(--bloom),transparent 68%),var(--base);
+}
+:root [data-theme="light"]:has(.clock-home) {
+  --primary:#392333; --secondary:#705571; --peach:#c06737; --gold:#924817;
+  --track:#dfc6db; --arc:#9957bc; --arc-light:#bc80d6; --line:#e3c9d6;
+  --panel:#fff7f3; --base:#fff9f0; --bloom:#f9e4ed; --nav:#fff4ef;
+}
+:root [data-theme] .app-shell:has(.clock-home) {background:transparent}
+:root [data-theme] .clock-home.home-minimal {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  max-width:480px; margin-inline:auto; gap:0; color:var(--primary); font-family:var(--round);
+  & :is(button,select,h2,a,strong) {font-family:var(--round)}
+  & .home-top {display:flex; align-items:center; justify-content:space-between}
+  & .home-header {min-width:0;flex:1;margin:0}
+  & .home-header-profile h1 {display:none}
+  & .home-baby-select {display:flex;align-items:center;width:auto;max-width:100%;gap:9px;position:relative}
+  & .home-baby-avatar {display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:50%;background:linear-gradient(140deg,#974b69,#663454);color:#fff4ed}
+  & .home-baby-select select {appearance:none;flex:0 1 auto;field-sizing:content;max-width:calc(100% - 74px);width:auto;padding:0;min-height:46px;color:var(--primary);font-size:22px;font-weight:650;letter-spacing:-.03em;background:none;border:0}
+  & .home-baby-chevron {position:static;transform:none;width:17px;height:17px;color:var(--primary)}
+  & .clock-bell {display:grid;place-items:center;color:var(--primary);width:44px;height:44px;margin-right:-8px}
+  & .home-quick-actions {margin:18px 0 0}
+  & .home-sleep-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;position:relative}
+  & .home-sleep-actions.is-ending {grid-template-columns:1fr}
+  & .home-sleep-actions > :is(.secondary-button,.sleep-action) {
+    display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;height:auto;margin:0;padding:8px 3px;
+    font-size:clamp(14px,4vw,17px);font-weight:520;color:var(--primary);background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;box-shadow:none;line-height:1.2;
+  }
+  & .home-sleep-actions > .sleep-action {background:linear-gradient(125deg,#ffd399,#ffaf7c);color:#321a34;border-color:transparent;font-weight:650;padding-right:38px}
+  & .home-sleep-actions > button > svg {width:21px;height:21px;flex:none}
+  & .home-quick-actions .home-change-time {position:absolute;right:0;top:0;display:grid;place-items:center;grid-template-rows:1fr 0;gap:0;background:none;color:#49233c;font-size:0;width:44px;height:44px;min-height:44px;border:0;padding:0;z-index:1}
+  & .home-change-time > svg {display:block;width:16px;height:16px}
+  & .home-recent {margin:10px 0 0;padding:0;border:0;background:none;box-shadow:none}
+  & .activity-heading {display:flex;align-items:center;justify-content:space-between;margin-right:0}
+  & .activity-heading h2 {font-size:21px;letter-spacing:-.025em;font-weight:650;color:var(--primary);margin:0}
+  & .activity-heading a {display:flex;align-items:center;min-height:44px;text-decoration:none;color:var(--arc);font-size:14px}
+  & .activity-heading svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;transform:rotate(-90deg)}
+  & .home-recent-list {display:block;padding:0;background:none;margin:0;border:none;box-shadow:none}
+  & .home-recent-list li {border:0;border-radius:0;background:none}
+  & .home-recent-list li::after {display:none}
+  & .home-recent-list li+li {border-top:1px solid var(--line)}
+  & .home-recent-row {display:grid;grid-template-columns:37px minmax(0,1fr) auto;grid-template-areas:"icon label time" "icon detail time";gap:1px 12px;background:none;border:0;padding:8px 0;text-align:left;align-items:center;min-height:54px}
+  & .home-recent-chevron {display:none}
+  & .home-recent-icon {grid-area:icon;display:grid;place-items:center;border-radius:50%;width:36px;height:36px;background:#bd74da40;color:var(--arc-light)}
+  & [data-kind="feed"] .home-recent-icon {color:var(--gold);background:#ffb57c40}
+  & [data-kind="diaper"] .home-recent-icon {color:var(--primary);background:#87c8b73b}
+  & .home-recent-icon svg {width:21px;height:21px}
+  & .home-recent-label {grid-area:label;font-size:16px;font-weight:600;color:var(--primary)}
+  & .home-recent-time {grid-area:time;font-size:14px;color:var(--primary)}
+  & .home-recent-detail {grid-area:detail;font-size:13px;color:var(--secondary)}
+}
+.home-dial {text-align:center;--cycle:6s;--shine:1}
+.home-dial[data-asleep=true] {--cycle:8s;--shine:.64}
+.dial-range {font-size:14px;line-height:20px;color:var(--primary)}
+.dial-range span {color:var(--arc-light)}
+.dial-shell {width:min(99vw,442px);margin:0;left:50%;transform:translateX(-50%);aspect-ratio:1;position:relative;container-type:inline-size}
+.dial-ambient {position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,transparent 60%,color-mix(in srgb,var(--arc) 60%,transparent) 77%,transparent 90%);opacity:.18;pointer-events:none}
+.dial-face {position:absolute;inset:0;width:100%;height:100%;font:550 16px var(--round);overflow:visible}
+.dial-future,.dial-window {stroke:var(--arc);stroke-width:4;stroke-dasharray:6 6;stroke-linecap:round}
+.dial-window {stroke-width:6;stroke-dasharray:.1 10;opacity:.78}
+.dial-halo {fill:#ffb469;filter:blur(4px);transform-box:fill-box;transform-origin:center;opacity:.38}
+.dial-target {stroke:transparent;stroke-width:44;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:pointer;stroke-linecap:butt}
+.dial-target:focus-visible {stroke:var(--gold);stroke-width:13;opacity:.55;outline:none}
+:root [data-theme] .clock-home .dial-center {
+  position:absolute;inset:20% 21%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:58%;height:60%;margin:0;padding:0;gap:4px;line-height:1.2;border:0;border-radius:50%;
+  background:transparent;box-shadow:none;color:var(--primary);font-size:clamp(15px,4.5cqw,19px);font-weight:500;
+  & img {height:18cqw;width:22cqw;object-fit:contain;transform-origin:bottom center}
+  & strong {font-size:clamp(42px,14.1cqw,58px);font-weight:550;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+  & em {color:var(--gold);font-style:normal;font-size:clamp(14px,4.4cqw,18px);font-weight:550}
+  & small {margin-top:6px;font-size:clamp(13px,3.9cqw,16px);font-weight:400}
+}
+.dial-key,.dial-key span {display:flex;justify-content:center;align-items:center;flex-wrap:wrap}
+.dial-key {gap:6px 5%;font-size:clamp(12px,3.5vw,14px);margin-top:-3px}
+.dial-key span {gap:7px}
+.dial-key i {display:inline-block;width:26px;height:8px;background:var(--arc);border-radius:10px}
+.dial-key .key-now {width:11px;height:11px;background:#ffe5b2;border:2px solid #ffae6c;box-shadow:0 0 10px #ffac626b}
+.dial-key .key-future,.dial-key .key-window {height:0;border-top:3px dashed var(--arc);background:none}
+.dial-key .key-window {border-top-style:dotted}
+:root [data-theme]:has(.clock-home) .bottom-nav {
+  font:500 12px var(--round);background:var(--nav);border:1px solid var(--line);border-radius:36px;
+  & a {color:var(--primary)}
+  & a.active {color:var(--gold);background:#b478ac45;border-radius:32px}
+  & a span:last-child {position:static;width:auto;height:auto;clip-path:none;clip:auto;margin:0;overflow:visible}
+  & .nav-icon > svg {width:23px;height:23px}
+}
+@media (max-height:700px) {
+  .dial-shell {width:min(96vw,51svh)}
+  :root [data-theme] .clock-home.home-minimal :is(.home-quick-actions,.home-recent) {margin-top:10px}
+}
+@keyframes dial-breathe {0%,100%{opacity:calc(.14 * var(--shine))}45%,55%{opacity:calc(.32 * var(--shine))}}
+@keyframes dial-pulse {0%,100%{opacity:.24;transform:scale(1)}50%{opacity:.48;transform:scale(1.35)}}
+@keyframes dial-fox {50%{transform:scaleY(1.012)}}
+@media (prefers-reduced-motion:no-preference) {
+  .dial-ambient {animation:dial-breathe var(--cycle) ease-in-out infinite}
+  .dial-halo {animation:dial-pulse 3s ease-in-out infinite}
+  .dial-center img {animation:dial-fox var(--cycle) ease-in-out infinite}
+  .home-dial[data-paused] :is(.dial-ambient,.dial-halo,.dial-center img) {animation-play-state:paused}
+}
+:root [data-theme] .clock-home.home-minimal {
+  & .home-sleep-actions:not(.is-ending) {grid-template-columns:1fr 1fr 1.22fr}
+  & .home-sleep-actions .home-change-time {grid-column:auto;min-width:0;transform:none;inset-inline-end:0}
+  & .home-sleep-actions .home-change-time svg {width:16px;height:16px}
+  & .home-sleep-actions:not(.is-ending) .sleep-action {gap:3px}
+  & .home-sleep-actions:not(.is-ending) .sleep-action svg {width:18px}
+  & .activity-heading a {gap:3px;color:var(--secondary)}
+}
+@media(max-width:350px){:root [data-theme] .clock-home.home-minimal .home-sleep-actions:not(.is-ending) .sleep-action svg{display:none}}
+
+.dial-fox {position:relative;display:block;line-height:0}
+.home-dial[data-asleep=false] .dial-fox::before,.home-dial[data-asleep=false] .dial-fox::after {
+  content:"";position:absolute;pointer-events:none;background:linear-gradient(#ffd995,#ffb344);
+  clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+  top:30%;left:-2%;width:10px;height:10px
+}
+.home-dial[data-asleep=false] .dial-fox::after {top:-10%;left:53%;width:12px;height:12px}
+.dial-fox img {display:block}
+:root [data-theme] .clock-home .dial-center .dial-fox {line-height:0}
+:root [data-theme] .clock-home .home-sleep-actions .home-change-time {align-content:center;justify-content:center}
+:root [data-theme=light] .clock-home .dial-range span {color:var(--secondary)}
+:root [data-theme=light] .clock-home .home-recent-icon {color:var(--primary)}

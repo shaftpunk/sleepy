@@ -1,10 +1,17 @@
 import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === "native" ? "dist-ios" : "dist",
+    rollupOptions: mode === "native" ? undefined : {
+      input: {
+        app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        traffic: fileURLToPath(new URL("./admin-traffic.html", import.meta.url)),
+      },
+    },
   },
   plugins: [
     react(),

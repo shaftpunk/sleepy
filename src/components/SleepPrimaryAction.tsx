@@ -85,7 +85,7 @@ export default function SleepPrimaryAction({ ending, after, babyName, disabled, 
         suppressClick.current = false; void commit(0);
       }}>
       {!ending && <SleepyIcon name="sleep" />}
-      {saving ? t("common.saving") : offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : t(ending ? "home.stopSleep" : "common.sleep")}
+      {saving ? t("common.saving") : offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : t(ending ? "home.stopSleep" : "home.clockSleep")}
     </button>
     <p className="home-hold-hint sr-only" id={hint}>{t("home.holdToAdjust")}</p>
     <span className="sr-only" role="status">{offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : ""}</span>
