@@ -9,7 +9,6 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: mode === "native" ? undefined : {
       input: {
         app: fileURLToPath(new URL("./index.html", import.meta.url)),
-        traffic: fileURLToPath(new URL("./admin-traffic.html", import.meta.url)),
       },
     },
   },
