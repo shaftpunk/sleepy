@@ -62,6 +62,14 @@ export default function Home() {
   </main>;
 }
 
+function offlineSleep(c: Command): SleepRecord {
+  return {
+    id:c.p_id, baby_id:c.p_baby, starttime:c.p_at, endtime:null,
+    created_by_user_id:c.p_owner, updated_by_user_id:c.p_owner, deleted_at:null,
+    deleted_by_user_id:null, sleep_type:"sleep", durationminutes:null, rate:null
+  };
+}
+
 function HomeActivity() {
   const { t, lang } = useTranslation();
   const currentBabyId = useAppStore(state => state.currentBabyId);
@@ -72,11 +80,7 @@ function HomeActivity() {
   const attempt = settling.latest;
   const wake = settling.queue.findLast(c => c.p_action === "wake");
   const pending = settling.queue.findLast(c => c.p_action === "finish" && !settling.queue.some(w => w.p_id===c.p_id && w.p_action==="wake"));
-  const activeSleep = useMemo<SleepRecord | null>(() => (serverSleep?.id === wake?.p_id ? null : serverSleep) ?? (pending ? {
-    id:pending.p_id, baby_id:pending.p_baby, starttime:pending.p_at, endtime:null,
-    created_by_user_id:pending.p_owner, updated_by_user_id:pending.p_owner, deleted_at:null,
-    deleted_by_user_id:null, sleep_type:"sleep", durationminutes:null, rate:null
-  } : null), [serverSleep, pending, wake]);
+  const activeSleep = useMemo<SleepRecord | null>(() => (serverSleep?.id === wake?.p_id ? null : serverSleep) ?? (pending ? offlineSleep(pending) : null), [serverSleep, pending, wake]);
   const underway = !activeSleep && attempt?.status === "active" ? attempt : null;
   const since = underway ? Date.parse(underway.started_at) : null;
   const took = attempt?.status === "success" && attempt.sleep_id === activeSleep?.id &&
@@ -172,11 +176,7 @@ function HomeActivity() {
     function confirmed(event: Event) {
       const c = (event as CustomEvent<Command>).detail;
       if (c.p_baby !== currentBabyId) return;
-      if (c.p_action === "finish") setActiveSleep(row => row ?? {
-        id:c.p_id, baby_id:c.p_baby, starttime:c.p_at, endtime:null,
-        created_by_user_id:c.p_owner, updated_by_user_id:c.p_owner, deleted_at:null,
-        deleted_by_user_id:null, sleep_type:"sleep", durationminutes:null, rate:null
-      });
+      if (c.p_action === "finish") setActiveSleep(row => row ?? offlineSleep(c));
       if (c.p_action === "wake") setActiveSleep(row => row?.id === c.p_id ? null : row);
       void refreshSleep();
     }
@@ -281,6 +281,10 @@ function HomeActivity() {
       if (completedSleepEnd && time < Date.parse(completedSleepEnd) && action !== "cancel") throw Error();
       settling.submit(action, time);
       setNow(Date.now());
+      if (action !== "edit") requestAnimationFrame(() => {
+        if (!document.hidden && useAppStore.getState().currentBabyId === currentBabyId)
+          document.querySelector<HTMLButtonElement>(".home-sleep-actions > .sleep-action")?.focus({preventScroll:true});
+      });
       setSleepActionError(null);
       setUndo(null);
       return true;
@@ -379,6 +383,7 @@ function HomeActivity() {
         after={completedSleepEnd ? Date.parse(completedSleepEnd) : null} disabled={saving}
         onClose={() => setAdjust(undefined)} onCommit={async offset => changeSettling("edit",offset)} />}
       {!!settling.queue.length && <small role="status">{t("settling.pending")}</small>}
+      {settling.denied && <p role="alert">{t("settling.denied")}</p>}
       {settling.conflict && <div role="alert">{t("settling.conflict")}
         {settling.conflict.map(c => <p key={c.p_revision}>{t(`settling.${c.p_action}`)} · {new Date(c.p_at).toLocaleString(LOCALES[lang])}</p>)}
         <button className="text-button" onClick={settling.dismiss}>{t("common.close")}</button></div>}

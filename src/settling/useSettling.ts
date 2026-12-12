@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import { notifySleepPresentationChanged } from "../services/sleepPresentationEvents";
 import { transition, type Attempt, type Command, type Action } from "./attempt";
 
-type State = { latest: Attempt | null; queue: Command[]; conflict?: Command[] };
+type State = { latest: Attempt | null; queue: Command[]; denied?: boolean; conflict?: Command[] };
 const changed = "sleepy:settle";
 const running = new Set<string>();
 
@@ -38,7 +38,7 @@ async function drain(key: string) {
       if (error) {
         if (error.code === "42501") {
           localStorage.removeItem(key);
-          window.dispatchEvent(new CustomEvent(changed, { detail:key }));
+          window.dispatchEvent(new CustomEvent("sleepy:settle-denied", { detail:key }));
         } else if (["P0001","23505","23514","23503","22023","PGRST202"].includes(error.code)) {
           write(key, { latest:null, queue:[], conflict:state.queue });
         }
@@ -53,6 +53,32 @@ async function drain(key: string) {
     }
   } catch { /* Durable head remains unchanged on network or storage failure. */ }
   finally { running.delete(key); }
+}
+
+// Keep delivery alive when the parent moves from Home to Log or Settings.
+export function useSettlingDelivery() {
+  const owner = useAuth().user?.id;
+  useEffect(() => {
+    if (!owner) return;
+    const generation = sessionGeneration();
+    function deliver() {
+      if (generation !== sessionGeneration() || document.hidden || !navigator.onLine) return;
+      for (const key of keys()) {
+        if (key.startsWith(prefix + owner + ":") && read(key).queue.length) void drain(key);
+      }
+    }
+    deliver();
+    const timer = window.setInterval(deliver,30000);
+    window.addEventListener("online",deliver);
+    document.addEventListener("visibilitychange",deliver);
+    document.addEventListener("resume",deliver);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online",deliver);
+      document.removeEventListener("visibilitychange",deliver);
+      document.removeEventListener("resume",deliver);
+    };
+  },[owner]);
 }
 
 export function useSettling(baby: string | null) {
@@ -91,14 +117,12 @@ export function useSettling(baby: string | null) {
       } catch { /* Keep the last known state offline. */ }
     }
     function sync() {
-      if (!current() || document.hidden) return;
-      try {
-        for (const k of keys()) {
-          if (!k.startsWith(scope)) localStorage.removeItem(k);
-          else if (read(k).queue.length) void drain(k);
-        }
-      } catch { /* Registration remains available without storage. */ }
-      void refresh();
+      if (current() && !document.hidden) void refresh();
+    }
+    function denied(event: Event) {
+      if ((event as CustomEvent).detail !== key || !current()) return;
+      sequence++;
+      setSnapshot({key,state:{latest:null,queue:[],denied:true},available:false});
     }
     function update(event: Event) {
       if ((event instanceof StorageEvent ? event.key : (event as CustomEvent).detail) !== key) return;
@@ -110,14 +134,15 @@ export function useSettling(baby: string | null) {
     const channel = supabase.channel("settling-" + baby)
       .on("postgres_changes",{event:"*", schema:"public", table:"settling_attempts", filter:"baby_id=eq."+baby},refresh)
       .subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
+    window.addEventListener("sleepy:settle-denied",denied);
     window.addEventListener(changed,update);
     window.addEventListener("storage",update);
     window.addEventListener("online",sync);
     document.addEventListener("visibilitychange",sync);
-    const timer = window.setInterval(() => { if (keys().some(k => k.startsWith(scope) && read(k).queue.length)) sync(); },30000);
     return () => {
       disposed = true;
-      window.clearInterval(timer);
+
+      window.removeEventListener("sleepy:settle-denied",denied);
       window.removeEventListener(changed,update);
       window.removeEventListener("storage",update);
       window.removeEventListener("online",sync);
@@ -129,7 +154,7 @@ export function useSettling(baby: string | null) {
   function submit(action: Action, at: number) {
     if (!owner || !baby || state.conflict || state.queue.length >= 128) throw Error("Unavailable");
     const previous = read(key);
-    if (previous.latest?.revision !== state.latest?.revision) throw Error("Changed");
+    if (previous.conflict || previous.queue.length >= 128 || previous.latest?.revision !== state.latest?.revision) throw Error("Changed");
     const revision = crypto.randomUUID();
     const command: Command = { p_baby:baby,p_owner:owner,p_action:action,p_at:new Date(at).toISOString(),
       p_revision:revision,p_expected:state.latest?.revision ?? null,p_id:action === "start" ? revision : state.latest!.id };

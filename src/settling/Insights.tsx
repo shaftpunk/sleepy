@@ -19,7 +19,7 @@ function daytime(start:string) {
 export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
   const { t, locale } = useTranslation();
   const [days,setDays] = useState(14);
-  const [history,setHistory] = useState<History | null>();
+  const [history,setHistory] = useState<History | null | "unavailable">();
   useEffect(()=>{
     let disposed=false;
     async function load() {
@@ -27,8 +27,12 @@ export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
       start.setHours(0,0,0,0);
       start.setDate(start.getDate()-59);
       const {data,error} = await supabase.from("settling_attempts")
-        .select("id,status,started_at,ended_at,sleep_id,source_id")
+        .select("id,revision,status,started_at,ended_at,sleep_id,source_id")
         .eq("baby_id",babyId).gte("started_at",start.toISOString()).order("started_at");
+      if(error?.code === "PGRST205" || error?.code === "42P01") {
+        if (!disposed) setHistory("unavailable");
+        return;
+      }
       if(error || !data || data.length>=1000) throw Error("History unavailable");
       const sleeps = data.length ? await getSleepsOverlappingPeriod(babyId,start.toISOString(),now.toISOString()) : [];
       if(!disposed) setHistory({rows:data as Attempt[],sleeps});
@@ -37,6 +41,7 @@ export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
     return ()=>{disposed=true;};
   },[babyId]);
   const [today] = useState(()=>new Date());
+  if(history === "unavailable") return null;
   if(!history) return <p role="status">{t(history===null?"log.loadError":"common.loading")}</p>;
   const since = new Date(today);
   since.setHours(0,0,0,0);

@@ -5,6 +5,7 @@ exports.mock = body => {
     return body;
 };
 exports.check = async function (page, base, output, errors) {
+    page.on("response", r => { if(r.status()>=400) console.log(r.status(),r.url()); });
     page.on('pageerror', e => console.log(e.message));
     page.setDefaultTimeout(5000);
     const capture = async (name) => { await page.waitForTimeout(100); await page.screenshot({ path: path.join(output, name + '.png'), fullPage: true }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, name); console.log(name); };
@@ -13,7 +14,7 @@ exports.check = async function (page, base, output, errors) {
         for (const theme of ['dark', 'light'])
             for (const lang of ['no', 'en']) {
                 const name = width + '-' + theme + '-' + lang + '-';
-                const goto = async (route, params = '') => { await page.goto(base + route + '?theme=' + theme + '&lang=' + lang + '&' + params); await page.waitForTimeout(160); };
+                const goto = async (route, params = '') => { await page.goto(base + route + '?theme=' + theme + '&lang=' + lang + '&' + params); await page.waitForTimeout(300); };
                 await page.evaluate(() => { try {
                     localStorage.clear();
                 }
@@ -60,8 +61,10 @@ exports.check = async function (page, base, output, errors) {
                     await goto('/settings/notifications', 'error');
                     await capture(name + 'error');
                     await goto('/log/insights');
+                    await page.waitForSelector('.sleep-insights-weeks');
                     await capture(name + 'graph');
                     await page.getByRole('tab').nth(1).click();
+                    await page.waitForSelector('.settling-insights');
                     await capture(name + 'empty');
                     await page.evaluate(() => localStorage.clear());
                     await goto('/', 'clock=missing');
