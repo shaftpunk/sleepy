@@ -19,6 +19,7 @@ create table public.settling_attempts (
 );
 create unique index settling_one_active on public.settling_attempts(baby_id) where status='active';
 create index settling_history on public.settling_attempts(baby_id,started_at desc);
+create index settling_latest on public.settling_attempts(baby_id,created_at desc);
 create index settling_source on public.settling_attempts(source_id);
 alter table public.settling_attempts enable row level security;
 revoke all on public.settling_attempts from public,anon,authenticated;
@@ -71,6 +72,7 @@ begin
     private.has_baby_role(p_baby,array['owner','parent','caregiver']) is not true then
    raise insufficient_privilege;
  end if;
+ if p_revision is null or p_id is null then raise exception 'missing identity'; end if;
  if p_at is null or not isfinite(p_at) or p_at>clock_timestamp()+interval '1 minute' then raise exception 'invalid time'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_baby::text,17));
  select * into a from public.settling_attempts where id=p_id and baby_id=p_baby for update;
