@@ -1,4 +1,5 @@
-﻿import { useMemo } from "react";
+﻿import PlanPreview from "../PlanPreview";
+import { useMemo } from "react";
 import type { ClockInput } from "./sleepClockModel";
 import type { SleepSession } from "../../analytics/types";
 import { ageInDays } from "../../analytics/localDate";
@@ -6,7 +7,11 @@ import { calculateUpcomingDayForecast } from "../../analytics/dailySleepForecast
 import DailySleepPlanner from "../history/DailySleepPlanner";
 import { useTranslation } from "../../i18n";
 
-type Props = ClockInput & { sessions: SleepSession[]; birth: string };
+type Props = ClockInput & {
+  gaps?: import("../../episodes").Gap[];
+  sessions: SleepSession[];
+  birth: string;
+};
 
 export default function ClockPlan({
   now,
@@ -17,6 +22,7 @@ export default function ClockPlan({
   daily,
   babyId,
   birth,
+  gaps,
 }: Props) {
   const { t } = useTranslation();
   const minute = Math.ceil(now / 60000) * 60000;
@@ -54,14 +60,20 @@ export default function ClockPlan({
         }
       : next;
   return (
-    <DailySleepPlanner
-      sessions={sessions}
-      active={active}
-      prediction={prediction}
-      forecast={daily}
-      upcoming={upcoming}
-      now={now}
-      resetKey={babyId}
-    />
+    <>
+      {!active && next.status !== "ready" && (
+        <PlanPreview birth={birth} now={now} upgrade={false} />
+      )}
+      <DailySleepPlanner
+        sessions={sessions}
+        active={active}
+        prediction={prediction}
+        forecast={daily}
+        upcoming={upcoming}
+        now={now}
+        resetKey={babyId}
+        gaps={gaps}
+      />
+    </>
   );
 }

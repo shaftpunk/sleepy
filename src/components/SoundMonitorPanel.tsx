@@ -11,14 +11,14 @@ import NativeSoundMonitorPanel from "./NativeSoundMonitorPanel";
 
 // Native capture has app-level lifetime; the existing Web/PWA panel below keeps
 // its foreground/route-scoped microphone lifetime.
-type Props = { sleep: SleepRecord | null; showControls?: boolean };
+type Props = { sleep: SleepRecord | null; inline?:boolean; showControls?: boolean };
 
-export default function SoundMonitorPanel({ sleep, showControls = true }: Props) {
-  if (isNativeSoundIOS()) return <NativeSoundMonitorPanel sleep={sleep} showControls={showControls} />;
-  return <WebSoundMonitorPanel sleep={sleep} showControls={showControls} />;
+export default function SoundMonitorPanel({ sleep, inline, showControls = true }: Props) {
+  if (isNativeSoundIOS()) return <NativeSoundMonitorPanel inline={inline} sleep={sleep} showControls={showControls} />;
+  return <WebSoundMonitorPanel inline={inline} sleep={sleep} showControls={showControls} />;
 }
 
-function WebSoundMonitorPanel({ sleep, showControls }: Props) {
+function WebSoundMonitorPanel({ sleep, inline, showControls }: Props) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const babyId = useAppStore((state) => state.currentBabyId);
@@ -75,8 +75,9 @@ function WebSoundMonitorPanel({ sleep, showControls }: Props) {
 
   if (!showControls || (!enabled && !failed && pending === 0)) return null;
   const status = eligible && state.owner === owner ? state.status : "off";
-  return <details className="home-sound-controls">
-    <summary>{t(eligible && ["listening", "detected"].includes(status) ? "home.soundMonitoringActive" : "sound.title")}</summary>
+  const Container=inline?"div":"details";
+  return <Container className="home-sound-controls">
+    {!inline && <summary>{t(eligible && ["listening", "detected"].includes(status) ? "home.soundMonitoringActive" : "sound.title")}</summary>}
     <aside className="sound-panel" aria-label={t("sound.title")}>
     <div className="sound-line"><strong>{t("sound.title")}</strong>
       <span role="status">{t(nativeIOS ? `sound.native_${status}` : `sound.${status}`)}</span>
@@ -92,5 +93,5 @@ function WebSoundMonitorPanel({ sleep, showControls }: Props) {
     </div>}
     {pending > 0 && !failed && <small>{t("sound.saving")}</small>}
     <small>{t("sound.privacy")}</small>
-  </aside></details>;
+  </aside></Container>;
 }

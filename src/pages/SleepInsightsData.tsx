@@ -1,3 +1,5 @@
+import {previewAllows} from "../entitlements/preview"
+import PlanPreview from "../components/PlanPreview"
 import RestoredAnalysis from "./RestoredAnalysis";
 import SettlingInsights from "../settling/Insights";
 import { useEffect, useState } from "react";
@@ -26,6 +28,7 @@ export default function SleepInsightsData({ babyId, birthDate }: { babyId: strin
   const { earliestStart, latestStart, peak, sampleSize } = estimate;
   const sleeping = active != null && active.startMs <= now;
 
+  if(!previewAllows("advanced_analysis"))return <PlanPreview birth={birthDate} now={now}/>
   return <>
     {loading ? <p role="status">{t("common.loading")}</p> : <>
       <section className="sleep-insights-estimate">

@@ -147,4 +147,3 @@ test("activity abstains on clock changes",()=>{
  assert.equal(activityWindows(visits(6,anchor),anchor,null,"09:00",30)[2].total,5)
  }
 })
-

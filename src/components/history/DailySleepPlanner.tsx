@@ -12,6 +12,7 @@ export const PLANNER_PX_PER_MINUTE = 1.1;
 const LABEL_HEIGHT = 36;
 
 type Props = {
+  gaps?:import("../../episodes").Gap[];
   sessions: SleepSession[]; active: ActiveSleep | null; prediction: NextSleepPrediction;
   forecast: DailySleepForecast | null; upcoming: UpcomingDayForecast | null; now: number;
   /** Recorded sessions that can be opened for editing. */
@@ -21,7 +22,7 @@ type Props = {
   resetKey?: string | null;
 };
 
-export default function DailySleepPlanner({ sessions, active, prediction, forecast, upcoming, now, editableIds, onSelectSession, resetKey }: Props) {
+export default function DailySleepPlanner({ gaps, sessions, active, prediction, forecast, upcoming, now, editableIds, onSelectSession, resetKey }: Props) {
   const { t, lang } = useTranslation();
   const titleId = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -109,6 +110,17 @@ export default function DailySleepPlanner({ sessions, active, prediction, foreca
 
   const predicted = model.days.flatMap(d => d.events).filter(e => e.kind !== "recorded" && e.kind !== "active");
   const today = first?.mode === "today" && !first.preliminary;
+  const todayEvents=today?first.events:[]
+  const naps=todayEvents.filter(e=>e.kind==="next"||e.kind==="later")
+  const durations=naps.flatMap(e=>e.sleep?[(e.sleep.endMs-e.sleep.startMs)/60000]:[])
+  const completed=todayEvents.filter(e=>e.kind==="recorded"||e.kind==="active")
+  let logged=0, cursor=first?.dayStartMs??now
+  for(const e of completed.sort((a,b)=>a.startMs-b.startMs)){
+    const end=Math.min(now,e.endMs)
+    logged+=Math.max(0,end-Math.max(cursor,e.startMs))
+    cursor=Math.max(cursor,end)
+  }
+  const breaks=gaps?.filter(g=>g.baby_id===resetKey&&g.continued&&Date.parse(g.onset)>=first?.dayStartMs&&Date.parse(g.onset)<=now&&completed.some(e=>e.sessionId===g.sleep_id&&e.startMs===Date.parse(g.onset)))
   return <section className="sleep-planner" aria-labelledby={titleId} data-planner-status={model.status} data-planner-night={model.night}>
     <header className="sleep-planner-header">
       <div>
@@ -117,6 +129,13 @@ export default function DailySleepPlanner({ sessions, active, prediction, foreca
       </div>
       <span className="sleep-planner-chip">{today ? t("common.today") : t("history.planPreliminary")}</span>
     </header>
+    {today && logged>0 && <p className="sleep-planner-note">
+      {t("sleepInsights.logged",{time:formatDuration(Math.round(logged/60000),lang)})}
+      {!!breaks?.length && <> · {t("sleepInsights.returns",{count:breaks.length})}</>}
+    </p>}
+    {durations.length>0 && durations.length===naps.length && <p className="sleep-planner-note">
+      {t("sleepInsights.planned",{time:formatDuration(Math.round(durations.reduce((a,b)=>a+b)/5)*5,lang)})}
+    </p>}
     {first?.preliminary && <p className="sleep-planner-note">{first.noForecast ? t("sleepWave.upcomingLearning") : t("sleepWave.preliminary")}</p>}
     {today && !first.events.some(e => e.kind === "recorded" || e.kind === "active") && <p className="sleep-planner-note">{t("history.planEmpty")}</p>}
     {today && first.noForecast && !model.night && <p className="sleep-planner-note">{t("history.planNoForecast")}</p>}

@@ -18,6 +18,8 @@ import SleepModal from "../components/SleepModal";
 import DiaperModal from "../components/DiaperModal";
 import ActiveSleepEstimate from "../components/ActiveSleepEstimate";
 import { getActiveSleepEstimate, sleepEstimateHistoryRevision, subscribeSleepEstimateHistory, type SleepEstimatePresentation } from "../services/sleepEstimateService";
+import {previewAllows} from "../entitlements/preview"
+import {useSoundStore} from "../stores/soundStore"
 import SoundMonitorPanel from "../components/SoundMonitorPanel";
 import SleepPrimaryAction from "../components/SleepPrimaryAction";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
@@ -74,6 +76,8 @@ function offlineSleep(c: Command): SleepRecord {
 }
 
 function HomeActivity() {
+  const soundEnabled=useSoundStore(s=>s.enabled)
+  const [soundFor,setSoundFor]=useState<string>()
   const { t, lang } = useTranslation();
   const currentBabyId = useAppStore(state => state.currentBabyId);
   const currentBaby = useAppStore(state => state.babies.find(baby => baby.id === currentBabyId));
@@ -364,7 +368,7 @@ function HomeActivity() {
 
   return <>
     {breaks.sheet}
-    <SleepClock sessions={sessions} birth={currentBaby?.birth_date??""} summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
+    <SleepClock gaps={breaks.rows} sessions={sessions} birth={currentBaby?.birth_date??""} summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
       edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />
     <div className="home-quick-actions">
@@ -399,6 +403,14 @@ function HomeActivity() {
       {diaperSaved && <p role="status">{t("diaper.saved")}</p>}
     </div>
 
+    {activeSleep && activeSleep.baby_id===currentBabyId && previewAllows("sound_monitoring") &&
+      <div className="sleep-sound-entry">
+      {soundEnabled && <button type="button" className="text-button" aria-expanded={soundFor===activeSleep.id}
+        onClick={()=>setSoundFor(soundFor===activeSleep.id?undefined:activeSleep.id)}>{t("sound.title")}</button>}
+      <Link to="/settings/notifications/sound">{t(soundEnabled?"sleepInsights.preferences":"sound.title")} ›</Link>
+      </div>}
+    <SoundMonitorPanel inline sleep={activeSleep} showControls={!!activeSleep && soundFor===activeSleep.id && activeSleep.baby_id===currentBabyId} />
+
     <section className="home-recent" aria-labelledby="home-recent-title">
       <div className="activity-heading"><h2 id="home-recent-title">{t("home.activity")}</h2>
         <Link to="/log">{t("home.seeAll")} <SleepyIcon name="chevron" /></Link></div>
@@ -407,7 +419,7 @@ function HomeActivity() {
       </ul> : <p className="home-recent-empty">{t(loading ? "common.loading" : "log.empty")}</p>}
     </section>
 
-    <SoundMonitorPanel sleep={activeSleep} showControls={false} />
+
 
     {addingSleep && <SleepModal onClose={() => setAddingSleep(false)} onSaved={loadSleepData} />}
     {editingSleep && <SleepModal allowDelete sleep={editingSleep} onClose={() => setEditingSleep(null)} onSaved={loadSleepData}

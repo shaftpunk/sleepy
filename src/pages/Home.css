@@ -225,3 +225,8 @@
 }
 
 .home-quick-actions .home-change-time > svg { display: none; }
+
+.sleep-sound-entry {display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.sleep-sound-entry :is(a,button) {display:inline-flex;align-items:center;min-height:44px;color:var(--ui-text);font-size:.9rem}
+.plan-guide {color:var(--ui-text);padding:12px 16px;line-height:1.55;overflow-wrap:anywhere}
+.plan-guide a {display:inline-flex;align-items:center;min-height:44px}

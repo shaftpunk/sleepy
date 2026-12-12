@@ -1,3 +1,5 @@
+import {previewAllows} from "../../entitlements/preview"
+import PlanPreview from "../PlanPreview"
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { useTranslation } from "../../i18n";
@@ -15,7 +17,7 @@ const ClockPlan = lazy(() => import("./ClockPlan"));
 const Band = import.meta.env.VITE_SLEEP_PROBABILITY_BANDS === "true"
   ? lazy(() => import("./ProbabilityBand").catch(() => ({default: () => null}))) : null;
 
-type Props=ClockInput & {sessions:SleepSession[];birth:string;summary?:(id:string)=>React.ReactNode;settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
+type Props=ClockInput & {gaps?:import("../../episodes").Gap[];sessions:SleepSession[];birth:string;summary?:(id:string)=>React.ReactNode;settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
 const pad=(n:number)=>String(n).padStart(2,"0");
 function Target({path,label,open}:{path:string;label:string;open:()=>void}) {
   return <path className="dial-target" d={path} role="button" tabIndex={0} aria-label={label}
@@ -26,7 +28,8 @@ export default function SleepClock(props:Props) {
   const {t,lang}=useTranslation();
   const {user}=useAuth();
   const {now,loading,babyId,next,edit}=props;
-  const {dial,history,active,activeStart,awake,window,forecast,target,estimates}=buildClock(props);
+  const personalized=previewAllows("advanced_analysis")
+  const {dial,history,active,activeStart,awake,window,forecast,target,estimates}=buildClock(personalized?props:{...props,next:{...next,wakeWindow:undefined},daily:null});
   const [sheet,setSheet]=useState<string|null>(null);
   const container=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -135,7 +138,7 @@ export default function SleepClock(props:Props) {
     </div>
     {sheet==="plan" ? <CareSheet title={t("sleepInsights.plan")} onClose={()=>setSheet(null)}>
       <Suspense fallback={<p>{t("common.loading")}</p>}>
-        <ClockPlan {...props} sleeping={active} />
+        {personalized?<ClockPlan {...props} sleeping={active} />:<PlanPreview birth={props.birth} now={now}/>}
       </Suspense>
     </CareSheet> : sheet && <CareSheet title={selected?t("common.sleep"):t("care.forecast")} onClose={()=>setSheet(null)}>
       {selected?<>

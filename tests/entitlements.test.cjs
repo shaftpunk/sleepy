@@ -103,3 +103,11 @@ test('foundation introduces no feature gates into existing screens, native conte
   assert.doesNotMatch(migration,/alter table public\.|create policy.*public\.|end_sleep|household_members set/i);
   assert.deepEqual(Object.keys(require('../package.json').dependencies).filter(key=>/revenuecat|purchases/i.test(key)),['@revenuecat/purchases-capacitor']);
 });
+
+test("review policy preserves free tracking, separates analysis and does not globally enforce",()=>{
+ const f=loader()("src/entitlements/features.ts")
+ assert.equal(f.canUseFeature("advanced_analysis","free"),true)
+ assert.equal(f.canUseFeature("advanced_analysis","free",true),false)
+ assert.equal(f.canUseFeature("advanced_analysis","plus",true),true)
+ assert.equal(f.canUseFeature("core_tracking",null,true),true)
+})

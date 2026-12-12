@@ -8,7 +8,7 @@ import type { SleepRecord } from "../services/sleepService";
 import "./SoundMonitoring.css";
 import NativeSoundLevelMeter from "./NativeSoundLevelMeter";
 
-export default function NativeSoundMonitorPanel({ sleep, showControls = true }: { sleep: SleepRecord | null; showControls?: boolean }) {
+export default function NativeSoundMonitorPanel({ sleep, inline, showControls = true }: { sleep: SleepRecord | null; inline?:boolean; showControls?: boolean }) {
   const { t } = useTranslation(); const { user } = useAuth();
   const babyId = useAppStore(s => s.currentBabyId);
   const { enabled, sensitivity } = useSoundStore();
@@ -21,8 +21,9 @@ export default function NativeSoundMonitorPanel({ sleep, showControls = true }: 
     unavailable: "sound.native_unavailable", error: "sound.native_error", validating: "sound.native_validating",
     "validation-error": "sound.native_validation_error" } as const;
   const status = Object.hasOwn(keys, state.status) ? state.status as keyof typeof keys : "error";
-  return <details className="home-sound-controls">
-    <summary>{t(eligible && state.running ? "home.soundMonitoringActive" : "sound.title")}</summary>
+  const Container=inline?"div":"details";
+  return <Container className="home-sound-controls">
+    {!inline && <summary>{t(eligible && state.running ? "home.soundMonitoringActive" : "sound.title")}</summary>}
     <aside className="sound-panel" aria-label={t("sound.title")}>
     <div className="sound-line"><strong>{t("sound.title")}</strong><span role="status">{t(keys[status])}</span></div>
     {state.running && <NativeSoundLevelMeter level={state.level} label={t("sound.level")} />}
@@ -32,5 +33,5 @@ export default function NativeSoundMonitorPanel({ sleep, showControls = true }: 
     {!state.active && state.stopReason?.startsWith("remote-") && <small role="status">{t("sound.remoteStopped")}</small>}
     {state.syncFailed && <div role="status"><p>{t("sound.nativeSaveError")}</p><button className="secondary-button" onClick={() => void synchronizeNativeSoundEvents().catch(() => {})}>{t("sound.retrySave")}</button></div>}
     <small>{t("sound.privacy")}</small>
-  </aside></details>;
+  </aside></Container>;
 }
