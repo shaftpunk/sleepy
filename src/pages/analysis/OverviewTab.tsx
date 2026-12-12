@@ -16,9 +16,10 @@ type Props = {
   active: ActiveSleep | null;
   birthDate: string | null;
   now: number;
+  compact?: boolean;
 };
 
-export default function OverviewTab({ sessions, active, birthDate, now }: Props) {
+export default function OverviewTab({ sessions, active, birthDate, now, compact }: Props) {
   const { t, lang } = useTranslation();
 
   const ageDays = ageInDays(birthDate, now);
@@ -86,7 +87,7 @@ export default function OverviewTab({ sessions, active, birthDate, now }: Props)
         />
       </section>
 
-      <SleepProbabilityCard sessions={sessions} active={active} now={now} ageDays={ageDays} />
+      {!compact && <SleepProbabilityCard sessions={sessions} active={active} now={now} ageDays={ageDays} />}
 
       <section className="analysis-card">
         <div className="analysis-card-heading">
@@ -125,10 +126,10 @@ export default function OverviewTab({ sessions, active, birthDate, now }: Props)
         <summary>{t("analysis.personalProfile.title")}</summary>
         <PersonalSleepProfileCard sessions={sessions} guideline={guideline} now={now} active={active} ageDays={ageDays} />
       </details>
-      <details className="analysis-details">
+      {!compact && <details className="analysis-details">
         <summary>{t("home.nextSleepTitle")}</summary>
         <NextSleepPredictionCard sessions={sessions} active={active} now={now} birthDate={birthDate} />
-      </details>
+      </details>}
       <details className="analysis-details">
         <summary>{t("analysis.ageGuide.title")}</summary>
         <AgeSleepGuideCard birthDate={birthDate} sessions={sessions} active={active} now={now} />

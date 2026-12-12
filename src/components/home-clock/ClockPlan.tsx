@@ -1,0 +1,67 @@
+﻿import { useMemo } from "react";
+import type { ClockInput } from "./sleepClockModel";
+import type { SleepSession } from "../../analytics/types";
+import { ageInDays } from "../../analytics/localDate";
+import { calculateUpcomingDayForecast } from "../../analytics/dailySleepForecast";
+import DailySleepPlanner from "../history/DailySleepPlanner";
+import { useTranslation } from "../../i18n";
+
+type Props = ClockInput & { sessions: SleepSession[]; birth: string };
+
+export default function ClockPlan({
+  now,
+  sleeping,
+  sessions,
+  next,
+  current,
+  daily,
+  babyId,
+  birth,
+}: Props) {
+  const { t } = useTranslation();
+  const minute = Math.ceil(now / 60000) * 60000;
+  const active = useMemo(
+    () =>
+      sleeping
+        ? { id: sleeping.id, startMs: Date.parse(sleeping.starttime) }
+        : null,
+    [sleeping],
+  );
+  const upcoming = useMemo(
+    () =>
+      current || active
+        ? calculateUpcomingDayForecast({
+            sessions,
+            active,
+            now: minute,
+            ageDays: ageInDays(birth, minute),
+          })
+        : null,
+    [sessions, active, minute, birth, current],
+  );
+  if (!current && !active) return <p>{t("sleepInsights.unavailable")}</p>;
+  // The older planner expects a future start. Only clip the elapsed part
+  // of the clock window for display, leaving the production object intact.
+  const start = next.wakeWindow?.opensAt ?? next.earliestStart;
+  const end = next.wakeWindow?.expiresAt ?? next.latestStart;
+  const prediction =
+    start != null && end != null && end > now
+      ? {
+          ...next,
+          peak: undefined,
+          earliestStart: Math.max(start, now),
+          latestStart: end,
+        }
+      : next;
+  return (
+    <DailySleepPlanner
+      sessions={sessions}
+      active={active}
+      prediction={prediction}
+      forecast={daily}
+      upcoming={upcoming}
+      now={now}
+      resetKey={babyId}
+    />
+  );
+}

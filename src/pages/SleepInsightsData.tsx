@@ -1,3 +1,4 @@
+import RestoredAnalysis from "./RestoredAnalysis";
 import SettlingInsights from "../settling/Insights";
 import { useEffect, useState } from "react";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
@@ -7,7 +8,7 @@ import { formatClock, formatSleepRange } from "../lib/format";
 
 export default function SleepInsightsData({ babyId, birthDate }: { babyId: string; birthDate?: string | null }) {
   const { t, lang } = useTranslation();
-  const { sessions, active, loading } = useAnalyticsData(babyId);
+  const { sessions, active, loading, sleepHistoryFreshness } = useAnalyticsData(babyId);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -35,6 +36,7 @@ export default function SleepInsightsData({ babyId, birthDate }: { babyId: strin
             {peak && <p>{t("home.mostLikely", { time: formatClock(peak.peakTime, lang) })}</p>}
           </> : <p>{t("home.nextSleepLearning")}</p>}
       </section>
+      {sleepHistoryFreshness === "unavailable" ? <p role="status">{t("sleepInsights.unavailable")}</p> : <RestoredAnalysis sessions={sessions} active={active} now={Math.floor(now / 60000) * 60000} birthDate={birthDate} />}
       {!sleeping && <>
         <section className="sleep-insights-data-row">
           <h2>{t("sleepInsights.basis")}</h2>

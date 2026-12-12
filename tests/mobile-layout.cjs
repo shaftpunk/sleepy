@@ -166,6 +166,8 @@ async function main() {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
+      if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
+      if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if(settlingOnly && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
@@ -176,6 +178,7 @@ async function main() {
       }
       return route.continue();
     });
+    if(process.argv.includes('--restoration'))return await require('./helpers/restoration.cjs').check(page,base,output,errors);
     if(bandsReview)return await require("./helpers/bands-layout.cjs").check(page,base,output,errors);
     if(process.argv.includes("--prediction-review"))return await require("./helpers/prediction-layout.cjs").check(page,base,output,errors);
     if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);
@@ -1024,8 +1027,8 @@ async function main() {
         assert.doesNotMatch(await dataPanel.innerText(), /%|\d+ (of|av) \d+/);
         assert.equal(await estimate.count(), 0);
         assert.doesNotMatch(await dataPanel.innerText(), /relevant.*(gap|våkenperiod)/);
-        await dataPanel.locator('summary').click();
-        assert.equal(await dataPanel.locator('details').getAttribute('open'), '');
+        await dataPanel.locator('.sleep-insights-help > summary').click();
+        assert.equal(await dataPanel.locator('details.sleep-insights-help').getAttribute('open'), '');
         await check('sleep-insights-data-empty', true);
         await graph.click();
         assert.equal(await dataPanel.count(), 0);

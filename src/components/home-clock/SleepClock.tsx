@@ -11,6 +11,7 @@ import { ReminderSetting } from "../PredictionReminderLifecycle";
 import { buildClock, localAngle, point, type ClockInput } from "./sleepClockModel";
 
 import type { SleepSession } from "../../analytics/types";
+const ClockPlan = lazy(() => import("./ClockPlan"));
 const Band = import.meta.env.VITE_SLEEP_PROBABILITY_BANDS === "true"
   ? lazy(() => import("./ProbabilityBand").catch(() => ({default: () => null}))) : null;
 
@@ -65,6 +66,7 @@ export default function SleepClock(props:Props) {
   return <section ref={container} className="home-dial" data-asleep={!!active} aria-label={t("home.timelineTitle")}>
     <div className="dial-range">{cross ? sameDay(dial.start,now)?day:t("home.timelineYesterday") : day}
       <span> · {hour(dial.start)}–{cross && (sameDay(dial.end,now)?day:t("home.clockTomorrow"))}{cross?" ":""}{hour(dial.end)}</span>
+      <button type="button" className="plan-open" disabled={loading||!babyId} aria-haspopup="dialog" onClick={()=>setSheet("plan")}>{t("sleepInsights.plan")} &rsaquo;</button>
     </div>
     <div className="dial-shell">
       <div className="dial-ambient"/>
@@ -131,7 +133,11 @@ export default function SleepClock(props:Props) {
       {visible.some(x=>x.duration)&&<span><i className="key-future"/>{t("home.predictedSleep")}</span>}
       {visible.some(x=>!x.duration)&&<span><i className="key-window"/>{t("home.clockWindow")}</span>}
     </div>
-    {sheet && <CareSheet title={selected?t("common.sleep"):t("care.forecast")} onClose={()=>setSheet(null)}>
+    {sheet==="plan" ? <CareSheet title={t("sleepInsights.plan")} onClose={()=>setSheet(null)}>
+      <Suspense fallback={<p>{t("common.loading")}</p>}>
+        <ClockPlan {...props} sleeping={active} />
+      </Suspense>
+    </CareSheet> : sheet && <CareSheet title={selected?t("common.sleep"):t("care.forecast")} onClose={()=>setSheet(null)}>
       {selected?<>
         {props.summary?.(selected.row.id)}
         <p>{range(selected.a,selected.b)}</p><p>{duration((selected.b-selected.a)/60000)}</p>

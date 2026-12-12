@@ -203,6 +203,15 @@ const en = {
   },
 
   sleepInsights: {
+    advanced: "Sleep analysis",
+    smart: "Smart insights",
+    probability: "Historical sleep probability",
+    learningHistory: "Log sleep over several days to see patterns here.",
+    asleepTime: "Asleep at this time",
+    asleepShare: "{{percentage}} asleep",
+    probabilityNote: "Recorded asleep on {{count}} of {{days}} comparable days. The percentage gives more weight to recent days. This is a historical pattern, not a forecast.",
+    probabilityLearning: "Choose a time to explore past sleep. At least five comparable days are needed.",
+    plan: "Sleep plan",
     rhythm: "Sleep rhythm",
     rhythmDescription: "Blocks show recorded sleep. Blank spaces may be unlogged.",
     rhythmSummary: "Recorded sleep",

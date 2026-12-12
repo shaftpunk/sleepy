@@ -202,6 +202,15 @@ const no = {
   },
 
   sleepInsights: {
+    advanced: "Søvnanalyse",
+    smart: "Smart innsikt",
+    probability: "Historisk søvnsannsynlighet",
+    learningHistory: "Registrer søvn over flere dager for å se mønstre her.",
+    asleepTime: "Sov på dette tidspunktet",
+    asleepShare: "{{percentage}} søvn",
+    probabilityNote: "Registrert søvn på {{count}} av {{days}} sammenlignbare dager. Nyere dager teller mer i prosenttallet. Dette viser et historisk mønster, ikke en prognose.",
+    probabilityLearning: "Velg et tidspunkt for å se tidligere søvn. Vi trenger minst fem sammenlignbare dager.",
+    plan: "Søvnplan",
     rhythm: "Søvnrytme",
     rhythmDescription: "Blokkene viser registrert søvn. Tomrom kan mangle registreringer.",
     rhythmSummary: "Registrert søvn",
