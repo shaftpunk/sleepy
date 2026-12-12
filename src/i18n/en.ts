@@ -4,6 +4,7 @@ import type { Translations } from "./types";
 // missing or extra key here a compile error.
 const en = {
   settling: {
+    minutes: "{{value}} min",
     denied: "Settling was not saved. Check your access to this child.",
     wake: "Wake up",
     logout: "Signing out will remove unsynced settling changes on this device. Sign out anyway?",

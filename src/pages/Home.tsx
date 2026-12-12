@@ -108,7 +108,7 @@ function HomeActivity() {
   const shadowMinute = import.meta.env.VITE_PREDICTION_SHADOW === "true" && lastSleep?.endtime
     ? Math.floor((now - Date.parse(lastSleep.endtime)) / 60000) : -1;
   useEffect(() => {
-    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || loading || saving || active || activeSleep ||
+    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || wake || loading || saving || active || activeSleep ||
         !currentBabyId || lastSleep?.baby_id !== currentBabyId || !lastSleep.endtime ||
         document.visibilityState !== "visible" || !isSleepHistoryCurrent()) return;
     const captured = Date.now();
@@ -121,7 +121,7 @@ function HomeActivity() {
       for (const checkpoint of checkpoints) await observe({ ...snapshot, checkpoint });
     }).catch(() => { /* Optional observation must never interrupt Home. */ });
   }, [active, activeSleep, currentBabyId, currentBaby?.birth_date, isSleepHistoryCurrent, lastSleep,
-    loading, saving, sessions, nextSleep, shadowMinute]);
+    loading, saving, sessions, nextSleep, shadowMinute, wake]);
   const windowEstimate = !activeSleep && getNextSleepWindow(nextSleep, now);
   const forecast = windowEstimate && windowEstimate.phase !== "expired" ? windowEstimate : null;
   const forecastMinute = Math.ceil(now / 60000) * 60000;

@@ -1,12 +1,14 @@
 export const prefix = "sleepy:settle:1:";
-export function keys() {
-  try { return Object.keys(localStorage).filter(k => k.startsWith(prefix)); }
+export function keys(namespace = prefix) {
+  try { return Object.keys(localStorage).filter(k => k.startsWith(namespace)); }
   catch { return []; }
 }
 
 export function clearOtherAccounts(owner?: string) {
-  for (const key of keys()) {
-    if (!owner || !key.startsWith(prefix+owner+":")) {
+  // A sign-out can occur before the optional prediction chunk has ever loaded.
+  for (const namespace of [prefix,"sleepy:prediction:v1:"]) {
+    for (const key of keys(namespace)) {
+      if (owner && key.startsWith(namespace+owner+":")) continue;
       try { localStorage.removeItem(key); } catch { /* Blocked storage */ }
     }
   }

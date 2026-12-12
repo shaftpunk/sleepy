@@ -11,8 +11,16 @@ const changed = "sleepy:settle";
 const running = new Set<string>();
 
 function read(key: string): State {
-  try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? { latest:null, queue:[] }; }
-  catch { return { latest:null, queue:[] }; }
+  const empty: State = { latest:null,queue:[] };
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return empty;
+    const state: State = JSON.parse(raw);
+    if (!Array.isArray(state.queue) || state.queue.length > 128 ||
+        state.queue.some(c => key !== prefix+c.p_owner+":"+c.p_baby || !c.p_id || !c.p_revision) ||
+        (state.latest && !Number.isFinite(Date.parse(state.latest.started_at)))) return empty;
+    return state;
+  } catch { return empty; }
 }
 function write(key: string, state: State) {
   localStorage.setItem(key, JSON.stringify(state));
@@ -90,8 +98,8 @@ export function useSettling(baby: string | null) {
   useEffect(() => {
     if (!owner || !baby) return;
     let disposed = false, sequence = 0;
-    const current = () => !disposed && generation === sessionGeneration();
     const generation = sessionGeneration();
+    const current = () => !disposed && generation === sessionGeneration();
     function publish(available = true) {
       if (current()) setSnapshot({ key,state:read(key),available });
     }
@@ -152,12 +160,14 @@ export function useSettling(baby: string | null) {
   },[key,baby,owner,scope]);
 
   function submit(action: Action, at: number) {
-    if (!owner || !baby || state.conflict || state.queue.length >= 128) throw Error("Unavailable");
+    if (!owner || !baby || !snapshot.available || snapshot.key !== key || state.conflict || state.queue.length >= 128) throw Error("Unavailable");
     const previous = read(key);
     if (previous.conflict || previous.queue.length >= 128 || previous.latest?.revision !== state.latest?.revision) throw Error("Changed");
     const revision = crypto.randomUUID();
     const command: Command = { p_baby:baby,p_owner:owner,p_action:action,p_at:new Date(at).toISOString(),
       p_revision:revision,p_expected:state.latest?.revision ?? null,p_id:action === "start" ? revision : state.latest!.id };
+    const lastWake = previous.queue.findLast(c => c.p_action === "wake");
+    if (lastWake && at < Date.parse(lastWake.p_at)) throw Error("Overlap");
     const latest = transition(previous.latest,command);
     write(key,{ latest,queue:[...previous.queue,command] });
     void drain(key);

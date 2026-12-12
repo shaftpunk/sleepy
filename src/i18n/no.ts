@@ -3,6 +3,7 @@
 // noTranslations`, so a missing/extra key there is a compile error.
 const no = {
   settling: {
+    minutes: "{{value}} min",
     denied: "Leggingen ble ikke lagret. Sjekk tilgangen din til barnet.",
     wake: "Våknet",
     logout: "Hvis du logger ut, fjernes usynkroniserte legginger på denne enheten. Logge ut likevel?",

@@ -105,13 +105,13 @@ function retry(key:string){
   window.setTimeout(()=>void send(key).catch(()=>{}),[5000,30000,120000][n]);
 }
 async function send(key:string){
-  if(sending.has(key)||!navigator.onLine||!account) return;
+  if(sending.has(key)||!account) return;
   const raw=localStorage.getItem(key);
   if(!raw) return;
   let item;
   try { item=JSON.parse(raw); } catch { localStorage.removeItem(key); return; }
-  if(!item || item.owner!==account || !(item.expires>Date.now())){localStorage.removeItem(key);return;}
-  if(!item.row) return;
+  if(!item || item.owner!==account || !(item.expires>Date.now())){localStorage.removeItem(key);retries.delete(key);return;}
+  if(!item.row || !navigator.onLine) return;
   sending.add(key);
   try {
     const {error}=await supabase.from("prediction_observations").insert(item.row).abortSignal(AbortSignal.timeout(10000));
@@ -141,7 +141,8 @@ export async function observe(x:Snapshot){
   }
   const base=prefix+account+":"+x.baby+":"+x.id+":";
   const key=base+x.checkpoint;
-  if(busy.has(key)||localStorage.getItem(key)) return;
+  if(busy.has(key)) return;
+  if(localStorage.getItem(key) && pilot?.baby===x.baby && pilot.until>Date.now()) return;
   busy.add(key);
   try{
 
@@ -153,7 +154,12 @@ export async function observe(x:Snapshot){
       pilot={baby:x.baby,household,until:Date.now()+3600000};
       flush();
     }
-    if(!household) return;
+    if(!household) {
+      prior=anchor=undefined;
+      for(const k of keys()) if(k.startsWith(prefix+owner+":"+x.baby+":")) localStorage.removeItem(k);
+      return;
+    }
+    if(localStorage.getItem(key)) return;
     const wakeKey=x.baby+x.id+x.end;
     if(x.checkpoint===0) anchor={key:wakeKey,point:x.next.likelyStart};
     if(x.checkpoint!==0 && anchor?.key!==wakeKey){

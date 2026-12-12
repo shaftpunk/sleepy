@@ -4,7 +4,7 @@ process.env.TZ='Europe/Oslo'
 const cache={},storage={},listeners={},sent=[]
 let baby='test', online=false, fail=false
 const localStorage={getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]}
-const db={auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:'parent'}}}})},
+const db={auth:{onAuthStateChange:fn=>{listeners.auth=fn},getSession:async()=>({data:{session:{user:{id:'parent'}}}})},
  from(table){
   const chain={select:()=>chain,eq:()=>chain,lt:()=>chain,lte:()=>chain,gt:()=>chain,not:()=>chain,
    maybeSingle:async()=>({data:{household_id:'pilot'}}),abortSignal:async()=>({data:[]}),
@@ -12,7 +12,7 @@ const db={auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{us
   return chain
  }}
 const mock={'../lib/supabase':{supabase:db},'../stores/appStore':{useAppStore:{getState:()=>({currentBabyId:baby})}},
- '../auth/sessionLifecycle':{isSessionGenerationCurrent:n=>n===1,registerBeforeSignOut:()=>{}}}
+ '../auth/sessionLifecycle':{isSessionGenerationCurrent:n=>n===1,registerBeforeSignOut:fn=>{listeners.logout=fn}}}
 function load(file){
  if(cache[file])return cache[file]
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:99}}).outputText
@@ -100,4 +100,23 @@ test('disabled gate precedes import, no hidden or stale checkpoint replay',()=>{
  assert.match(body,/visibilityState !== "visible"/)
  assert.match(body,/!isSleepHistoryCurrent\(\)/)
  assert.match(body,/includes\(elapsed\)/)
+})
+
+test('expiration, account switching and sign-out clear pending observations',async()=>{
+ online=false
+ listeners.auth('SIGNED_OUT',null)
+ listeners.auth('SIGNED_IN',{user:{id:'parent'}})
+ await obs.observe(snap)
+ const key=Object.keys(storage)[0]
+ assert.ok(key.startsWith('sleepy:prediction:v1:parent:test:'))
+ assert.equal(JSON.parse(storage[key]).row.household_id,'pilot')
+ storage[key]=JSON.stringify({...JSON.parse(storage[key]),expires:1})
+ listeners.online()
+ assert.equal(Object.keys(storage).length,0)
+ await obs.observe(snap)
+ listeners.auth('SIGNED_IN',{user:{id:'other'}})
+ assert.equal(Object.keys(storage).length,0)
+ await obs.observe(snap)
+ await listeners.logout()
+ assert.equal(Object.keys(storage).length,0)
 })

@@ -5,7 +5,6 @@ import { getSleepsOverlappingPeriod, type SleepRecord } from "../services/sleepS
 import { minutes, summarize, type Attempt } from "./attempt";
 
 type History = { rows: Attempt[]; sleeps: SleepRecord[] };
-const duration = (n:number) => (n > 0 && n < 1 ? "<1" : Math.round(n)) + " min";
 function median(values:number[]) {
   const sorted = [...values].sort((a,b)=>a-b);
   const middle = Math.floor(sorted.length/2);
@@ -18,6 +17,7 @@ function daytime(start:string) {
 
 export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
   const { t, locale } = useTranslation();
+  const duration = (n:number) => t("settling.minutes",{value:n > 0 && n < 1 ? "<1" : Math.round(n)});
   const [days,setDays] = useState(14);
   const [history,setHistory] = useState<History | null | "unavailable">();
   useEffect(()=>{
@@ -50,6 +50,7 @@ export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
   const success = rows.filter(a=>a.status==="success");
   const missing = rows.filter(a=>a.status==="invalid").length;
   const summary = summarize(rows);
+  const ongoing = rows.some(a=>a.status==="active");
   const naps = new Map<number,number[]>(), day:number[]=[], night:number[]=[];
   for(const row of success) {
     const sleep=history.sleeps.find(s=>s.id===row.sleep_id);
@@ -76,6 +77,7 @@ export default memo(function SettlingInsights({ babyId }: { babyId:string }) {
     {!rows.length ? <p>{t("settling.empty")}</p> : <>
       {success.length>=3 ? <strong>{t("settling.typical")} · {duration(median(success.map(r=>minutes(r)!)))}</strong> : <p>{t("settling.sparse")}</p>}
       <p>{t("settling.counts",{all:rows.length,success:success.length,interrupted:summary.interrupted})}</p>
+      {ongoing && <p>{t("settling.progress")}</p>}
       {missing>0 && <p>{t("settling.invalid",{count:missing})}</p>}
       {rows.some(a=>a.ended_at) && <p>{t("settling.total")} · {duration(summary.active)}</p>}
       {!!success.length && <details className="sleep-insights-help">
