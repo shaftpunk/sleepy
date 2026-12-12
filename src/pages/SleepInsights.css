@@ -136,3 +136,15 @@
 .sleep-insights-mini span[data-missing="true"] { min-height: 2px; background: var(--ui-border, var(--control-border)); }
 .insights-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 359px) { .sleep-insights-weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.settling-insights {display:grid;gap:9px;font-variant-numeric:tabular-nums}
+.settling-insights header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.settling-insights h2 {font-size:1.1rem;margin:0}
+.settling-insights header select {
+  width:auto;flex:none;
+  min-height:44px;padding:0 12px;border-radius:14px;background:var(--ui-control);
+  color:var(--ui-text);border:1px solid var(--ui-border);font:inherit
+}
+.settling-insights p {font-size:.875rem;color:var(--ui-muted);line-height:1.5;margin:0}
+.settling-bar {display:grid;grid-template-columns:4rem 1fr 4rem;align-items:center;gap:8px;font-size:.84rem;min-height:30px}
+.settling-insights .sleep-insights-help p {margin-block:8px}

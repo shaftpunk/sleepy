@@ -1,3 +1,4 @@
+import SettlingInsights from "../settling/Insights";
 import { useEffect, useState } from "react";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { useNextSleepPrediction } from "../hooks/useNextSleepPrediction";
@@ -56,6 +57,7 @@ export default function SleepInsightsData({ babyId, birthDate }: { babyId: strin
         <p>{t("sleepInsights.accuracyDescription")}</p>
       </div>
     </section>
+    <SettlingInsights babyId={babyId} />
     <details className="sleep-insights-help">
       <summary>{t("sleepInsights.how")}</summary>
       <p>{t("sleepInsights.explanation")}</p>
