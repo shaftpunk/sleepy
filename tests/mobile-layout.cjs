@@ -3,7 +3,8 @@
    node tests/mobile-layout.cjs <playwright module path> [--quick]
    SLEEPY_CHROMIUM_PATH can select an already installed Chromium executable. */
 const assert = require('node:assert/strict');
-const clockOnly = process.argv.includes('--clock');
+const settlingOnly = process.argv.includes('--settling');
+const clockOnly = settlingOnly || process.argv.includes('--clock');
 const logOnly = ['--log-only', '--history-only', '--diaper-history'].some(flag => process.argv.includes(flag));
 const fs = require('node:fs');
 const os = require('node:os');
@@ -12,7 +13,7 @@ const { spawn } = require('node:child_process');
 const { chromium } = require(process.argv[2] || 'playwright');
 const port = process.env.SLEEPY_LAYOUT_PORT || '5180';
 const root = path.resolve(__dirname, '..'), base = `http://127.0.0.1:${port}`;
-const output = path.join(os.tmpdir(), 'sleepy-mobile-layout');
+const output = path.join(os.tmpdir(), settlingOnly ? 'sleepy-review' : 'sleepy-mobile-layout');
 fs.mkdirSync(output, { recursive: true });
 const fixture = `import React from '/node_modules/.vite/deps/react.js';import DOM from '/node_modules/.vite/deps/react-dom_client.js';
 import SleepWave from '/src/components/sleep-wave/SleepWaveCard.tsx';import App from '/src/App.tsx';import Auth from '/src/pages/Auth.tsx';import Onboarding from '/src/pages/Onboarding.tsx';
@@ -143,7 +144,7 @@ async function main() {
   try {
     for (let n = 0; n < 100; n++) { try { if ((await fetch(base)).ok) break; } catch { /* starting */ } await new Promise(r => setTimeout(r, 100)); }
     browser = await chromium.launch({ headless: true, ...(process.env.SLEEPY_CHROMIUM_PATH ? { executablePath: process.env.SLEEPY_CHROMIUM_PATH } : {}) });
-    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(clockOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
+    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(clockOnly && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
     if (logOnly) await page.clock.setFixedTime(new Date('2026-11-21T18:00:00Z'));
     if (process.argv.includes('--sleep-insights')) await page.clock.setFixedTime(new Date('2026-11-23T08:00:00Z'));
     if(process.argv.includes('--sleep-wave-only')||process.argv.includes('--analysis-only'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
@@ -161,12 +162,14 @@ async function main() {
       if (u.origin !== base) return route.abort();
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
+      if(settlingOnly && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if (body) {
         const hash = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.vite/deps/_metadata.json'), 'utf8')).browserHash;
         return route.fulfill({ contentType: 'application/javascript', body: body.replace(/(\/node_modules\/\.vite\/deps\/[^'"?]+\.js)(['"])/g, `$1?v=${hash}$2`) });
       }
       return route.continue();
     });
+    if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);
     if(clockOnly) {
       await require('./helpers/home-clock.cjs').checkClock(page,base,output,errors);
       await page.close();
