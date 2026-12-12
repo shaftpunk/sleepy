@@ -581,6 +581,7 @@ export async function getAllSleeps(
       .eq("baby_id", babyId)
       .is("deleted_at", null)
       .order("starttime", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
 
     if (error) throw error;

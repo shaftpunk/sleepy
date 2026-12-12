@@ -1,3 +1,4 @@
+import SleepExport from "../components/SleepExport"
 import { hasPendingSettling } from "../settling/storage";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -279,6 +280,7 @@ function AccountSection() {
       <strong>{name || user?.email || t("settings.accountUnknownUser")}</strong>
       {name && user?.email && name !== user.email && <p className="muted">{user.email}</p>}
     </div>
+    {user && <SleepExport key={user.id} />}
     <button type="button" className="secondary-button" disabled={loggingOut} onClick={() => void logout()}>
       {t(loggingOut ? "settings.loggingOut" : "settings.logoutButton")}
     </button>

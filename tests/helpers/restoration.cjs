@@ -9,6 +9,9 @@ exports.check = async (page, base, out, errors) => {
     [375, "light", "no"],
     [320, "dark", "no"],
     [430, "light", "en"],
+    [414, "dark", "no"],
+    [768, "light", "en"],
+    [1280, "dark", "en"],
   ]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
     const go = (route, q) =>
@@ -37,6 +40,7 @@ exports.check = async (page, base, out, errors) => {
     }
     await go("/log/insights", "probability-fixture");
     await page.waitForSelector(".sleep-insights-weeks");
+    await shot("rhythm");
     await page.getByRole("tab").nth(1).click();
     await page.waitForSelector(".sleep-insights-estimate");
     await shot("data");
@@ -62,6 +66,23 @@ exports.check = async (page, base, out, errors) => {
         }
       }
       if (name === "probability") {
+        const duration = page.locator(".activity-choice select");
+        await duration.selectOption("30");
+        await duration.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await shot("outing");
+        const nearby = page
+          .locator(".activity-choice button[aria-pressed=false]")
+          .first();
+        if (await nearby.count()) {
+          await nearby.click();
+          assert.equal(
+            await page.locator(".sleep-probability-time input").inputValue(),
+            await page
+              .locator(".activity-choice button[aria-pressed=true]")
+              .evaluate((el) => el.firstChild.textContent),
+          );
+        }
+        await page.locator(".sleep-probability-time input").fill("09:30");
         const share = page.locator(".sleep-probability-estimate");
         await share.waitFor();
         const recorded = await share.innerText();
@@ -90,6 +111,36 @@ exports.check = async (page, base, out, errors) => {
     await page.waitForSelector(".restored-analysis");
     await page.locator(".sleep-insights-header select").selectOption("baby-2");
     await page.waitForSelector(".restored-empty");
+    await shot("learning");
+    if (width === 390 || width === 375) {
+      await go("/", "active&sound=listening");
+      await page.click(".sleep-sound-entry button");
+      await page.waitForSelector(".home-sound-controls .sound-panel");
+      await shot("sound");
+      await go("/settings/account", "probability-fixture");
+      const button = page.locator(".settings-account button");
+      await button.waitFor();
+      await shot("account");
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        button.click(),
+      ]);
+      const data = JSON.parse(
+        require("node:fs").readFileSync(await file.path(), "utf8"),
+      );
+      assert.ok(
+        data.length &&
+          data.every((r) => r.starttime && !r.baby_id && !r.created_by_user_id),
+      );
+      await page.evaluate(() =>
+        sessionStorage.setItem("sleepy.review", "free"),
+      );
+      await go("/", "next-sleep-fixture");
+      await page.click(".plan-open");
+      await page.waitForSelector(".plan-guide");
+      await shot("free");
+      await page.evaluate(() => sessionStorage.removeItem("sleepy.review"));
+    }
   }
   {
     for (const fixture of [

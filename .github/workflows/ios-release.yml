@@ -51,6 +51,10 @@ jobs:
 
       - name: Prepare native iOS project
         env:
+          VITE_SLEEPY_PRIVACY_URL: ${{ vars.VITE_SLEEPY_PRIVACY_URL }}
+          VITE_SLEEPY_SUPPORT_URL: ${{ vars.VITE_SLEEPY_SUPPORT_URL }}
+          VITE_SLEEPY_TERMS_URL: ${{ vars.VITE_SLEEPY_TERMS_URL }}
+          VITE_SLEEPY_DELETE_URL: ${{ vars.VITE_SLEEPY_DELETE_URL }}
           VITE_ENABLE_LIVE_ACTIVITY_DIAGNOSTICS: ${{ inputs.live_activity_diagnostics }}
           VITE_REVENUECAT_IOS_API_KEY: ${{ secrets.VITE_REVENUECAT_IOS_API_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}

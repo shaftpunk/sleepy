@@ -15,6 +15,7 @@ function load(file, globals = {}, imports = {}) {
   } }).outputText, {
     exports, __env: {}, URL, ...globals,
     require(name) {
+      if (name === '../lib/httpsDestination') return load('src/lib/httpsDestination.ts');
       if (name in imports) return imports[name];
       if (name === 'react' || name === 'react/jsx-runtime') return require(name);
       if (name.endsWith('.css')) return {};

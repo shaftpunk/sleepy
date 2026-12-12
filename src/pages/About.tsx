@@ -2,14 +2,7 @@
 import { useTranslation } from "../i18n";
 import { SettingsScreen } from "./Settings";
 
-function httpsDestination(value: string | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
-}
-
+import {httpsDestination} from "../lib/httpsDestination"
 const destinations = [
   ["settings.privacy", httpsDestination(import.meta.env.VITE_SLEEPY_PRIVACY_URL)],
   ["settings.terms", httpsDestination(import.meta.env.VITE_SLEEPY_TERMS_URL)],

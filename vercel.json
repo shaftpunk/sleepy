@@ -3,6 +3,58 @@
     {
       "source": "/admin/predictions",
       "destination": "/index.html"
+    },
+    {
+      "source": "/log",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/log/insights",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/family",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/notifications",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/notifications/sound",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/appearance",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/plus",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/account",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/about",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/history",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/analysis",
+      "destination": "/index.html"
     }
   ]
 }
