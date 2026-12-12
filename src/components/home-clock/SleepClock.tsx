@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { useTranslation } from "../../i18n";
 import { formatClock, formatSleepRange, sameDay } from "../../lib/format";
@@ -10,7 +10,11 @@ import CareSheet from "../CareSheet";
 import { ReminderSetting } from "../PredictionReminderLifecycle";
 import { buildClock, localAngle, point, type ClockInput } from "./sleepClockModel";
 
-type Props=ClockInput & {summary?:(id:string)=>React.ReactNode;settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
+import type { SleepSession } from "../../analytics/types";
+const Band = import.meta.env.VITE_SLEEP_PROBABILITY_BANDS === "true"
+  ? lazy(() => import("./ProbabilityBand").catch(() => ({default: () => null}))) : null;
+
+type Props=ClockInput & {sessions:SleepSession[];birth:string;summary?:(id:string)=>React.ReactNode;settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
 const pad=(n:number)=>String(n).padStart(2,"0");
 function Target({path,label,open}:{path:string;label:string;open:()=>void}) {
   return <path className="dial-target" d={path} role="button" tabIndex={0} aria-label={label}
@@ -80,7 +84,7 @@ export default function SleepClock(props:Props) {
           {active && livePath && <path d={livePath}/>}
         </g>
         {awake!=null && <path stroke="var(--peach)" strokeWidth="3" d={dial.arc(awake,now) ?? ""}/>}
-        {visible.map(x=><path key={x.id} d={x.path!} className={x.duration?"dial-future":"dial-window"}/>)}
+        {visible.map(x=><path key={x.id} data-next={x.id==="next"} d={x.path!} className={x.duration?"dial-future":"dial-window"}/>)}
         <circle className="dial-halo" cx={dot.x} cy={dot.y} r="11"/>
         <circle cx={dot.x} cy={dot.y} r="6" fill="#fff1ce" stroke="#ffac60" strokeWidth="1.8"/>
         <g textAnchor="middle" dominantBaseline="central" fill="var(--primary)" pointerEvents="none">
@@ -90,9 +94,15 @@ export default function SleepClock(props:Props) {
           })}
           <text x={marker.x} y={marker.y} fill="var(--gold)" fontSize="14">{t("home.clockNow")}</text>
         </g>
-        {history.map(x=><Target key={x.row.id} path={x.path} label={recorded(x.a,x.b)} open={()=>setSheet("record:"+x.row.id)}/>)}
         {active && livePath && <Target path={livePath} label={t("home.startedAt",{time:clock(activeStart)})} open={()=>edit(active)}/>}
         {visible.map(x=><Target key={x.id} path={x.path!} label={t(x.duration?"home.predictedSleep":"home.clockWindow")+" "+clock(x.onset.typicalMs)} open={()=>setSheet(x.id)}/>)}
+        {Band && user && babyId && !active && awake!=null && target && next.confidence!=="low" &&
+          <Suspense fallback={null}>
+            <Band key={JSON.stringify([user.id,babyId,awake,Intl.DateTimeFormat().resolvedOptions().timeZone])}
+              baby={babyId} wake={awake} sessions={props.sessions} birth={props.birth}
+              now={now} target={target} dial={dial} settling={since!=null}/>
+          </Suspense>}
+        {history.map(x=><Target key={x.row.id} path={x.path} label={recorded(x.a,x.b)} open={()=>setSheet("record:"+x.row.id)}/>)}
       </svg>
       <button type="button" className="dial-center" aria-haspopup="dialog" onClick={since!=null ? props.adjust : openCenter} disabled={loading || !babyId}>
         <span className="dial-fox"><img alt="" src={active?sleepingFox:fox}/></span>

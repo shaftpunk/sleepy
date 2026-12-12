@@ -364,7 +364,7 @@ function HomeActivity() {
 
   return <>
     {breaks.sheet}
-    <SleepClock summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
+    <SleepClock sessions={sessions} birth={currentBaby?.birth_date??""} summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
       edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />
     <div className="home-quick-actions">

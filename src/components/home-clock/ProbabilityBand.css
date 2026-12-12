@@ -1,0 +1,83 @@
+﻿.onset-band {
+  --champagne: #ffdf99;
+  --mist: #d2b3fc;
+}
+[data-theme="light"] .onset-band {
+  --champagne: #bf761b;
+  --mist: #9063bd;
+}
+.onset-band[data-settling="true"] {
+  opacity: 0.68;
+}
+.onset-outer {
+  color: var(--mist);
+  stroke-width: 15;
+  opacity: 0.68;
+}
+.onset-core,
+.onset-point {
+  color: var(--champagne);
+  filter: drop-shadow(
+    0 0 3px color-mix(in srgb, currentColor 40%, transparent)
+  );
+}
+.onset-core {
+  stroke-width: 7;
+  opacity: 0.93;
+}
+[data-near="true"] .onset-core {
+  opacity: 1;
+}
+.dial-face:has(.onset-band) .dial-window[data-next="true"] {
+  display: none;
+}
+.dial-face:has(.onset-band) .dial-future[data-next="true"] {
+  transform: scale(1.068);
+  transform-origin: 190px 190px;
+  stroke-width: 2.8;
+}
+.onset-details {
+  margin: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.onset-details div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.onset-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+.onset-details div:first-child dd {
+  font-size: 24px;
+}
+@keyframes onset-breathe {
+  0%,
+  100% {
+    opacity: 0.64;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .onset-core {
+    transition: opacity 1s;
+  }
+  .onset-point circle,
+  .onset-band[data-near="true"] .onset-core path {
+    animation: onset-breathe 6s ease-in-out infinite;
+  }
+  .onset-point circle {
+    fill-opacity: 0.22;
+  }
+  .home-dial[data-paused] .onset-band * {
+    animation-play-state: paused;
+  }
+}

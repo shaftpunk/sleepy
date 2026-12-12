@@ -3,6 +3,7 @@
    node tests/mobile-layout.cjs <playwright module path> [--quick]
    SLEEPY_CHROMIUM_PATH can select an already installed Chromium executable. */
 const assert = require('node:assert/strict');
+const bandsReview=process.argv.includes('--bands');
 const settlingOnly = process.argv.includes('--settling');
 const clockOnly = settlingOnly || process.argv.includes('--clock');
 const logOnly = ['--log-only', '--history-only', '--diaper-history'].some(flag => process.argv.includes(flag));
@@ -13,7 +14,7 @@ const { spawn } = require('node:child_process');
 const { chromium } = require(process.argv[2] || 'playwright');
 const port = process.env.SLEEPY_LAYOUT_PORT || '5180';
 const root = path.resolve(__dirname, '..'), base = `http://127.0.0.1:${port}`;
-const output = path.join(os.tmpdir(), settlingOnly ? 'sleepy-review' : 'sleepy-mobile-layout');
+const output = bandsReview ? path.join(os.homedir(),'Sleepy-Previews','probability') : path.join(os.tmpdir(), settlingOnly ? 'sleepy-review' : 'sleepy-mobile-layout');
 fs.mkdirSync(output, { recursive: true });
 const fixture = `import React from '/node_modules/.vite/deps/react.js';import DOM from '/node_modules/.vite/deps/react-dom_client.js';
 import SleepWave from '/src/components/sleep-wave/SleepWaveCard.tsx';import App from '/src/App.tsx';import Auth from '/src/pages/Auth.tsx';import Onboarding from '/src/pages/Onboarding.tsx';
@@ -139,6 +140,7 @@ export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();f
 }
 
 async function main() {
+  if(bandsReview){process.env.VITE_SLEEP_PROBABILITY_BANDS='true';process.env.VITE_PREDICTION_SHADOW='false'}
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', port, '--strictPort'], { cwd: root, stdio: 'ignore' });
   let browser;
   try {
@@ -167,12 +169,14 @@ async function main() {
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if(settlingOnly && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
+      if(bandsReview)body=require('./helpers/bands-layout.cjs').mock(u,body);
       if (body) {
         const hash = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.vite/deps/_metadata.json'), 'utf8')).browserHash;
         return route.fulfill({ contentType: 'application/javascript', body: body.replace(/(\/node_modules\/\.vite\/deps\/[^'"?]+\.js)(['"])/g, `$1?v=${hash}$2`) });
       }
       return route.continue();
     });
+    if(bandsReview)return await require("./helpers/bands-layout.cjs").check(page,base,output,errors);
     if(process.argv.includes("--prediction-review"))return await require("./helpers/prediction-layout.cjs").check(page,base,output,errors);
     if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);
     if(clockOnly) {
