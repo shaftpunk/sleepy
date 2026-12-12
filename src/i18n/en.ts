@@ -3,6 +3,32 @@ import type { Translations } from "./types";
 // English — mirrors no.ts's shape exactly. `satisfies Translations` makes a
 // missing or extra key here a compile error.
 const en = {
+  settling: {
+    wake: "Wake up",
+    logout: "Signing out will remove unsynced settling changes on this device. Sign out anyway?",
+    start: "Start settling",
+    finish: "Fell asleep",
+    cancel: "Cancel settling",
+    progress: "Settling in progress",
+    edit: "Change settling start",
+    took: "Fell asleep in {{minutes}} min",
+    pending: "Saved on this device. Waiting to sync.",
+    conflict: "Couldn’t sync these changes. Check the log before registering again.",
+    title: "Settling",
+    empty: "No settling attempts recorded in this period.",
+    sparse: "Three successful attempts are needed to show a typical duration.",
+    days: "{{count}} days",
+    typical: "Typical time to fall asleep",
+    counts: "{{all}} attempts · {{success}} successful · {{interrupted}} interrupted",
+    total: "Active settling time",
+    details: "Times and patterns",
+    trend: "Recent successful attempts, oldest first",
+    nap: "Nap {{number}}",
+    day: "Daytime",
+    night: "Bedtime",
+    invalid: "Missing outcome for {{count}} attempts",
+    basis: "Medians use successful attempts only. Daytime starts from 06:00 to 17:59. Bedtime includes evening sleeps lasting at least three hours.",
+  },
   care: {
     insights: "Insights",
     handoff: "Handoff",

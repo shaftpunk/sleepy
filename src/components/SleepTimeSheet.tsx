@@ -3,9 +3,9 @@ import { useTranslation } from "../i18n";
 import { useModalAccessibility } from "../hooks/useModalAccessibility";
 import { localDateTimeInput, maximumBackdate, minutesBeforeNow } from "../lib/sleepActionTime";
 
-type Props = { babyName: string; ending: boolean; after: number | null; disabled: boolean;
+type Props = { settling?: boolean; babyName: string; ending: boolean; after: number | null; disabled: boolean;
   onClose: () => void; onCommit: (minutes: number) => Promise<boolean> };
-export default function SleepTimeSheet({ babyName, ending, after, disabled, onClose, onCommit }: Props) {
+export default function SleepTimeSheet({ settling, babyName, ending, after, disabled, onClose, onCommit }: Props) {
   const { t } = useTranslation();
   const title = useId(), busy = useRef(false);
   const [saving, setSaving] = useState(false), [custom, setCustom] = useState(false);
@@ -26,7 +26,7 @@ export default function SleepTimeSheet({ babyName, ending, after, disabled, onCl
     <div className="feed-modal sleep-time-sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby={title}
       onClick={event => event.stopPropagation()}>
       <div className="modal-header">
-        <h2 id={title}>{t(ending ? "home.whenWoke" : "home.whenAsleep", { name: babyName })}</h2>
+        <h2 id={title}>{settling ? t("settling.edit") : t(ending ? "home.whenWoke" : "home.whenAsleep", { name: babyName })}</h2>
         <button type="button" className="modal-close" aria-label={t("common.close")} disabled={saving} onClick={onClose}>×</button>
       </div>
       {failed && <p role="alert">{t("errors.couldNotSaveSleep")}</p>}
@@ -47,7 +47,7 @@ export default function SleepTimeSheet({ babyName, ending, after, disabled, onCl
         </label>
         {invalid && <p role="alert">{t("home.invalidActionTime")}</p>}
         <button type="submit" className="primary-button" disabled={saving || disabled}>
-          {t(saving ? "common.saving" : ending ? "home.stopSleep" : "home.startSleep")}
+          {t(saving ? "common.saving" : settling ? "settling.edit" : ending ? "home.stopSleep" : "home.startSleep")}
         </button>
       </form>}
     </div>

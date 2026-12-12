@@ -1,3 +1,4 @@
+import { hasPendingSettling } from "../settling/storage";
 ﻿import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore, type Baby, type VisualTheme } from "../stores/appStore";
@@ -267,7 +268,7 @@ function AccountSection() {
   const name = [user?.user_metadata?.full_name, user?.user_metadata?.name]
     .find(value => typeof value === "string" && value.trim());
   async function logout() {
-    if (loggingOut) return;
+    if (loggingOut || (hasPendingSettling() && !window.confirm(t("settling.logout")))) return;
     setLoggingOut(true);
     setFailed(false);
     try { await signOut(); }

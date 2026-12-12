@@ -124,3 +124,18 @@
 :root [data-theme] .clock-home .home-sleep-actions .home-change-time {align-content:center;justify-content:center}
 :root [data-theme=light] .clock-home .dial-range span {color:var(--secondary)}
 :root [data-theme=light] .clock-home .home-recent-icon {color:var(--primary)}
+
+:root [data-theme] .clock-home.home-minimal {
+  & .home-sleep-actions[data-settling=true] {grid-template-columns:1fr}
+  & .home-sleep-actions[data-settling=true] .sleep-action {padding-inline:44px}
+  & .settling-toggle {
+    width:100%;min-height:44px;background:transparent;color:var(--gold);
+    border:none;border-radius:14px;font-size:15px;font-weight:550;margin-top:3px;
+  }
+  & .settling-toggle:active {background:var(--panel)}
+  & .settling-label {font-size:clamp(13px,4cqw,16px);color:var(--primary)}
+  & .settling-summary, & .home-quick-actions > small {
+    display:block;text-align:center;color:var(--secondary);font-variant-numeric:tabular-nums;
+  }
+  & .settling-summary {margin-block:0 8px}
+}

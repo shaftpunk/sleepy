@@ -2,6 +2,32 @@
 // of truth: en.ts is written `satisfies Translations` against `typeof
 // noTranslations`, so a missing/extra key there is a compile error.
 const no = {
+  settling: {
+    wake: "Våknet",
+    logout: "Hvis du logger ut, fjernes usynkroniserte legginger på denne enheten. Logge ut likevel?",
+    start: "Start legging",
+    finish: "Sovnet",
+    cancel: "Avbryt legging",
+    progress: "Legging pågår",
+    edit: "Endre start på legging",
+    took: "Innsovning tok {{minutes}} min",
+    pending: "Lagret på enheten. Venter på synkronisering.",
+    conflict: "Kunne ikke synkronisere disse endringene. Sjekk loggen før du registrerer på nytt.",
+    title: "Legging",
+    empty: "Ingen legginger registrert i denne perioden.",
+    sparse: "Vi trenger tre vellykkede legginger for å vise vanlig varighet.",
+    days: "{{count}} dager",
+    typical: "Vanlig innsovningstid",
+    counts: "{{all}} forsøk · {{success}} vellykkede · {{interrupted}} avbrutt",
+    total: "Aktiv leggetid",
+    details: "Tider og mønstre",
+    trend: "Siste vellykkede legginger, eldste først",
+    nap: "Lur {{number}}",
+    day: "Dagtid",
+    night: "Kveldslegging",
+    invalid: "Mangler resultat for {{count}} forsøk",
+    basis: "Medianen gjelder bare vellykkede forsøk. Dagtid er fra kl. 06 til 18. Kveldslegging gjelder søvn som starter om kvelden og varer minst tre timer.",
+  },
   care: {
     insights: "Innsikt",
     handoff: "Overlevering",

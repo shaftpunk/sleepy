@@ -10,7 +10,7 @@ import CareSheet from "../CareSheet";
 import { ReminderSetting } from "../PredictionReminderLifecycle";
 import { buildClock, localAngle, point, type ClockInput } from "./sleepClockModel";
 
-type Props=ClockInput & {edit:(row:SleepRecord)=>void; add:()=>void};
+type Props=ClockInput & {settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
 const pad=(n:number)=>String(n).padStart(2,"0");
 function Target({path,label,open}:{path:string;label:string;open:()=>void}) {
   return <path className="dial-target" d={path} role="button" tabIndex={0} aria-label={label}
@@ -42,6 +42,8 @@ export default function SleepClock(props:Props) {
   const label=point(near ? near.angle+(angle>=near.angle?14:-14) : angle,171);
   const marker={x:Math.max(22,Math.min(358,label.x)),y:label.y};
   // Keep hour labels at their exact local positions.
+  const since=active ? null : props.settlingSince;
+  const settlingMinutes=since==null ? 0 : Math.max(0,Math.floor((now-since)/60000));
   const elapsed=Math.floor((now-activeStart)/60000);
   const selected=history.find(x=>"record:"+x.row.id===sheet);
   // Adjacent short intervals can be closer than a fingertip. Keep exact
@@ -92,9 +94,15 @@ export default function SleepClock(props:Props) {
         {active && livePath && <Target path={livePath} label={t("home.startedAt",{time:clock(activeStart)})} open={()=>edit(active)}/>}
         {visible.map(x=><Target key={x.id} path={x.path!} label={t(x.duration?"home.predictedSleep":"home.clockWindow")+" "+clock(x.onset.typicalMs)} open={()=>setSheet(x.id)}/>)}
       </svg>
-      <button type="button" className="dial-center" aria-haspopup="dialog" onClick={openCenter} disabled={loading || !babyId}>
+      <button type="button" className="dial-center" aria-haspopup="dialog" onClick={since!=null ? props.adjust : openCenter} disabled={loading || !babyId}>
         <span className="dial-fox"><img alt="" src={active?sleepingFox:fox}/></span>
-        {loading?<span>{t("common.loading")}</span>:active?<>
+        {loading?<span>{t("common.loading")}</span>:since!=null?<>
+
+          <span className="settling-label">{t("settling.progress")}</span>
+          <strong>{pad(Math.floor(settlingMinutes/60))}:{pad(settlingMinutes%60)}</strong>
+          <em>{t("home.clockSince",{time:clock(since)})}</em>
+          <small>{t("home.changeTime")}</small>
+        </>:active?<>
           <span>{t("common.sleeping")}</span>
           <strong>{pad(Math.floor(elapsed/60))}:{pad(elapsed%60)}</strong>
           <small>{t("home.clockSince",{time:clock(activeStart)})}</small>
@@ -107,6 +115,7 @@ export default function SleepClock(props:Props) {
         </>}
       </button>
     </div>
+    {active && props.took != null && <small className="settling-summary">{t("settling.took",{minutes:props.took < 1 ? "<1" : Math.round(props.took)})}</small>}
     <div className="dial-key">
       <span><i/>{t("common.sleep")}</span><span><i className="key-now"/>{t("home.clockNow")}</span>
       {visible.some(x=>x.duration)&&<span><i className="key-future"/>{t("home.predictedSleep")}</span>}
