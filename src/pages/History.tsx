@@ -30,7 +30,6 @@ type EventKind = "sleep" | "feed" | "diaper";
 export default function History() {
   const babyId = useAppStore(state => state.currentBabyId);
   const baby = useAppStore(state => state.babies.find(child => child.id === babyId));
-  const age = ageInDays(baby?.birth_date, Date.now());
   const [params, setParams] = useSearchParams();
   const [today, setToday] = useState(() => localDayKey(new Date()));
   useEffect(() => {
@@ -45,6 +44,7 @@ export default function History() {
 
   const { start, key: day } = logDayBounds(params.get("date"), today);
   const { t, lang } = useTranslation();
+  const age = ageInDays(baby?.birth_date, Date.parse(today + "T12:00:00"));
   const viewKey = JSON.stringify([babyId, day]);
   const [adding, setAdding] = useState<string | null>(null);
   const [handoffBaby, setHandoffBaby] = useState<string | null>(null);
@@ -112,8 +112,8 @@ function LogDay({ babyId, day, today, adding, closeAdd, restoreFocus }: {
 }) {
   const { t, lang } = useTranslation();
   const { start, end } = logDayBounds(day, today);
-  const from = start.toISOString();
-  const to = end.toISOString();
+  const from = String(start.toISOString());
+  const to = String(end.toISOString());
   const [sleeps, setSleeps] = useState<SleepRecord[]>([]);
   const [feeds, setFeeds] = useState<FeedRecord[]>([]);
   const [diapers, setDiapers] = useState<DiaperChange[]>([]);
@@ -153,7 +153,9 @@ function LogDay({ babyId, day, today, adding, closeAdd, restoreFocus }: {
 
   useEffect(() => {
     if (!babyId) return;
-    void refresh();
+    const pending = requests.current;
+    let disposed = false;
+    queueMicrotask(() => { if (!disposed) void refresh(); });
     const unsubscribeSleep = subscribeToSleepChanges(babyId, () => void refreshSleep().catch(reportError));
     const unsubscribeFeed = subscribeToFeedChanges(babyId, () => void refreshFeed().catch(reportError));
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
@@ -165,7 +167,8 @@ function LogDay({ babyId, day, today, adding, closeAdd, restoreFocus }: {
       if (document.visibilityState === "visible") void refreshDiaper().catch(reportError);
     }, 15000);
     return () => {
-      const pending = requests.current;
+
+      disposed = true;
       pending.sleep++;
       pending.feed++;
       pending.diaper++;

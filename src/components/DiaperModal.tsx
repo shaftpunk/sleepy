@@ -1,5 +1,5 @@
 import "./DiaperModal.css";
-﻿import { useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useModalAccessibility } from "../hooks/useModalAccessibility";
 import { useTranslation } from "../i18n";
 import { createDiaperChange, deleteDiaperChange, diaperTypes, updateDiaperChange, type DiaperChange, type DiaperType } from "../services/diaperService";

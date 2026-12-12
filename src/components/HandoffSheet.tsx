@@ -15,9 +15,6 @@ export default function HandoffSheet({ babyId, name, onClose }: {
   const [copyStatus, setCopyStatus] = useState<"copied" | "manual">();
   useEffect(() => {
     let cancelled = false;
-    setSummary("");
-    setError(false);
-    setCopyStatus(undefined);
     async function read() {
       const [active, last, feed, [diaper]] = await Promise.all([
         getActiveSleep(babyId), getLastCompletedSleep(babyId), getLastFeed(babyId), getRecentDiaperChanges(babyId, 1),
