@@ -1,0 +1,134 @@
+﻿.app-shell:has(.prediction-report) {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+}
+.app-shell:has(.prediction-report) > :not(.prediction-report) {
+  display: none;
+}
+.prediction-report {
+  background: #23172c;
+  color: #fff6e8;
+  --violet: #cfbaff;
+  --gold: #ffda95;
+  min-height: 100dvh;
+  padding: max(36px, env(safe-area-inset-top)) max(5vw, (100vw - 1180px)/2)
+    120px;
+  width: 100%;
+  box-sizing: border-box;
+  font:
+    15px/1.55 ui-rounded,
+    "Nunito",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  & h1 {
+    font-size: clamp(28px, 4vw, 48px);
+    line-height: 1.15;
+    margin: 12px 0 32px;
+    letter-spacing: -0.035em;
+  }
+  & h2 {
+    margin: 42px 0 12px;
+    font-size: 24px;
+    color: var(--violet);
+  }
+  & p,
+  & small {
+    opacity: 0.84;
+  }
+  & .filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 18px 0;
+  }
+  & label {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  & select,
+  & input[type="date"] {
+    background: transparent;
+    color: inherit;
+    border: 1px solid #97869e;
+    border-radius: 14px;
+    min-height: 44px;
+    padding: 8px;
+    font: inherit;
+    width: auto;
+    max-width: 180px;
+  }
+  & option {
+    color: #24182c;
+    background: ivory;
+  }
+  & .report-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 46%), 1fr));
+    gap: 20px 12px;
+    padding: 22px 0;
+    border-block: 1px solid #93829866;
+  }
+  & strong {
+    display: block;
+    font-size: 26px;
+    color: var(--gold);
+  }
+  & .report-scroll {
+    overflow: auto;
+    max-height: 420px;
+  }
+  & table {
+    border-collapse: collapse;
+    width: 100%;
+    white-space: nowrap;
+    font-size: 14px;
+    text-align: right;
+  }
+  & th,
+  & td {
+    padding: 12px;
+    border-bottom: 1px solid #93829855;
+    text-align: right;
+  }
+  & :is(td, th):first-child {
+    text-align: left;
+    padding-left: 0;
+  }
+  & svg {
+    display: block;
+    width: 100%;
+    max-height: 320px;
+    margin: 16px auto;
+    color: var(--violet);
+    background: #9073ab12;
+    border-radius: 18px;
+  }
+  & .series-p {
+    color: var(--violet);
+  }
+  & .series-r {
+    color: var(--gold);
+  }
+}
+[data-theme="light"] .prediction-report {
+  background: #fff9ef;
+  color: #34223c;
+  --violet: #664493;
+  --gold: #83521c;
+}
+
+.app-shell:has(.prediction-report) + .bottom-nav {
+  display: none;
+}
+@media (min-width: 960px) {
+  .prediction-report .report-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

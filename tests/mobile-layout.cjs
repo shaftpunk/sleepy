@@ -166,12 +166,14 @@ async function main() {
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if(settlingOnly && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
+      if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
       if (body) {
         const hash = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.vite/deps/_metadata.json'), 'utf8')).browserHash;
         return route.fulfill({ contentType: 'application/javascript', body: body.replace(/(\/node_modules\/\.vite\/deps\/[^'"?]+\.js)(['"])/g, `$1?v=${hash}$2`) });
       }
       return route.continue();
     });
+    if(process.argv.includes("--prediction-review"))return await require("./helpers/prediction-layout.cjs").check(page,base,output,errors);
     if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);
     if(clockOnly) {
       await require('./helpers/home-clock.cjs').checkClock(page,base,output,errors);

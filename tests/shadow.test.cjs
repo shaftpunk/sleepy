@@ -7,9 +7,10 @@ let enrollmentBaby, enrolled=true
 const localStorage={getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]}
 const db={auth:{onAuthStateChange:fn=>{listeners.auth=fn},getSession:async()=>({data:{session:{user:{id:'parent'}}}})},
  from(table){
-  const chain={select:()=>chain,eq:(column,value)=>{if(column==='baby_id') enrollmentBaby=value;return chain},then:resolve=>resolve({data:enrolled?[{household_id:enrollmentBaby==='second'?'second-pilot':'pilot'}]:[]}),in:()=>chain,order:()=>chain,limit:()=>chain,lt:()=>chain,lte:()=>chain,gt:()=>chain,not:()=>chain,
-   maybeSingle:async()=>({data:enrolled?{household_id:enrollmentBaby==='second'?'second-pilot':'pilot'}:null}),abortSignal:async()=>({data:[]}),
-   insert:row=>({abortSignal:async()=>{assert.equal(table,'prediction_observations');sent.push(row);return {error:fail?{code:'503'}:null}}})}
+  let filter=[]
+  const chain={select:()=>chain,eq:(column,value)=>{if(column==='baby_id') enrollmentBaby=value;return chain},then:resolve=>resolve({data:enrolled?[{household_id:enrollmentBaby==='second'?'second-pilot':'pilot'}]:[]}),in:(_,ids)=>{filter=ids;return chain},order:()=>chain,limit:()=>chain,lt:()=>chain,lte:()=>chain,gt:()=>chain,not:()=>chain,
+   maybeSingle:async()=>({data:['pilot','second-pilot'].filter(h=>filter.includes(h)).map(h=>({household_id:h}))[0]??null}),abortSignal:async()=>({data:[]}),
+   insert:row=>({abortSignal:async()=>{assert.equal(table,'prediction_observations');sent.push(row);return {error:fail?{code:fail===true?'503':fail}:null}}})}
   return chain
  }}
 const mock={'../lib/supabase':{supabase:db},'../stores/appStore':{useAppStore:{getState:()=>({currentBabyId:baby})}},
@@ -130,4 +131,19 @@ test('multiple visible enrollments resolve by baby; unenrolled babies do not col
  baby='unenrolled';enrolled=false;await obs.observe({...snap,baby})
  assert.equal(sent.length,2)
  enrolled=true;baby='test';await listeners.logout()
+})
+
+test('server revocation drops the pending payload and invalidates authorization',async()=>{
+ await listeners.logout()
+ online=false;baby='test';enrolled=true
+ await obs.observe(snap)
+ const row=JSON.parse(Object.values(storage)[0]).row
+ assert.equal(row.production_version,'187073b77024')
+ assert.equal(row.experimental_version,'conditional-f-v1')
+ assert.ok(row.availability)
+ online=true;fail='42501';listeners.online();await new Promise(setImmediate)
+ assert.equal(Object.keys(storage).length,0)
+ fail=false;enrolled=false
+ await obs.observe(snap)
+ assert.equal(Object.keys(storage).length,0)
 })

@@ -10,7 +10,7 @@ import CareSheet from "../CareSheet";
 import { ReminderSetting } from "../PredictionReminderLifecycle";
 import { buildClock, localAngle, point, type ClockInput } from "./sleepClockModel";
 
-type Props=ClockInput & {settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
+type Props=ClockInput & {summary?:(id:string)=>React.ReactNode;settlingSince?:number|null; took?:number|null; adjust?:()=>void; edit:(row:SleepRecord)=>void; add:()=>void};
 const pad=(n:number)=>String(n).padStart(2,"0");
 function Target({path,label,open}:{path:string;label:string;open:()=>void}) {
   return <path className="dial-target" d={path} role="button" tabIndex={0} aria-label={label}
@@ -123,6 +123,7 @@ export default function SleepClock(props:Props) {
     </div>
     {sheet && <CareSheet title={selected?t("common.sleep"):t("care.forecast")} onClose={()=>setSheet(null)}>
       {selected?<>
+        {props.summary?.(selected.row.id)}
         <p>{range(selected.a,selected.b)}</p><p>{duration((selected.b-selected.a)/60000)}</p>
         <button type="button" className="primary-button" onClick={()=>{setSheet(null);edit(selected.row);}}>{t("sleep.editTitle")}</button>
         {neighbours.map(x=><button type="button" className="secondary-button" key={x.row.id}

@@ -1,3 +1,6 @@
+import {useQuestion} from "../useQuestion";
+import {Summary} from "../Breaks";
+import {episode} from "../episodes";
 import { useSettling } from "../settling/useSettling";
 import { minutes, type Command } from "../settling/attempt";
 import SleepTimeSheet from "../components/SleepTimeSheet";
@@ -74,6 +77,7 @@ function HomeActivity() {
   const { t, lang } = useTranslation();
   const currentBabyId = useAppStore(state => state.currentBabyId);
   const currentBaby = useAppStore(state => state.babies.find(baby => baby.id === currentBabyId));
+  const breaks=useQuestion(currentBabyId,currentBaby?.name??"");
   const [serverSleep, setActiveSleep] = useState<SleepRecord | null>(null);
   const settling = useSettling(currentBabyId);
   const [adjust, setAdjust] = useState<string>();
@@ -280,6 +284,7 @@ function HomeActivity() {
       const time = Date.now() - offset * 60000;
       if (completedSleepEnd && time < Date.parse(completedSleepEnd) && action !== "cancel") throw Error();
       settling.submit(action, time);
+      if(action==="finish" && underway) breaks.offer(lastSleep,underway.id,new Date(time).toISOString());
       setNow(Date.now());
       if (action !== "edit") requestAnimationFrame(() => {
         if (!document.hidden && useAppStore.getState().currentBabyId === currentBabyId)
@@ -317,7 +322,7 @@ function HomeActivity() {
         if (underway) return changeSettling("finish", minutesAgo);
         await startSleep(
           currentBabyId,
-          minutesAgo, setUndo
+          minutesAgo, row=>{setUndo(row);breaks.offer(lastSleep,row.id,row.starttime)}
         );
       }
 
@@ -358,7 +363,8 @@ function HomeActivity() {
   }
 
   return <>
-    <SleepClock settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
+    {breaks.sheet}
+    <SleepClock summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
       edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />
     <div className="home-quick-actions">

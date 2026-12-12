@@ -1,4 +1,7 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import {useQuestion} from "../useQuestion";
+import {Summary} from "../Breaks";
+import {episode} from "../episodes";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ageInDays } from "../analytics/localDate";
 import SleepyIcon from "../components/SleepyIcon";
@@ -114,6 +117,8 @@ function LogDay({ babyId, day, today, adding, closeAdd, restoreFocus }: {
   const { start, end } = logDayBounds(day, today);
   const from = String(start.toISOString());
   const to = String(end.toISOString());
+  const name=useAppStore(state=>state.babies.find(b=>b.id===babyId)?.name);
+  const breaks=useQuestion(babyId,name??"");
   const [sleeps, setSleeps] = useState<SleepRecord[]>([]);
   const [feeds, setFeeds] = useState<FeedRecord[]>([]);
   const [diapers, setDiapers] = useState<DiaperChange[]>([]);
@@ -221,17 +226,43 @@ function LogDay({ babyId, day, today, adding, closeAdd, restoreFocus }: {
   }
 
   return <>
+    {breaks.sheet}
     {error && <p role="alert">{t("log.loadError")} <button className="text-button" onClick={() => void refresh()}>{t("common.retry")}</button></p>}
     {loading ? <p role="status">{t("common.loading")}</p> : timeline.length === 0 && !error ? <p className="log-empty">{t("log.empty")}</p> : (
       <ul className="log-timeline">
-        {timeline.map(event => <li key={event.kind + ":" + event.record.id}>
+        {timeline.map(event => {
+          if(event.kind==="sleep"){
+            const id=event.record.id
+            const item=episode(breaks.rows,id)
+            const ids=item?[item.chain[0].previous_id,...item.chain.map(g=>g.sleep_id)]:[id]
+            const parts=ids.flatMap(key=>sleeps.filter(r=>r.id===key))
+            if(item&&parts.at(-1)?.id!==id)return null
+            const en=lang==="en"
+            const change=(key:string)=>breaks.rows.filter(g=>g.sleep_id===key).map(g=>
+              <button key={key} className="text-button" style={{minHeight:44}} onClick={()=>breaks.ask(g)}>
+                {g.continued===null?en?"Back to sleep?":"Sovnet igjen?":g.continued?en?"Continued \u00b7 Change":"Fortsatt lur \u00b7 Endre":en?"New sleep \u00b7 Change":"Ny lur \u00b7 Endre"}
+              </button>)
+            if(item)return <li key={id}><details style={{padding:"12px 16px",borderRadius:18,background:"var(--ui-surface)",marginBlock:6}}>
+              <summary style={{cursor:"pointer",minHeight:48}}><strong>{labels.sleep}</strong><Summary item={item}/></summary>
+              {parts.map(record=><div key={record.id}>
+                <button style={{marginBlock:4}} className="secondary-button" onClick={()=>setEditor({kind:"sleep",record})}>
+                  {formatClock(Date.parse(record.starttime),lang)}{record.endtime&&" - "+formatClock(Date.parse(record.endtime),lang)} &middot; {en?"Edit":"Rediger"}
+                </button>{change(record.id)}
+              </div>)}
+            </details></li>
+          }
+          return <li key={event.kind + ":" + event.record.id}>
           <button type="button" className="log-row" data-kind={event.kind} data-event-id={event.record.id} onClick={() => open(event)}>
             <time dateTime={new Date(event.time).toISOString()}>{formatClock(event.time, lang)}</time>
             <SleepyIcon name={event.kind} />
             <span><strong>{labels[event.kind]}</strong><span>{details(event)}</span></span>
             <span aria-hidden="true">&rsaquo;</span>
           </button>
-        </li>)}
+          {event.kind==="sleep"&&breaks.rows.filter(g=>g.sleep_id===event.record.id).map(g=>
+            <button key={g.sleep_id} className="text-button" style={{minHeight:44}} onClick={()=>breaks.ask(g)}>
+              {g.continued===null?lang==="en"?"Back to sleep?":"Sovnet igjen?":lang==="en"?"New sleep \u00b7 Change":"Ny lur \u00b7 Endre"}
+            </button>)}
+        </li>})}
       </ul>
     )}
 

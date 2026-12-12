@@ -23,6 +23,7 @@ import NativeSoundLifecycle from "./components/NativeSoundLifecycle";
 import SleepLiveActivityLifecycle from "./components/SleepLiveActivityLifecycle";
 import HouseholdContextSelector from "./households/HouseholdContextSelector";
 
+const Predictions = lazy(() => import("./pages/Predictions"));
 const Home = lazy(() => import("./pages/Home"));
 const History = lazy(() => import("./pages/History"));
 const SleepInsights = lazy(() => import("./pages/SleepInsights"));
@@ -92,6 +93,7 @@ function App() {
           <ShellHouseholdSelector />
           <Suspense fallback={<div className="empty-card">{t("common.loading")}</div>}>
             <Routes>
+              <Route path="/admin/predictions" element={<Predictions />} />
               <Route path="/" element={<Home />} />
               <Route path="/log" element={<History />} />
               <Route path="/log/insights" element={<SleepInsights />} />
