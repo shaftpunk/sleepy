@@ -1,4 +1,5 @@
-﻿import { useId, useMemo, useState } from "react";
+﻿import { activityWindows } from "../../analytics/activity"
+import { useId, useMemo, useState } from "react";
 import { calculateSleepProbability } from "../../analytics/sleepProbability";
 import type { ActiveSleep, SleepSession } from "../../analytics/types";
 import { useTranslation } from "../../i18n";
@@ -16,6 +17,9 @@ export default function SleepProbabilityCard({ sessions, active, now, ageDays = 
     [sessions, selectedTime, now, active, ageDays],
   );
 
+  const [minutes,setMinutes]=useState(60)
+  const windows=useMemo(()=>historical?activityWindows(sessions,now,active,selectedTime,minutes):[],[historical,sessions,now,active,selectedTime,minutes])
+  const selected=windows.find(w=>w.at===selectedTime)
   return <section className="analysis-card sleep-probability-card" aria-labelledby={id + "-title"}>
     <h2 id={id + "-title"}>{t(historical ? "sleepInsights.asleepTime" : "sleepProbability.awakeTitle")}</h2>
     <div className="sleep-probability-time">
@@ -31,5 +35,18 @@ export default function SleepProbabilityCard({ sessions, active, now, ageDays = 
     </div>
     {historical && <p className="muted">{weightedPercentage == null ? t("sleepInsights.probabilityLearning")
       : t("sleepInsights.probabilityNote", {count: sleepingDays, days: usableDays})}</p>}
+    {historical && <div className="activity-choice">
+      <label>{t("sleepInsights.activity")}
+        <select value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>
+          {[15,30,45,60,90,120].map(m=><option key={m} value={m}>{m} min</option>)}
+        </select>
+      </label>
+      <p role="status">{selected?.clear==null?t("sleepInsights.activityLearning"):t("sleepInsights.activityResult",{time:selectedTime,minutes,count:selected.clear,days:selected.total})}</p>
+      {selected?.clear!=null && <>
+        <p className="muted">{t("sleepInsights.compare")}</p>
+        <div>{windows.map(w=>w.clear==null?null:<button type="button" key={w.at} aria-pressed={w===selected} onClick={()=>setSelectedTime(w.at)}>{w.at}<strong>{w.clear}/{w.total}</strong></button>)}</div>
+        <p className="muted">{t("sleepInsights.activityNote")}</p>
+      </>}
+    </div>}
   </section>;
 }

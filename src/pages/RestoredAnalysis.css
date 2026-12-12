@@ -186,3 +186,14 @@
   margin: 0;
   font-size: 0.9rem;
 }
+
+.activity-choice {
+  border-top: 1px solid var(--ui-border);
+  padding-block: 16px 6px;
+  line-height: 1.5;
+  & label, & > div {display:flex; align-items:center;justify-content:space-between; gap:6px;flex-wrap:wrap;font-weight:600}
+  & select,& button {background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:14px;color:var(--ui-text);min-height:44px;font:inherit;padding:6px}
+  & button {flex:1;min-width:44px;padding-inline:1px;font-size:.8rem;cursor:pointer}
+  & strong {display:block}
+  & button[aria-pressed=true] {background:var(--ui-text);color:var(--ui-surface)}
+}

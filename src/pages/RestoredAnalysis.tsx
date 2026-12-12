@@ -1,4 +1,6 @@
 ﻿import { memo, useState } from "react";
+import { continuity } from "../analytics/activity";
+import { formatDuration } from "../lib/format";
 import { ageInDays } from "../analytics/localDate";
 import { recordedAnalysisPeriod } from "../analytics/insights";
 import type { ActiveSleep, SleepSession } from "../analytics/types";
@@ -24,8 +26,10 @@ export default memo(function RestoredAnalysis({
   now,
   birthDate,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const [expanded, setExpanded] = useState<string>();
+  const streak =
+    expanded === "smart" ? continuity(sessions, now, active) : null;
   const common = { sessions, active, now, ageDays: ageInDays(birthDate, now) };
   if (!sessions.length)
     return (
@@ -65,7 +69,21 @@ export default memo(function RestoredAnalysis({
               )}
               {key === "smart" &&
                 (recordedAnalysisPeriod(sessions, now).length ? (
-                  <InsightTab {...common} />
+                  <>
+                    {streak && (
+                      <section className="activity-choice">
+                        <strong>{t("sleepInsights.continuity")}</strong>
+                        <p>
+                          {t("sleepInsights.stretch", {
+                            now: formatDuration(streak.recent, lang),
+                            before: formatDuration(streak.prior, lang),
+                            count: streak.count,
+                          })}
+                        </p>
+                      </section>
+                    )}
+                    <InsightTab {...common} />
+                  </>
                 ) : (
                   <p>{t("sleepInsights.learningHistory")}</p>
                 ))}

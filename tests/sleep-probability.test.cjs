@@ -123,3 +123,28 @@ test('EN/NO real card renders clock and complementary awake estimate; insufficie
   assert.match(fs.readFileSync('src/pages/analysis/OverviewTab.tsx','utf8'),/<SleepProbabilityCard sessions=\{sessions\} active=\{active\} now=\{now\}/);
   assert.doesNotMatch(fs.readFileSync('src/components/analysis/SleepProbabilityCard.tsx','utf8'),/supabase|fetch\(|canUse|useEntitlements/);
 });
+
+const {activityWindows,continuity}=load('src/analytics/activity.ts')
+const visits=(n,anchor=now)=>Array.from({length:n},(_,i)=>[session(dayAt(i+1,0,0,anchor),dayAt(i+1,i<7?6:7,0,anchor)),session(dayAt(i+1,10,0,anchor),dayAt(i+1,11,0,anchor)),session(dayAt(i+1,20,0,anchor),dayAt(i+1,22,0,anchor))]).flat()
+test("outing counts whole windows with half-open boundaries and missing days",()=>{
+ const lookup=(n,time)=>activityWindows(visits(n),now,null,time,60).find(w=>w.at===time)
+ assert.equal(lookup(5,"09:00").clear,5)
+ assert.equal(lookup(5,"09:01").clear,0)
+ assert.equal(lookup(5,"11:00").clear,5)
+ assert.equal(lookup(4,"11:00").clear,null)
+ assert.equal(lookup(5,"21:30").total,0)
+ assert.equal(lookup(5,"23:30"),undefined)
+})
+test("matched days merge overlaps and exclude unfinished days",()=>{
+ const rows=visits(14)
+ assert.equal(continuity(rows,now,null).prior,420)
+ assert.equal(continuity([...rows,...rows],now,null).recent,360)
+ assert.equal(continuity(visits(11),now,null),null)
+ assert.equal(continuity(rows,now,{startMs:dayAt(3,9)}),null)
+})
+test("activity abstains on clock changes",()=>{
+ for(const anchor of [new Date(2026,2,31,12).getTime(),new Date(2026,9,27,12).getTime()]){
+ assert.equal(activityWindows(visits(6,anchor),anchor,null,"09:00",30)[2].total,5)
+ }
+})
+
