@@ -17,6 +17,7 @@ import SleepPrimaryAction from "../components/SleepPrimaryAction";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { computeNextFeedSide } from "../analytics/home";
 import { useNextSleepPrediction } from "../hooks/useNextSleepPrediction";
+import { sessionGeneration } from "../auth/sessionLifecycle";
 import { getNextSleepWindow } from "../analytics/nextSleep";
 import { calculateDailySleepForecast } from "../analytics/dailySleepForecast";
 import { ageInDays } from "../analytics/localDate";
@@ -83,6 +84,23 @@ function HomeActivity() {
   const [now, setNow] = useState(Date.now);
   const { sessions, active, feeds, sleepRows, isSleepHistoryCurrent } = useAnalyticsData(currentBabyId);
   const nextSleep = useNextSleepPrediction(sessions, active, now, currentBaby?.birth_date, true);
+  const shadowMinute = import.meta.env.VITE_PREDICTION_SHADOW === "true" && lastSleep?.endtime
+    ? Math.floor((now - Date.parse(lastSleep.endtime)) / 60000) : -1;
+  useEffect(() => {
+    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || loading || saving || active || activeSleep ||
+        !currentBabyId || lastSleep?.baby_id !== currentBabyId || !lastSleep.endtime ||
+        document.visibilityState !== "visible" || !isSleepHistoryCurrent()) return;
+    const captured = Date.now();
+    const elapsed = Math.floor((captured - Date.parse(lastSleep.endtime)) / 60000);
+    if (!(elapsed >= 0) || elapsed !== shadowMinute) return;
+    const snapshot = { baby: currentBabyId, id: lastSleep.id, start: lastSleep.starttime, end: lastSleep.endtime,
+      birth: currentBaby?.birth_date ?? "", sessions, next: nextSleep, captured, generation: sessionGeneration() };
+    void import("../shadow/observe").then(async ({ observe }) => {
+      const checkpoints = [30, 60, 90, 120].includes(elapsed) ? [0, elapsed] : [0];
+      for (const checkpoint of checkpoints) await observe({ ...snapshot, checkpoint });
+    }).catch(() => { /* Optional observation must never interrupt Home. */ });
+  }, [active, activeSleep, currentBabyId, currentBaby?.birth_date, isSleepHistoryCurrent, lastSleep,
+    loading, saving, sessions, nextSleep, shadowMinute]);
   const windowEstimate = !activeSleep && getNextSleepWindow(nextSleep, now);
   const forecast = windowEstimate && windowEstimate.phase !== "expired" ? windowEstimate : null;
   const forecastMinute = Math.ceil(now / 60000) * 60000;
