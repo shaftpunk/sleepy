@@ -1,3 +1,4 @@
+import { useSettlingDelivery } from "./settling/useSettling";
 import PredictionReminderLifecycle from "./components/PredictionReminderLifecycle";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
@@ -50,6 +51,7 @@ function LegacyHistoryRedirect() {
 }
 
 function App() {
+  useSettlingDelivery();
   const { t } = useTranslation();
   const theme = useAppStore((state) => state.theme);
   const visualTheme = useAppStore((state) => state.visualTheme);

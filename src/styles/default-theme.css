@@ -1,8 +1,8 @@
 /* Default is the nursery palette. Alive and Outrun continue to use the shared
    layout and their own theme files. The html color covers native overscroll. */
 :root[data-visual-theme="default"] {
-  --default-dark: #101229;
-  --default-light: #fbf8f5;
+  --default-dark: #160e20;
+  --default-light: #fff9f0;
   background: var(--default-dark);
   color-scheme: dark;
 }
@@ -19,31 +19,31 @@
   --orb-peach: #e9ad91;
   --orb-halo: .75px;
   --page: var(--default-dark);
-  --page-wash: #191931;
-  --surface: #24243f;
-  --surface-soft: #292947;
+  --page-wash: #351731;
+  --surface: #352039;
+  --surface-soft: #402544;
   --ring-start: #ffb786;
   --ring-middle: #ed9faf;
   --ring-end: #b093dc;
   --hero-top: #322d50;
   --hero-bottom: #22233e;
-  --text-primary: #fff7ed;
-  --text-secondary: #c9c3da;
-  --separator: #3c3b58;
-  --lavender: #b8a4ff;
-  --lavender-soft: #38345d;
+  --text-primary: #fff3e7;
+  --text-secondary: #ddc6e8;
+  --separator: #603959;
+  --lavender: #d4aff5;
+  --lavender-soft: #533354;
   --lavender-ink: #e2d9ff;
   --pink: #edacbe;
   --pink-soft: #3a304c;
   --peach: #f6ba86;
   --yellow: #ffdd9e;
   --warm-ink: #4b2b27;
-  --action-fill: #a48bea;
-  --action-ink: #211939;
+  --action-fill: #ffd399;
+  --action-ink: #321a34;
   --focus-ring: #c4b3ff;
-  --nav-fill: #1b1c34;
-  --nav-selected: #363259;
-  --nav-ink: #ffe0b4;
+  --nav-fill: #301c34;
+  --nav-selected: #523454;
+  --nav-ink: #ffd5a0;
   --shadow: #0b0b1f4d;
   --backdrop: #0b0b1fb3;
   --danger: #ffb9c4;
@@ -60,7 +60,7 @@
   --ui-focus: var(--focus-ring);
 
   color: var(--text-primary);
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
   background: linear-gradient(180deg, var(--page-wash), var(--page) 24rem);
 }
 
@@ -69,31 +69,31 @@
   --orb-peach: #ef995f;
   --orb-halo: 1px;
   --page: var(--default-light);
-  --page-wash: #fffaf6;
-  --surface: #ffffff;
-  --surface-soft: #f6f1fa;
+  --page-wash: #f9e4ed;
+  --surface: #fff7f3;
+  --surface-soft: #f8eaf0;
   --ring-start: #ee9263;
   --ring-middle: #f8b59e;
   --ring-end: #eac6d6;
   --hero-top: #fffdf9;
   --hero-bottom: #fcf8fd;
-  --text-primary: #1d2140;
-  --text-secondary: #625d75;
-  --separator: #e4ddeb;
-  --lavender: #6847b7;
+  --text-primary: #392333;
+  --text-secondary: #705571;
+  --separator: #e3c9d6;
+  --lavender: #81449d;
   --lavender-soft: #eae1fd;
-  --lavender-ink: #4c367f;
+  --lavender-ink: #64315f;
   --pink: #a64f69;
   --pink-soft: #f9e7ee;
   --peach: #ffd1ac;
   --yellow: #ffe4ad;
   --warm-ink: #613525;
-  --action-fill: #694bbe;
-  --action-ink: #ffffff;
+  --action-fill: #ffc78f;
+  --action-ink: #392333;
   --focus-ring: #694bbe;
-  --nav-fill: #fffdfc;
-  --nav-selected: #eadffd;
-  --nav-ink: #4c367f;
+  --nav-fill: #fff4ef;
+  --nav-selected: #f6dbe2;
+  --nav-ink: #64315f;
   --shadow: #36245314;
   --backdrop: #23203b66;
   --danger: #902d46;
@@ -102,6 +102,9 @@
 }
 
 :root[data-visual-theme="default"] [data-theme] {
+  & :is(button, input, select, textarea, h1, h2, h3) { font-family: inherit; }
+  & :is(button, a, select, input, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  & :is(input[type="time"], input[type="datetime-local"], input[type="date"], time) { font-variant-numeric: tabular-nums; }
   & :is(h1, h2, h3) { letter-spacing: -.025em; }
   & :is(.muted, .page-description, .eyebrow, .card-label, .form-field, .sleep-subtitle, .notification-settings p) {
     color: var(--text-secondary);
@@ -169,8 +172,9 @@
     width: min(496px, calc(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right))));
     padding: 4px 5px calc(4px + env(safe-area-inset-bottom, 0px));
     gap: 3px;
-    border: 0;
+    border: 1px solid var(--separator);
     bottom: 8px;
+    font-size: 12px;
     border-radius: 999px;
     background: var(--nav-fill);
     box-shadow: 0 4px 18px var(--shadow);
@@ -188,8 +192,8 @@
     background: var(--nav-selected);
   }
   & .bottom-nav .nav-icon { display: grid; place-items: center; }
-  & .bottom-nav .nav-icon > svg { width: 28px; height: 28px; }
-  & .bottom-nav a > span:last-child, & .home-header-profile h1 {
+  & .bottom-nav .nav-icon > svg { width: 23px; height: 23px; }
+  & .home-header-profile h1 {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
 

@@ -6,9 +6,9 @@ import { maximumBackdate } from "../lib/sleepActionTime";
 import { selectionFeedback } from "../services/interactionFeedback";
 import SleepTimeSheet from "./SleepTimeSheet";
 
-type Props = { ending: boolean; after: number | null; babyName: string; disabled: boolean; saving: boolean;
+type Props = { settling?: boolean; ending: boolean; after: number | null; babyName: string; disabled: boolean; saving: boolean;
   awakeActions?: ReactNode; onCommit: (minutes: number) => Promise<boolean> };
-export default function SleepPrimaryAction({ ending, after, babyName, disabled, saving, awakeActions, onCommit }: Props) {
+export default function SleepPrimaryAction({ settling, ending, after, babyName, disabled, saving, awakeActions, onCommit }: Props) {
   const { t } = useTranslation();
   const hint = useId();
   const [offset, setOffset] = useState(0), [sheet, setSheet] = useState(false);
@@ -40,8 +40,8 @@ export default function SleepPrimaryAction({ ending, after, babyName, disabled, 
     busy.current = true;
     try { return await latest.current.onCommit(minutes); } finally { busy.current = false; }
   }
-  return <div className={`home-sleep-actions${ending ? " is-ending" : ""}`}>
-    {!ending && awakeActions}
+  return <div data-settling={settling} className={`home-sleep-actions${ending ? " is-ending" : ""}`}>
+    {!ending && !settling && awakeActions}
     <button type="button" className={`primary-button sleep-action${ending ? " is-sleeping" : ""}${pressed ? " is-pressed" : ""}`}
       disabled={disabled} aria-describedby={hint}
       onContextMenu={event => event.preventDefault()}
@@ -84,8 +84,8 @@ export default function SleepPrimaryAction({ ending, after, babyName, disabled, 
         if (suppressClick.current) { suppressClick.current = false; return; }
         suppressClick.current = false; void commit(0);
       }}>
-      {!ending && <SleepyIcon name="sleep" />}
-      {saving ? t("common.saving") : offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : t(ending ? "home.stopSleep" : "home.clockSleep")}
+      {!ending && !settling && <SleepyIcon name="sleep" />}
+      {saving ? t("common.saving") : offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : settling ? t("settling.finish") : t(ending ? "home.stopSleep" : "home.clockSleep")}
     </button>
     <p className="home-hold-hint sr-only" id={hint}>{t("home.holdToAdjust")}</p>
     <span className="sr-only" role="status">{offset > 0 ? t("home.actionMinutesAgo", { minutes: offset }) : ""}</span>

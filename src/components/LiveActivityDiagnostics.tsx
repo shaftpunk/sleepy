@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { liveActivitiesSupported, readLiveActivityDiagnostics } from "../services/liveActivityService";
 
-export function showLiveActivityDiagnostics() {
+function showLiveActivityDiagnostics() {
   return import.meta.env.VITE_ENABLE_LIVE_ACTIVITY_DIAGNOSTICS === "true" && liveActivitiesSupported();
 }
 
 export default function LiveActivityDiagnostics() {
+  return showLiveActivityDiagnostics() ? <Diagnostics /> : null;
+}
+
+function Diagnostics() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   return <details className="settings-card settings-card--stack plus-test-diagnostics"

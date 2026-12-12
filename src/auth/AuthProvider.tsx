@@ -1,3 +1,4 @@
+import { clearOtherAccounts } from "../settling/storage";
 import {
   createContext,
   useContext,
@@ -66,6 +67,7 @@ export function AuthProvider({
 
       if (active && !authEventSeen) {
         accountUser.current = data.session?.user.id ?? null;
+        clearOtherAccounts(data.session?.user.id);
         setSession(data.session ?? null);
         setLoading(false);
         mirror(data.session);
@@ -82,6 +84,7 @@ export function AuthProvider({
         const nextUser = nextSession?.user.id ?? null;
         if (!nextSession || accountUser.current !== nextUser) {
           invalidateSessionWork();
+          clearOtherAccounts(nextUser ?? undefined);
           useAppStore.getState().clearAccountState();
         }
         accountUser.current = nextUser;

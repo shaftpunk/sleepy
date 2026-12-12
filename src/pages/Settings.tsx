@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, type ReactNode } from "react";
+import { hasPendingSettling } from "../settling/storage";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore, type Baby, type VisualTheme } from "../stores/appStore";
 import { useAuth } from "../auth/AuthProvider";
@@ -13,7 +14,7 @@ import FamilySettings from "../components/FamilySettings";
 import AddChildSettings from "../components/AddChildSettings";
 import JoinHousehold from "../components/JoinHousehold";
 import { ReminderSetting } from "../components/PredictionReminderLifecycle";
-import LiveActivityDiagnostics, { showLiveActivityDiagnostics } from "../components/LiveActivityDiagnostics";
+import LiveActivityDiagnostics from "../components/LiveActivityDiagnostics";
 import LiveActivitySettings from "../components/LiveActivitySettings";
 import SleepyPlusSettings from "../components/SleepyPlusSettings";
 import { useTranslation, type Language, type TranslationKey } from "../i18n";
@@ -57,7 +58,7 @@ export default function Settings({ section }: { section?: Section }) {
         </Link>
       </li>)}
     </ul>
-    {showLiveActivityDiagnostics() && <LiveActivityDiagnostics />}
+    <LiveActivityDiagnostics />
   </main>;
   if (section === "sound") return <SettingsScreen title={t("sound.title")} back="/settings/notifications">
     <SoundMonitoringSettings />
@@ -267,7 +268,7 @@ function AccountSection() {
   const name = [user?.user_metadata?.full_name, user?.user_metadata?.name]
     .find(value => typeof value === "string" && value.trim());
   async function logout() {
-    if (loggingOut) return;
+    if (loggingOut || (hasPendingSettling() && !window.confirm(t("settling.logout")))) return;
     setLoggingOut(true);
     setFailed(false);
     try { await signOut(); }

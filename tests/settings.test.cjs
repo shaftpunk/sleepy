@@ -28,7 +28,7 @@ const translate = { useTranslation: () => ({ lang:'en', t:key=>key }) };
 const link = { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
 
 test('Settings index has exactly six destinations and no inline controls or diagnostics', () => {
-  const Settings = load('src/pages/Settings.tsx', {}, { '../i18n':translate, 'react-router-dom':link }).default;
+  const Settings = load('src/pages/Settings.tsx', {}, { '../i18n':translate, 'react-router-dom':link, '../components/LiveActivityDiagnostics':{__esModule:true,default:()=>null} }).default;
   const html = renderToStaticMarkup(React.createElement(Settings));
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
     ['family','notifications','appearance','plus','account','about']);
@@ -96,7 +96,7 @@ test('native OFF changes presentation only and blocks all request paths without 
   for (const signature of ['func reconcile(ownerId:', 'func start(ownerId:', 'private func request(']) {
     assert.match(swift.slice(swift.indexOf(signature), swift.indexOf(signature) + 180), /guard enabled else/);
   }
-  const endAll = swift.slice(swift.indexOf('func endAll()'), swift.indexOf('private func finish('));
+  const endAll = swift.slice(swift.indexOf('func endAll()'), swift.indexOf('\n    }', swift.indexOf('func endAll()')));
   assert.doesNotMatch(endAll, /sound\.removeAll|stop|end_sleep|SleepWake/);
   assert.match(swift, /CAPPluginMethod\(name: "setEnabled", returnType: CAPPluginReturnPromise\)/);
   assert.match(swift, /@objc public func setEnabled\(_ call: CAPPluginCall\)/);

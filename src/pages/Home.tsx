@@ -1,3 +1,6 @@
+import { useSettling } from "../settling/useSettling";
+import { minutes, type Command } from "../settling/attempt";
+import SleepTimeSheet from "../components/SleepTimeSheet";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAppStore } from "../stores/appStore";
 import { getActiveSleep, getLastCompletedSleep, startSleep, stopSleep, undoSleepAction, type SleepRecord } from "../services/sleepService";
@@ -59,11 +62,29 @@ export default function Home() {
   </main>;
 }
 
+function offlineSleep(c: Command): SleepRecord {
+  return {
+    id:c.p_id, baby_id:c.p_baby, starttime:c.p_at, endtime:null,
+    created_by_user_id:c.p_owner, updated_by_user_id:c.p_owner, deleted_at:null,
+    deleted_by_user_id:null, sleep_type:"sleep", durationminutes:null, rate:null
+  };
+}
+
 function HomeActivity() {
   const { t, lang } = useTranslation();
   const currentBabyId = useAppStore(state => state.currentBabyId);
   const currentBaby = useAppStore(state => state.babies.find(baby => baby.id === currentBabyId));
-  const [activeSleep, setActiveSleep] = useState<SleepRecord | null>(null);
+  const [serverSleep, setActiveSleep] = useState<SleepRecord | null>(null);
+  const settling = useSettling(currentBabyId);
+  const [adjust, setAdjust] = useState<string>();
+  const attempt = settling.latest;
+  const wake = settling.queue.findLast(c => c.p_action === "wake");
+  const pending = settling.queue.findLast(c => c.p_action === "finish" && !settling.queue.some(w => w.p_id===c.p_id && w.p_action==="wake"));
+  const activeSleep = useMemo<SleepRecord | null>(() => (serverSleep?.id === wake?.p_id ? null : serverSleep) ?? (pending ? offlineSleep(pending) : null), [serverSleep, pending, wake]);
+  const underway = !activeSleep && attempt?.status === "active" ? attempt : null;
+  const since = underway ? Date.parse(underway.started_at) : null;
+  const took = attempt?.status === "success" && attempt.sleep_id === activeSleep?.id &&
+    Date.parse(attempt.ended_at!) === Date.parse(activeSleep.starttime) ? minutes(attempt) : null;
   const [lastSleep, setLastSleep] = useState<SleepRecord | null>(null);
   const [lastFeed, setLastFeed] = useState<FeedRecord | null>(null);
   const [lastDiaper, setLastDiaper] = useState<DiaperChange | null>(null);
@@ -87,7 +108,7 @@ function HomeActivity() {
   const shadowMinute = import.meta.env.VITE_PREDICTION_SHADOW === "true" && lastSleep?.endtime
     ? Math.floor((now - Date.parse(lastSleep.endtime)) / 60000) : -1;
   useEffect(() => {
-    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || loading || saving || active || activeSleep ||
+    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || wake || loading || saving || active || activeSleep ||
         !currentBabyId || lastSleep?.baby_id !== currentBabyId || !lastSleep.endtime ||
         document.visibilityState !== "visible" || !isSleepHistoryCurrent()) return;
     const captured = Date.now();
@@ -100,7 +121,7 @@ function HomeActivity() {
       for (const checkpoint of checkpoints) await observe({ ...snapshot, checkpoint });
     }).catch(() => { /* Optional observation must never interrupt Home. */ });
   }, [active, activeSleep, currentBabyId, currentBaby?.birth_date, isSleepHistoryCurrent, lastSleep,
-    loading, saving, sessions, nextSleep, shadowMinute]);
+    loading, saving, sessions, nextSleep, shadowMinute, wake]);
   const windowEstimate = !activeSleep && getNextSleepWindow(nextSleep, now);
   const forecast = windowEstimate && windowEstimate.phase !== "expired" ? windowEstimate : null;
   const forecastMinute = Math.ceil(now / 60000) * 60000;
@@ -152,6 +173,14 @@ function HomeActivity() {
     };
     const refreshIfVisible = () => { if (document.visibilityState === "visible") refresh(); };
     refresh();
+    function confirmed(event: Event) {
+      const c = (event as CustomEvent<Command>).detail;
+      if (c.p_baby !== currentBabyId) return;
+      if (c.p_action === "finish") setActiveSleep(row => row ?? offlineSleep(c));
+      if (c.p_action === "wake") setActiveSleep(row => row?.id === c.p_id ? null : row);
+      void refreshSleep();
+    }
+    window.addEventListener("sleepy:settled", confirmed);
     const unsubscribeSleep = subscribeToSleepChanges(currentBabyId, refreshSleep);
     const unsubscribeFeed = subscribeToFeedChanges(currentBabyId, refreshFeed);
     const unsubscribeDiapers = subscribeHomeDiapers(currentBabyId, () => void loadDiaperData().catch(report));
@@ -160,6 +189,7 @@ function HomeActivity() {
     window.addEventListener("online", refreshIfVisible);
     window.addEventListener("focus", refreshIfVisible);
     return () => {
+      window.removeEventListener("sleepy:settled", confirmed);
       unsubscribeSleep();
       unsubscribeFeed();
       unsubscribeDiapers();
@@ -245,6 +275,24 @@ function HomeActivity() {
   recentRows.sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
 
   const sleepActionBusy = useRef(false);
+  function changeSettling(action: "start" | "cancel" | "finish" | "edit" | "wake", offset = 0) {
+    try {
+      const time = Date.now() - offset * 60000;
+      if (completedSleepEnd && time < Date.parse(completedSleepEnd) && action !== "cancel") throw Error();
+      settling.submit(action, time);
+      setNow(Date.now());
+      if (action !== "edit") requestAnimationFrame(() => {
+        if (!document.hidden && useAppStore.getState().currentBabyId === currentBabyId)
+          document.querySelector<HTMLButtonElement>(".home-sleep-actions > .sleep-action")?.focus({preventScroll:true});
+      });
+      setSleepActionError(null);
+      setUndo(null);
+      return true;
+    } catch {
+      setSleepActionError(t("errors.couldNotSaveSleep"));
+      return false;
+    }
+  }
   async function handleSleep(minutesAgo = 0): Promise<boolean> {
     if (sleepActionBusy.current || saving || loading) return false;
     sleepActionBusy.current = true;
@@ -255,6 +303,7 @@ function HomeActivity() {
       setSaving(true);
 
       if (activeSleep) {
+        if (pending && pending.p_id === activeSleep.id) return changeSettling("wake", minutesAgo);
         await stopSleep(
           activeSleep.id,
           activeSleep.starttime,
@@ -265,6 +314,7 @@ function HomeActivity() {
           return false;
         }
 
+        if (underway) return changeSettling("finish", minutesAgo);
         await startSleep(
           currentBabyId,
           minutesAgo, setUndo
@@ -308,12 +358,12 @@ function HomeActivity() {
   }
 
   return <>
-    <SleepClock now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
+    <SleepClock settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
-      edit={setEditingSleep} add={() => setAddingSleep(true)} />
+      edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />
     <div className="home-quick-actions">
-      <SleepPrimaryAction key={`${currentBabyId}:${activeSleep?.id ?? "awake"}:${activeSleep?.starttime ?? lastSleep?.endtime ?? ""}`} ending={Boolean(activeSleep)}
-        after={activeSleep ? Date.parse(activeSleep.starttime) : completedSleepEnd ? Date.parse(completedSleepEnd) : null}
+      <SleepPrimaryAction settling={!!underway} key={`${underway?.id ?? ""}:${currentBabyId}:${activeSleep?.id ?? "awake"}:${activeSleep?.starttime ?? lastSleep?.endtime ?? ""}`} ending={Boolean(activeSleep)}
+        after={activeSleep ? Date.parse(activeSleep.starttime) : since ?? (completedSleepEnd ? Date.parse(completedSleepEnd) : null)}
         babyName={currentBaby?.name ?? t("common.appName")} disabled={loading || saving || !currentBabyId || Boolean(activeSleep && activeSleep.baby_id !== currentBabyId)}
         saving={saving} awakeActions={<>
           <button type="button" className="secondary-button" disabled={loading || !currentBabyId} onClick={() => openDiaper()}>
@@ -325,6 +375,18 @@ function HomeActivity() {
             {t("home.clockFeed")}
           </button>
         </>} onCommit={handleSleep} />
+      {!activeSleep && settling.available && !settling.conflict && <button type="button" className="settling-toggle"
+        disabled={loading || saving} onClick={() => changeSettling(underway ? "cancel" : "start")}>
+        {t(underway ? "settling.cancel" : "settling.start")}
+      </button>}
+      {adjust && adjust === underway?.id && <SleepTimeSheet settling babyName={currentBaby?.name ?? ""} ending={false}
+        after={completedSleepEnd ? Date.parse(completedSleepEnd) : null} disabled={saving}
+        onClose={() => setAdjust(undefined)} onCommit={async offset => changeSettling("edit",offset)} />}
+      {!!settling.queue.length && <small role="status">{t("settling.pending")}</small>}
+      {settling.denied && <p role="alert">{t("settling.denied")}</p>}
+      {settling.conflict && <div role="alert">{t("settling.conflict")}
+        {settling.conflict.map(c => <p key={c.p_revision}>{t(`settling.${c.p_action}`)} · {new Date(c.p_at).toLocaleString(LOCALES[lang])}</p>)}
+        <button className="text-button" onClick={settling.dismiss}>{t("common.close")}</button></div>}
       {sleepActionError && <p role="alert">{sleepActionError}</p>}
       {undo && <div className="sleep-undo"><span role="status">{t(undo.endtime ? "care.ended" : "care.started")}</span>
         <button type="button" disabled={saving} onClick={handleUndo}>{t("care.undo")}</button></div>}

@@ -144,6 +144,8 @@ test('existing history read feeds one shared Home and bridge result, with no ext
   const active = { id: 'active', baby_id: 'baby', starttime: new Date(activeAt(23, 25).startMs).toISOString(),
     sleep_type: 'sleep', endtime: null, deleted_at: null };
   const app = loader({
+    'src/lib/supabase.ts': { supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } },
+    'src/services/nativePushService.ts': { nativePushInstallationPresence: () => false },
     '@capacitor/core': { Capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios', isPluginAvailable: () => true },
       registerPlugin: () => ({ setEnabled: async () => {}, setContext: async () => {}, reconcile: async payload => bridgeCalls.push(['reconcile', payload]),
         updatePresentation: async payload => bridgeCalls.push(['update', payload]), endAll: async () => {} }) },

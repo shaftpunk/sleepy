@@ -25,7 +25,7 @@ export default function CareSheet({ title, onClose, children }: {
         onPointerMove={event => {
           if (!start.current || !dialog.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
           const distance = Math.max(0, event.clientY - start.current.y);
-          dialog.current.style.transform = `translateY(${Math.min(distance, 100)}px)`;
+          dialog.current.style.setProperty("transform", `translateY(${Math.min(distance, 100)}px)`);
         }}
         onLostPointerCapture={resetDrag}
         onPointerCancel={resetDrag}
