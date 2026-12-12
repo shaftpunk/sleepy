@@ -143,6 +143,9 @@ async function main() {
   let browser;
   try {
     for (let n = 0; n < 100; n++) { try { if ((await fetch(base)).ok) break; } catch { /* starting */ } await new Promise(r => setTimeout(r, 100)); }
+    // A fresh Vite dependency cache can still be warming after index.html responds.
+    const metadata = path.join(root, 'node_modules/.vite/deps/_metadata.json');
+    for (let n=0; n<150 && !fs.existsSync(metadata); n++) await new Promise(r=>setTimeout(r,100));
     browser = await chromium.launch({ headless: true, ...(process.env.SLEEPY_CHROMIUM_PATH ? { executablePath: process.env.SLEEPY_CHROMIUM_PATH } : {}) });
     const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(clockOnly && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
     if (logOnly) await page.clock.setFixedTime(new Date('2026-11-21T18:00:00Z'));
