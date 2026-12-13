@@ -1,9 +1,8 @@
-name: Sleepy V2 - TestFlight assignment only (47)
+name: Contain isolated build 47 and verify rollback
 on:
   workflow_dispatch:
     inputs:
       status_only:
-        description: 'Check only. Set false to assign existing build 47 to Sleepy V2 once compliant.'
         type: boolean
         default: true
       live_activity_diagnostics:
@@ -11,18 +10,14 @@ on:
         default: false
 permissions:
   contents: read
-concurrency:
-  group: sleepy-testflight-assignment-47
-  cancel-in-progress: false
 jobs:
   group:
     if: github.ref == 'refs/heads/ops/testflight-v2-47' && github.repository == 'shaftpunk/sleepy'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Verify Apple processing and internal group
+      - name: Check production rollback and expire only isolated build 47
         env:
-          STATUS_ONLY: ${{ inputs.status_only }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
@@ -36,7 +31,7 @@ jobs:
            const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url')
            const data=enc({alg:'ES256',kid,typ:'JWT'})+'.'+enc({iss,iat:now-10,exp:now+300,aud:'appstoreconnect-v1'})
            const token=data+'.'+crypto.sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url')
-           const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)})
+           const r=await fetch(base+path,{method:body?'PATCH':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)})
            if(r.status===204)return
            const j=await r.json()
            if(!r.ok||j.links?.next)console.log('V2CHECK API',path.split('?')[0].replace(/[0-9a-f-]{8,}/ig,'id'),r.status,j.errors?.map(e=>e.code).join(','))
@@ -49,57 +44,28 @@ jobs:
            const apps=await api('apps?filter[bundleId]=no.strandeconsulting.sleepy')
            check(apps.length===1,'app match')
            const app=apps[0].id
-           const builds=()=>api('builds?filter[app]='+app+'&filter[version]=47&filter[preReleaseVersion.version]=1.0&filter[preReleaseVersion.platform]=IOS')
-           const report=message=>{
-             log(message)
-             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Sleepy iOS 1.0 (47) ? '+message+'\n')
-           }
-           const result=await builds()
-           check(result.length===1,'missing or ambiguous build')
-           const build=result[0]
-           const state=build.attributes.processingState
-           log('processing '+state)
-           check(state==='VALID'&&!build.attributes.expired,'build unavailable')
-           async function pending(){
-             const {internalBuildState:internal,externalBuildState:external}=(await api('builds/'+build.id+'/buildBetaDetail')).attributes
-             log('internal '+internal+', external '+external)
-             const states=[internal,external]
-             if(states.includes('MISSING_EXPORT_COMPLIANCE')||states.includes('IN_EXPORT_COMPLIANCE_REVIEW')){
-               const action=states.includes('MISSING_EXPORT_COMPLIANCE')?
-                 'Pending manual approval: complete export compliance in App Store Connect > TestFlight > 1.0 (47) > Manage.':
-                 'Pending Apple export compliance review.'
-               const message='VALID. '+action+' Assignment skipped. Retry on ops/testflight-v2-47 with status_only=false after clearance.'
-               console.log('::notice title=Export compliance pending::'+message)
-               report(message)
-               return true
-             }
-             check(['READY_FOR_BETA_TESTING','IN_BETA_TESTING'].includes(internal),'unexpected internal build state')
-             return false
-           }
-           if(await pending())return
            const groups=await api('betaGroups?filter[app]='+app+'&limit=200')
-           const matches=groups.filter(g=>g.attributes.name==='Sleepy V2')
-           check(matches.length===1,'missing or ambiguous Sleepy V2 group')
-           const group=matches[0], a=group.attributes
-           check(a.isInternalGroup===true && a.hasAccessToAllBuilds===false && !a.publicLinkEnabled,'unsafe group')
-           check(groups.every(g=>g.attributes.isInternalGroup || !g.attributes.hasAccessToAllBuilds),'automatic external access')
-           async function assigned(g){
-             const list=await api('builds?filter[app]='+app+'&filter[betaGroups]='+g.id+'&filter[version]=47')
-             return list.some(m=>m.id===build.id)
+           const history={}
+           for(const v of ['46','47']){
+           const rows=await api('builds?filter[app]='+app+'&filter[version]='+v+'&filter[preReleaseVersion.version]=1.0&filter[preReleaseVersion.platform]=IOS')
+           check(rows.length===1,'missing build '+v)
+           const b=rows[0],detail=(await api('builds/'+b.id+'/buildBetaDetail')).attributes
+           history[v]={b,detail}
+           log(v+' '+b.attributes.processingState+' expired='+b.attributes.expired+' expiry='+b.attributes.expirationDate+' internal='+detail.internalBuildState+' external='+detail.externalBuildState)
+           for(const g of groups){
+           const rows=await api('builds?filter[app]='+app+'&filter[betaGroups]='+g.id+'&filter[version]='+v)
+           if(rows.some(r=>r.id===b.id))log(v+' assigned '+(g.attributes.isInternalGroup?'internal':'external')+' '+(g.attributes.name==='Sleepy V2'?'Sleepy V2':'other')+' auto='+g.attributes.hasAccessToAllBuilds)
            }
-           for(const g of groups.filter(g=>!g.attributes.isInternalGroup)){
-             check(!await assigned(g),'external assignment detected')
+           try{log(v+' individual testers '+(await api('builds/'+b.id+'/relationships/individualTesters')).length)}catch{log('individuals unknown')}
+           try{const usage=await api('builds/'+b.id+'/metrics/betaBuildUsages');log(v+' metrics '+JSON.stringify(usage.map(x=>x.attributes)).slice(0,320))}catch{log('metrics unknown')}
            }
-           if(await assigned(group))return report('Already assigned to Sleepy V2 (internal).')
-           if(process.env.STATUS_ONLY!=='false')return report('Ready for assignment. Read-only check. Retry with status_only=false.')
-           if(await pending())return
-           await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]})
-           for(let n=0;n<4;n++){
-             if(await assigned(group))return report('Verified assignment to Sleepy V2 (internal).')
-             await new Promise(r=>setTimeout(r,3000))
+           const {b}=history['47']
+           if(!b.attributes.expired&&history['46'].b.attributes.processingState==='VALID'&&!history['46'].b.attributes.expired&&['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(history['46'].detail.internalBuildState)){
+           check(b.attributes.version==='47','wrong build')
+           await api('builds/'+b.id,{data:{type:'builds',id:b.id,attributes:{expired:true}}})
            }
-           throw Error('assignment not confirmed')
+           log('47 expired confirmed '+(await api('builds/'+b.id)).attributes.expired)
           }
-          main().catch(e=>{console.error('::error::TestFlight check failed: '+(/^[a-zA-Z0-9_ .,-]+$/.test(e.message)?e.message:'request failed'));process.exitCode=1})
+          main().catch(()=>{log('request failed');process.exitCode=1})
           NODE
 
