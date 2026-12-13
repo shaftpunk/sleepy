@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   build-release-ipa:
+    if: github.ref == 'refs/heads/main'
     name: Build signed App Store IPA
     runs-on: macos-latest
 
@@ -176,19 +177,12 @@ jobs:
       - name: Resolve Swift package dependencies
         run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
 
-      - name: Set release build number
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ ! "$GITHUB_RUN_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "GITHUB_RUN_NUMBER must be numeric" >&2
-            exit 1
-          fi
-
-          printf 'Marketing version: 1.0\n'
-          printf 'Build number: %s\n' "$GITHUB_RUN_NUMBER"
-          printf 'SLEEPY_BUILD_NUMBER=%s\n' "$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - name: Set next available production build number
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: node scripts/ios-apple-status.mjs reserve
 
       - name: Archive signed iOS application
         shell: bash
@@ -313,6 +307,12 @@ jobs:
           printf 'IPA build number: %s\n' "$SLEEPY_BUILD_NUMBER"
           printf 'Verified signed IPA: %s\n' "$(basename "$IPA_PATH")"
 
+      - name: Verify production backend in signed IPA
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: node scripts/verify-production-ipa.mjs "$RUNNER_TEMP/SleepyIPAPayload/Payload/App.app"
+
       - name: Upload signed IPA artifact
         uses: actions/upload-artifact@v4
         with:
@@ -348,6 +348,14 @@ jobs:
             --type ios \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Report TestFlight processing after successful upload
+        continue-on-error: true
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: node scripts/ios-apple-status.mjs check
 
       - name: Clean up signing materials
         if: always()
