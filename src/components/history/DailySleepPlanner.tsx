@@ -44,7 +44,7 @@ export default function DailySleepPlanner({ gaps, sessions, active, prediction, 
     const element = scroller.current;
     if (!element || scrolledFor.current === scrollKey || !first) return;
     scrolledFor.current = scrollKey;
-    if (first.now !== null) element.scrollTop = Math.max(0, px(first.now) - element.clientHeight * .32);
+    if (first.now !== null) element.scrollTop = Math.max(0, px(first.now) - element.clientHeight * .16);
   });
 
   const describe = (e: PlannerEvent) => {
@@ -139,6 +139,10 @@ export default function DailySleepPlanner({ gaps, sessions, active, prediction, 
     {first?.preliminary && <p className="sleep-planner-note">{first.noForecast ? t("sleepWave.upcomingLearning") : t("sleepWave.preliminary")}</p>}
     {today && !first.events.some(e => e.kind === "recorded" || e.kind === "active") && <p className="sleep-planner-note">{t("history.planEmpty")}</p>}
     {today && first.noForecast && !model.night && <p className="sleep-planner-note">{t("history.planNoForecast")}</p>}
+    {naps.length>0 && <details className="plan-list">
+      <summary>{t("sleepInsights.inPlan")} · {range(naps[0].startMs,naps[0].endMs)}</summary>
+      {naps.map(e=><p key={e.key}>{describe(e).join(" · ")}</p>)}
+    </details>}
     <div ref={scroller} className="sleep-planner-scroll" role="region" aria-label={t("history.planCalendarLabel")} tabIndex={0}>
       {model.days.map((day, i) => <div key={day.key}>
         {i > 0 && <div className="sleep-planner-divider">

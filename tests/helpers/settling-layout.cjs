@@ -43,7 +43,7 @@ exports.check = async function (page, base, output, errors) {
                     await page.waitForSelector('.settling-label', { state: 'hidden' });
                 }
                 await goto('/log/insights', 'sample');
-                await page.getByRole('tab').nth(1).click();
+                await page.getByRole('tab').nth(2).click();
                 await page.locator('.settling-insights summary').click();
                 await page.waitForSelector('.settling-bar');
                 await capture(name + 'stats');
@@ -61,9 +61,9 @@ exports.check = async function (page, base, output, errors) {
                     await goto('/settings/notifications', 'error');
                     await capture(name + 'error');
                     await goto('/log/insights');
-                    await page.waitForSelector('.sleep-insights-weeks');
+                    await page.click('[data-view=rhythmTab]'); await page.waitForSelector('.sleep-rhythm');
                     await capture(name + 'graph');
-                    await page.getByRole('tab').nth(1).click();
+                    await page.getByRole('tab').nth(2).click();
                     await page.waitForSelector('.settling-insights');
                     await capture(name + 'empty');
                     await page.evaluate(() => localStorage.clear());

@@ -32,7 +32,12 @@ export default function SleepyPlusSettings() {
   return <>
     <section className="settings-card settings-card--stack">
       <p className="setting-title" role="status">{t(status)}</p>
-      {verified && !entitlements.loading && <p className="muted">{t("sleepInsights.plusGuide")}</p>}
+      {verified && !entitlements.loading && <div className="plus-story">
+        <h2>{t("sleepInsights.plusHeading")}</h2>
+        <strong>{t("sleepInsights.plan")}</strong><p>{t("sleepInsights.plusPlanning")}</p>
+        <strong>{t("sleepInsights.smart")}</strong><p>{t("sleepInsights.plusPatterns")}</p>
+        <p className="muted">{t("sleepInsights.freeBasics")}</p>
+      </div>}
       {native && user && !loading && household.userId === user.id ? <PurchaseActions
         key={[user.id, sessionGeneration(), context?.babyId, context?.householdId].join(":")}
         userId={user.id} context={context} canUpgrade={canUpgrade} isPlus={verified && entitlements.isPlus} />

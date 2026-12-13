@@ -1,6 +1,7 @@
 import { previewAllows } from "../entitlements/preview";
 import PlanPreview from "../components/PlanPreview";
 import { getNextSleepWindow } from "../analytics/nextSleep";
+import InterruptedHistory from "./InterruptedHistory";
 import RestoredAnalysis from "./RestoredAnalysis";
 import SettlingInsights from "../settling/Insights";
 import { useEffect, useState } from "react";
@@ -98,6 +99,7 @@ export default function SleepInsightsData({
             now={Math.floor(now / 60000) * 60000}
             birthDate={birthDate}
           />
+          <InterruptedHistory babyId={babyId} sessions={sessions} active={active} now={now}/>
           {!sleeping && (
             <>
               <section className="sleep-insights-data-row">

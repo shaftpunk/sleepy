@@ -43,6 +43,33 @@ export default function SleepProbabilityCard({
   const selected = windows.find((w) => w.at === selectedTime);
   const choices = windows.filter((w) => w.clear != null);
   const crossesMidnight = !!selectedTime && !selected;
+  const pointEstimate = (
+    <p
+      role="status"
+      className={
+        weightedPercentage === null ? "muted" : "sleep-probability-estimate"
+      }
+    >
+      {!selectedTime
+        ? null
+        : weightedPercentage === null
+          ? t("sleepProbability.awakeInsufficient")
+          : t(
+              historical
+                ? "sleepInsights.asleepShare"
+                : "sleepProbability.awakeEstimate",
+              {
+                percentage: new Intl.NumberFormat(locale, {
+                  style: "percent",
+                  maximumFractionDigits: 0,
+                }).format(
+                  (historical ? weightedPercentage : 100 - weightedPercentage) /
+                    100,
+                ),
+              },
+            )}
+    </p>
+  );
   return (
     <section
       className="analysis-card sleep-probability-card"
@@ -51,7 +78,7 @@ export default function SleepProbabilityCard({
       <h2 id={id + "-title"}>
         {t(
           historical
-            ? "sleepInsights.asleepTime"
+            ? "sleepInsights.planActivity"
             : "sleepProbability.awakeTitle",
         )}
       </h2>
@@ -62,43 +89,8 @@ export default function SleepProbabilityCard({
           value={selectedTime}
           onChange={(event) => setSelectedTime(event.target.value)}
         />
-        <p
-          role="status"
-          className={
-            weightedPercentage === null ? "muted" : "sleep-probability-estimate"
-          }
-        >
-          {!selectedTime
-            ? null
-            : weightedPercentage === null
-              ? t("sleepProbability.awakeInsufficient")
-              : t(
-                  historical
-                    ? "sleepInsights.asleepShare"
-                    : "sleepProbability.awakeEstimate",
-                  {
-                    percentage: new Intl.NumberFormat(locale, {
-                      style: "percent",
-                      maximumFractionDigits: 0,
-                    }).format(
-                      (historical
-                        ? weightedPercentage
-                        : 100 - weightedPercentage) / 100,
-                    ),
-                  },
-                )}
-        </p>
+        {!historical && pointEstimate}
       </div>
-      {historical && (
-        <p className="muted">
-          {weightedPercentage == null
-            ? t("sleepInsights.probabilityLearning")
-            : t("sleepInsights.probabilityNote", {
-                count: sleepingDays,
-                days: usableDays,
-              })}
-        </p>
-      )}
       {historical && selectedTime && (
         <div className="activity-choice">
           <label>
@@ -114,7 +106,27 @@ export default function SleepProbabilityCard({
               ))}
             </select>
           </label>
-          <p role="status">
+          {selected && (
+            <section className="activity-result">
+              <strong>
+                {selectedTime} – {endClock(selectedTime, minutes)}
+              </strong>
+              {selected.clear != null && (
+                <>
+                  <b>
+                    {selected.clear} / {selected.total}
+                  </b>
+                  <span>{t("sleepInsights.noOverlap")}</span>
+                </>
+              )}
+            </section>
+          )}
+          <p
+            role="status"
+            className={
+              selected?.clear != null ? "insights-visually-hidden" : undefined
+            }
+          >
             {crossesMidnight
               ? t("sleepInsights.midnight")
               : selected?.clear == null
@@ -144,6 +156,9 @@ export default function SleepProbabilityCard({
                     onClick={() => setSelectedTime(w.at)}
                   >
                     {w.at}
+                    <span className="choice-scale" aria-hidden="true">
+                      <i style={{ height: (100 * w.clear!) / w.total + "%" }} />
+                    </span>
                     <strong>
                       {w.clear}/{w.total}
                     </strong>
@@ -153,10 +168,38 @@ export default function SleepProbabilityCard({
             </>
           )}
           {choices.length > 0 && (
-            <p className="muted">{t("sleepInsights.activityNote")}</p>
+            <p className="muted">{t("sleepInsights.basisDays")}</p>
           )}
         </div>
       )}
+      {historical && selectedTime && (
+        <details className="point-history">
+          <summary>
+            {t("sleepInsights.pointDetail", { time: selectedTime })}
+          </summary>{" "}
+          {pointEstimate}
+          {historical && (
+            <p className="muted">
+              {weightedPercentage == null
+                ? t("sleepInsights.probabilityLearning")
+                : t("sleepInsights.probabilityNote", {
+                    count: sleepingDays,
+                    days: usableDays,
+                  })}
+            </p>
+          )}
+        </details>
+      )}
     </section>
+  );
+}
+
+function endClock(start: string, duration: number) {
+  const [h, m] = start.split(":").map(Number);
+  const total = h * 60 + m + duration;
+  return (
+    String(Math.floor(total / 60)).padStart(2, "0") +
+    ":" +
+    String(total % 60).padStart(2, "0")
   );
 }

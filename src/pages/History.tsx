@@ -70,8 +70,8 @@ export default function History() {
       <h1>{t("nav.log")}</h1>
       <div className="log-header-actions">
         <Link className="log-insights-link" aria-label={t("sleepInsights.title")} to={{ pathname: "/log/insights", search: params.toString() }}>
-          <SleepyIcon name="glasses" />
-          {t("care.insights")}
+          <SleepyIcon name="calendar" />
+          <span>{t("sleepInsights.title")}<small>{t("sleepInsights.discover")}</small></span><SleepyIcon name="chevron"/>
         </Link>
         <button className="secondary-button" type="button" disabled={!babyId} ref={addButton} onClick={() => setAdding(viewKey)}>
           <span aria-hidden="true">+</span> {t("log.add")}

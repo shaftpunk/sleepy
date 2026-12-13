@@ -291,3 +291,7 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.plus-story h2 {font-size:1.4rem;line-height:1.25;margin:6px 0 18px}
+.plus-story p {line-height:1.5;margin:4px 0 16px}
+.plus-story .muted {padding-top:14px;border-top:1px solid var(--ui-border)}

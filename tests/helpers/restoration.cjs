@@ -26,9 +26,16 @@ exports.check = async (page, base, out, errors) => {
         name,
       );
       await page.screenshot({
+        fullPage: true,
+        path: path.join(out, "full-" + name + "-" + width + ".png"),
+      });
+      await page.screenshot({
         path: path.join(out, "phase1-after-" + name + "-" + width + ".png"),
       });
     };
+    await go("/log", "log-fixture");
+    await page.waitForSelector(".log-insights-link");
+    await shot("log");
     await go("/", "next-sleep-fixture");
     await page.waitForSelector(".dial-center strong");
     await shot("clock");
@@ -39,16 +46,30 @@ exports.check = async (page, base, out, errors) => {
       await shot("plan");
     }
     await go("/log/insights", "probability-fixture");
-    await page.waitForSelector(".sleep-insights-weeks");
+    await page.waitForSelector(".week-summary");
+    await shot("overview");
+    await page.click(".insight-jump");
+    await page.waitForSelector(".activity-choice");
+    assert.equal(new URL(page.url()).searchParams.get("section"), "planning");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.view),
+      "planning",
+    );
+    await page.click("[data-view=rhythmTab]");
+    await page.waitForSelector(".sleep-insights-days");
     await shot("rhythm");
-    await page.getByRole("tab").nth(1).click();
+    await page.getByRole("tab").nth(2).click();
     await page.waitForSelector(".sleep-insights-estimate");
     await shot("data");
 
     for (const name of ["advanced", "smart", "probability"]) {
       const toggle = page.locator("[data-section=" + name + "] > summary");
-      await toggle.click();
-      await toggle.evaluate((el) => el.scrollIntoView());
+      if (name === "probability") await page.click("[data-view=planning]");
+      else {
+        if (!(await toggle.evaluate((el) => el.parentElement.open)))
+          await toggle.click();
+        await toggle.evaluate((el) => el.scrollIntoView());
+      }
       if (name === "probability")
         await page.locator(".sleep-probability-time input").fill("09:30");
       await shot(name);
@@ -93,6 +114,7 @@ exports.check = async (page, base, out, errors) => {
         }
         await page.locator(".sleep-probability-time input").fill("09:30");
         const share = page.locator(".sleep-probability-estimate");
+        await page.click(".point-history summary");
         await share.waitFor();
         const recorded = await share.innerText();
         await page.locator(".sleep-probability-time input").fill("12:00");
@@ -112,8 +134,10 @@ exports.check = async (page, base, out, errors) => {
         await records.evaluate((el) => el.scrollIntoView());
         await shot("records");
       }
-      await toggle.click();
+      if (name === "probability") await page.click("[data-view=patterns]");
+      else await toggle.click();
     }
+    await page.waitForSelector(".restored-analysis");
     await page.evaluate(() => {
       window.__waveRows = [];
       window.dispatchEvent(new Event("fixture-sleep"));
@@ -128,12 +152,35 @@ exports.check = async (page, base, out, errors) => {
     await page.waitForSelector(".restored-empty");
     await shot("learning");
     if (width === 390 || width === 375) {
+      await go(
+        "/log/insights",
+        "probability-fixture&episode-fixture&section=patterns",
+      );
+      await page.click(".longer-history > summary");
+      await page
+        .locator(".longer-history section")
+        .getByText(/52.*8.*1/)
+        .waitFor();
+      await shot("episode");
+      await go("/log/insights", "probability-fixture&matched-week");
+      await page.waitForSelector(".comparison");
+      await shot("comparison");
+      await go("/settings/plus", "plus-entitled");
+      await page.waitForSelector(".plus-story");
+      await shot("plus-active");
+      await page.evaluate(() =>
+        sessionStorage.setItem("sleepy.review", "free"),
+      );
+      await go("/", "active&sound=listening");
+      await page.click(".sleep-sound-entry button");
+      await page.waitForSelector(".home-sound-controls .sound-panel button");
+      await page.evaluate(() => sessionStorage.removeItem("sleepy.review"));
       await go("/", "active&sound=listening");
       await page.click(".sleep-sound-entry button");
       await page.waitForSelector(".home-sound-controls .sound-panel");
       await shot("sound");
       await go("/settings/plus", "probability-fixture");
-      await page.waitForSelector(".settings-card .muted");
+      await page.waitForSelector(".plus-story");
       await shot("plus");
       await go("/settings/account", "probability-fixture");
       const button = page.locator(".settings-account button");
@@ -157,6 +204,19 @@ exports.check = async (page, base, out, errors) => {
       await page.click(".plan-open");
       await page.waitForSelector(".plan-guide");
       await shot("free");
+      for (const tier of ["free", "expired"]) {
+        await page.evaluate(
+          (t) => sessionStorage.setItem("sleepy.review", t),
+          tier,
+        );
+        await go("/log/insights", "probability-fixture&section=planning");
+        await page.waitForSelector(".plan-guide");
+        assert.equal(await page.locator(".activity-choice").count(), 0);
+        await shot(tier + "-planning");
+        await page.click("[data-view=rhythmTab]");
+        await page.waitForSelector(".sleep-rhythm");
+        assert.equal(await page.locator(".longer-history").count(), 0);
+      }
       await page.evaluate(() => sessionStorage.removeItem("sleepy.review"));
     }
   }
@@ -168,11 +228,12 @@ exports.check = async (page, base, out, errors) => {
       "next-sleep-fixture&insights-sleeping",
     ]) {
       await page.goto(base + "/log/insights?" + fixture);
-      await page.getByRole("tab").nth(1).click();
+      await page.getByRole("tab").nth(2).click();
       if (fixture === "empty") await page.waitForSelector(".restored-empty");
       else {
-        await page.click("[data-section=probability] summary");
+        await page.click("[data-view=planning]");
         await page.waitForSelector(".sleep-probability-time");
+        if (fixture === "single") await page.click(".point-history summary");
         if (fixture === "single")
           assert.equal(
             await page.locator(".sleep-probability-estimate").count(),

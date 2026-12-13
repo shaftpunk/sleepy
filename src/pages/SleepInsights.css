@@ -3,8 +3,8 @@
 .sleep-insights-panel[hidden] { display: none; }
 .sleep-insights-tabs {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(72px, 1fr));
-  justify-self: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-self: stretch;
   max-width: 100%;
   padding: 3px;
   gap: 3px;
@@ -13,13 +13,13 @@
 }
 .sleep-insights-tabs button {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 1px;overflow-wrap:anywhere;
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
   color: var(--ui-text);
   font: inherit;
-  font-size: .875rem;
+  font-size: clamp(.75rem, 3.45vw, .9rem);
   font-weight: 600;
   cursor: pointer;
 }
@@ -105,7 +105,7 @@
   padding: 14px;
   border-radius: 18px;
   border: 1px solid var(--ui-border, var(--control-border));
-  background: var(--hero-bottom, var(--ui-surface, var(--control-bg)));
+  background: var(--ui-surface,var(--control-bg));
 }
 .sleep-insights-card h2 { margin: 0; font-size: 1.0625rem; }
 .sleep-insights-card p { margin: 6px 0 12px; color: var(--ui-muted); font-size: .8125rem; }
@@ -148,3 +148,22 @@
 .settling-insights p {font-size:.875rem;color:var(--ui-muted);line-height:1.5;margin:0}
 .settling-bar {display:grid;grid-template-columns:4rem 1fr 4rem;align-items:center;gap:8px;font-size:.84rem;min-height:30px}
 .settling-insights .sleep-insights-help p {margin-block:8px}
+
+.sleep-insights-header > div {display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between}
+.sleep-insights-header {align-items:center}
+.sleep-insights-baby {max-width:min(45%,12rem)}
+.sleep-insights :is(.week-summary,.longer-history) summary,.plan-list summary {min-height:44px;cursor:pointer;align-content:center;font-weight:600}
+.sleep-insights .week-summary > strong {display:block;font-size:clamp(1.9rem,8vw,2.6rem);margin:8px 0;font-variant-numeric:tabular-nums}
+.week-summary summary {font-size:.875rem}
+.insight-jump {font:inherit;color:inherit;display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:56px;font-weight:650}
+.week-slot > strong {display:block;font-size:1.4rem;margin-block:12px;color:var(--lavender-ink,var(--ui-text))}
+.sleep-insights-card p {line-height:1.5;font-size:.9rem}
+.comparison > div {display:grid;grid-template-columns:auto minmax(32px,1fr) auto;gap:10px;align-items:center;font-size:.875rem;margin-block:10px}
+.comparison i {display:block;background:var(--lavender-ink,var(--ui-text));height:10px;border-radius:8px}
+.comparison div+div i {opacity:.65}
+.longer-history section {padding-block:14px}
+.longer-history .sleep-insights-card {padding-inline:0;box-shadow:none}
+@media(max-width:310px){.sleep-insights-tabs{grid-template-columns:1fr 1fr}}
+.sleep-insights :is(button,summary,input,select){scroll-margin-block:16px calc(6rem + env(safe-area-inset-bottom,0px))}
+
+.sleep-insights .longer-history {scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}

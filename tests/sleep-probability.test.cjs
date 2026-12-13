@@ -147,3 +147,48 @@ test("activity abstains on clock changes",()=>{
  assert.equal(activityWindows(visits(6,anchor),anchor,null,"09:00",30)[2].total,5)
  }
 })
+
+const {weekProfile,recurringSlot,interruptedEpisodes}=load("src/analytics/weekProfile.ts")
+test("weekly profile requires five full dates, excludes active and duplicate minutes",()=>{
+ assert.equal(weekProfile(visits(4),null,now),null)
+ assert.equal(weekProfile([...visits(5),...visits(5)],null,now).median,540)
+ assert.equal(weekProfile(visits(5),{startMs:dayAt(1,23)},now),null)
+})
+test("daytime pattern requires continuous coverage on five dates and takes the earliest tie",()=>{
+ const rows=visits(6)
+ assert.equal(recurringSlot(rows,null,now).minute,600)
+ assert.equal(recurringSlot(rows,null,now).count,6)
+ const split=rows.flatMap(r=>new Date(r.startMs).getHours()===10?[session(r.startMs,r.startMs+25*minute),session(r.startMs+35*minute,r.endMs)]:[r])
+ assert.equal(recurringSlot(split,null,now),null)
+})
+const iso=t=>new Date(t).toISOString()
+function interrupted(start=dayAt(2,23,30),gap=8){
+ const a=session(start,start+35*minute,"a")
+ const b=session(a.endMs+gap*minute,a.endMs+(gap+32)*minute,"b")
+ const c=session(b.endMs+2*minute,b.endMs+12*minute,"c")
+ const link=(x,y)=>({baby_id:"one",continued:true,previous_id:x.id,sleep_id:y.id,began:iso(x.startMs),wake:iso(x.endMs),onset:iso(y.startMs),endtime:iso(y.endMs)})
+ return {rows:[a,b,c],links:[link(a,b),link(b,c)]}
+}
+const report=(rows,links,active=null)=>interruptedEpisodes("one",rows,links,now,active)
+test("confirmed interruptions preserve separate actual sleep, elapsed time and gaps across midnight",()=>{
+ const {rows,links}=interrupted()
+ const first=report(rows,links.slice(0,1))[0]
+ assert.equal(first.sleep/minute,67);assert.equal(first.span/minute,75);assert.equal(first.awake/minute,8)
+ const both=report(rows,links)[0]
+ assert.equal(both.interruptions,2);assert.equal(both.sleep/minute,77);assert.equal(both.awake/minute,10)
+})
+test("stale, ambiguous, deleted, unconfirmed, long, overlapping or foreign links cannot join records",()=>{
+ const {rows,links}=interrupted()
+ for(const patch of [{continued:false},{continued:null},{baby_id:"other"},{onset:iso(now)},{previous_id:"b"}])assert.equal(report(rows,[{...links[0],...patch}]),null)
+ assert.equal(report(rows,[...links,...links]),null)
+ assert.equal(report(rows.slice(1),links),null)
+ assert.equal(report(rows,links,{startMs:rows[1].startMs}),null)
+ for(const gap of [-2,20,90]){
+ const x=interrupted(dayAt(2,9),gap)
+ assert.equal(report(x.rows,x.links),null)
+ }
+})
+test("interruption time remains elapsed time through Oslo repeated hour",()=>{
+ const {rows,links}=interrupted(Date.parse("2026-10-25T02:20:00+02:00"))
+ assert.equal(report(rows,links)[0].awake,10*minute)
+})

@@ -197,3 +197,15 @@
   & strong {display:block}
   & button[aria-pressed=true] {background:var(--ui-text);color:var(--ui-surface)}
 }
+
+.planning-panel {padding-block:16px}
+.planning-panel .activity-choice {border:0;padding-top:0}
+.planning-panel .activity-choice label {display:grid;grid-template-columns:1fr minmax(5rem,40%);margin-bottom:14px}
+.planning-panel .activity-result {background:var(--ui-control);border-radius:16px;padding:14px}
+.activity-result b {display:block;font-size:1.8rem;font-variant-numeric:tabular-nums}
+.activity-result span {font-size:.88rem}
+.choice-scale {display:flex;align-items:flex-end;height:52px;margin:6px auto;background:color-mix(in srgb,currentColor 8%,transparent);width:55%;border-radius:4px}
+.choice-scale i {display:block;width:100%;background:var(--lavender-ink,currentColor);border-radius:4px}
+.planning-panel .activity-choice button[aria-pressed=true] {background:var(--ui-control);color:var(--ui-text);outline:2px solid var(--lavender,currentColor)}
+.planning-panel .activity-choice button:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+.point-history {border-top:1px solid var(--ui-border)}

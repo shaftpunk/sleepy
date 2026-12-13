@@ -90,7 +90,7 @@ function mock(url) {
   `;
   if (url === '/src/lib/supabase.ts') return `export const supabase={channel(){const channel={on(_type,_filter,callback){this.callback=callback;window.__timelineDiaperChanged=callback;return this;},subscribe(){return this;}};return channel;},removeChannel(channel){if(window.__timelineDiaperChanged===channel.callback)delete window.__timelineDiaperChanged;},from(table){return {select(){let baby,start;return {eq(_,id){baby=id;return this;},order(){return this;},async limit(){return {data:[],error:null};},gte(_,value){start=value;return this;},lt(_,end){window.__diaperCountQuery=[baby,start,end];return {count:5,error:null,order(){return this;},async range(){return {data:[],error:null};}};}};},insert(row){return {select(){return {async single(){if(table!=='diaper_changes')throw Error(table);window.__diaperRows??=[];window.__diaperRows.push(row);return {data:row,error:null};}};}};} };},auth:{onAuthStateChange:f=>{window.recovery=()=>f('PASSWORD_RECOVERY');return {data:{subscription:{unsubscribe(){}}}}},getUser:async()=>({data:{user:{id:'user'}}})}};`;
   if (url === '/src/services/sleepService.ts') return records + failure + `
-    if(p.has('probability-fixture')){const at=(days,h,m=0)=>{const d=new Date();d.setDate(d.getDate()-days);d.setHours(h,m,0,0);return d.getTime()};const row=(start,end)=>({id:String(start),baby_id:'baby',starttime:iso(start),endtime:iso(end),durationminutes:(end-start)/60000,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,i)=>{const d=i+1;return [row(at(d+1,23,30),at(d,7)),row(at(d,d<=9?9:11,30),at(d,d<=9?10:12,30)),row(at(d,20),at(d,21))]}).flat());}
+    if(p.has('probability-fixture')){const at=(days,h,m=0)=>{const d=new Date();d.setDate(d.getDate()-days);d.setHours(h,m,0,0);return d.getTime()};const row=(start,end)=>({id:String(start),baby_id:'baby',starttime:iso(start),endtime:iso(end),durationminutes:(end-start)/60000,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,i)=>{const d=i+1;return [row(at(d+1,23,30),at(d,p.has("matched-week")&&d>=8?6:7)),row(at(d,d<=9?9:11,30),at(d,d<=9?10:12,30)),row(at(d,20),at(d,21))]}).flat());}
     if(p.has('next-sleep-fixture')&&!p.has('empty')){sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,d)=>Array.from({length:6},(_,i)=>{const end=now-(d+1)*86400000-i*4*3600000;return {id:String(end),baby_id:'baby',starttime:iso(end-3600000),endtime:iso(end),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null}})).flat(),{id:'last',baby_id:'baby',starttime:iso(now-2*3600000),endtime:iso(now-3600000),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.sort((a,b)=>Date.parse(b.endtime)-Date.parse(a.endtime));}
     if(p.has('insights-sleeping'))sleeps.push({...sleeps[0],id:'insights-active',starttime:iso(now-1800000),endtime:null});
     if(p.has('wave-fixture')&&!p.has('empty')){const at=(d,h,m=0)=>{const date=new Date(now);date.setDate(date.getDate()-d);date.setHours(h,m,0,0);return date.getTime()};const row=(start,end)=>({id:String(start),baby_id:'baby',starttime:iso(start),endtime:iso(end),durationminutes:(end-start)/60000,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,i)=>{const d=i+1;return [row(at(d+1,22),at(d,6)),row(at(d,9,15),at(d,10,5)),row(at(d,12,55),at(d,13,35)),row(at(d,16,10),at(d,16,50)),row(at(d,p.has('multi')?18:20),at(d,p.has('multi')?19:21))]}).flat(),...(p.has('multi')?[]:[row(at(0,9,15),at(0,10,5))]),...(p.has('night')?[row(at(1,20,9),at(0,6,53))]:[]));sleeps.sort((a,b)=>Date.parse(b.endtime)-Date.parse(a.endtime));}
@@ -168,6 +168,8 @@ async function main() {
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
+      if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("episode-fixture")){const r=sleeps[1],start=Date.parse(r.starttime);const second={...r,id:"continued",starttime:iso(start+38*60000),durationminutes:22};r.endtime=iso(start+30*60000);r.durationminutes=30;sleeps.push(second);window.__episode=[{baby_id:r.baby_id,sleep_id:second.id,previous_id:r.id,continued:true,began:r.starttime,wake:r.endtime,onset:second.starttime,endtime:second.endtime}]}';
+      if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('async limit(){return {data:[],error:null};}', 'async limit(){return {data:table==="short_wakes"?window.__episode||[]:[],error:null};}');
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if((settlingOnly || process.argv.includes('--restoration')) && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
@@ -988,9 +990,9 @@ async function main() {
         continue;
       }
       if (process.argv.includes('--sleep-insights')) {
-        const graph = page.getByRole('tab', { name: lang === 'en' ? 'Graph' : 'Graf' });
-        const data = page.getByRole('tab', { name: 'Data' });
-        const dataPanel = page.getByRole('tabpanel', { name: 'Data' });
+        const graph = page.getByRole('tab', { name: lang === 'en' ? 'Rhythm' : 'Rytme' });
+        const data = page.getByRole('tab', { name: lang==='en'?'Patterns':'Mønstre' });
+        const dataPanel = page.getByRole('tabpanel', { name: lang==='en'?'Patterns':'Mønstre' });
         const estimate = dataPanel.locator('.sleep-insights-estimate-time');
         const basis = dataPanel.getByRole('heading', { name: lang === 'en' ? 'Data basis' : 'Datagrunnlag' });
         const limited = dataPanel.getByText(lang === 'en' ? 'Limited' : 'Begrenset', { exact: true });
@@ -1000,7 +1002,7 @@ async function main() {
         assert.ok(box.width >= 44 && box.height >= 44);
         assert.equal(await insight.evaluate(link => link.nextElementSibling.tagName), 'BUTTON');
         await insight.click();
-        await page.locator('.sleep-insights-weeks').waitFor();
+        await graph.click(); await page.click('.longer-history summary'); await page.locator('.sleep-insights-weeks').waitFor();
         assert.equal(new URL(page.url()).pathname, '/log/insights');
         assert.equal(new URL(page.url()).searchParams.get('date'), '2026-11-20');
         assert.equal(await page.locator('.bottom-nav a[aria-current="page"]').getAttribute('href'), '/log');
@@ -1019,6 +1021,7 @@ async function main() {
         await check('sleep-insights', true);
         await graph.focus();
         await page.keyboard.press('ArrowRight');
+        await dataPanel.waitFor();
         assert.equal(await data.getAttribute('aria-selected'), 'true');
         assert.equal(await data.evaluate(button => button === document.activeElement), true);
         await page.locator('.sleep-insights-weeks').waitFor({ state: 'hidden' });
@@ -1031,10 +1034,11 @@ async function main() {
         assert.equal(await dataPanel.locator('details.sleep-insights-help').getAttribute('open'), '');
         await check('sleep-insights-data-empty', true);
         await graph.click();
+        await dataPanel.waitFor({state:'hidden'});
         assert.equal(await dataPanel.count(), 0);
-        await page.locator('.sleep-insights-weeks').waitFor();
+        await page.click('.longer-history summary'); await page.locator('.sleep-insights-weeks').waitFor();
         await visit('/log/insights', 'date=2026-11-20&insights-fixture');
-        await page.locator('.sleep-insights-weeks').waitFor();
+        await graph.click(); await page.click('.longer-history summary'); await page.locator('.sleep-insights-weeks').waitFor();
         assert.ok(await page.locator('.sleep-insights-trend g > path').count() > 0);
         assert.ok(await page.locator('.sleep-insights-trend g > circle').count() < 30);
         const rhythm = page.locator('.sleep-rhythm');

@@ -403,7 +403,7 @@ function HomeActivity() {
       {diaperSaved && <p role="status">{t("diaper.saved")}</p>}
     </div>
 
-    {activeSleep && activeSleep.baby_id===currentBabyId && previewAllows("sound_monitoring") &&
+    {activeSleep && activeSleep.baby_id===currentBabyId && (soundEnabled || previewAllows("sound_monitoring")) &&
       <div className="sleep-sound-entry">
       {soundEnabled && <button type="button" className="text-button" aria-expanded={soundFor===activeSleep.id}
         onClick={()=>setSoundFor(soundFor===activeSleep.id?undefined:activeSleep.id)}>{t("sound.title")}</button>}

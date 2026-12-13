@@ -29,6 +29,8 @@
   align-items: center;
   gap: 5px;
   padding-inline: 12px;
+  border:1px solid var(--ui-border);
+  font-weight:650;
   font-size: .875rem;
   text-decoration: none;
   height: 44px;
@@ -40,3 +42,11 @@
 .log-identity-meta .log-handoff { padding-inline: 4px; font-size: .8125rem; }
 .log-insights-link:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
 .log-insights-link svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.log-header .log-header-actions {display:contents}
+.log-header-actions > button {grid-area:1/2;justify-self:end}
+.log-header .log-insights-link {grid-area:3/1/4/-1;display:flex;gap:12px;padding:10px 14px;min-height:56px;height:auto;border-radius:16px;color:var(--ui-text);background:var(--ui-surface)}
+.log-insights-link span {flex:1}
+.log-insights-link small {display:block;font-weight:400;color:var(--ui-muted);font-size:.82rem;margin-top:3px}
+
+.log-insights-link svg:last-child {transform:rotate(-90deg)}
