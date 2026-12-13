@@ -124,7 +124,7 @@ export default function DailySleepPlanner({ gaps, sessions, active, prediction, 
   return <section className="sleep-planner" aria-labelledby={titleId} data-planner-status={model.status} data-planner-night={model.night}>
     <header className="sleep-planner-header">
       <div>
-        <h2 id={titleId}>{today ? t("history.planTitle") : t("history.planUpcomingTitle")}</h2>
+        <h2 id={titleId} className={today ? "planner-today-title" : undefined}>{today ? t("history.planTitle") : t("history.planUpcomingTitle")}</h2>
         {first && <p>{dateFormat.format(first.dayStartMs)}</p>}
       </div>
       <span className="sleep-planner-chip">{today ? t("common.today") : t("history.planPreliminary")}</span>

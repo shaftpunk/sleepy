@@ -12,7 +12,7 @@ import OverviewTab from "./analysis/OverviewTab";
 import InsightTab from "./analysis/InsightTab";
 import "./RestoredAnalysis.css";
 
-const sections = ["advanced", "smart", "probability"] as const;
+const sections = ["smart", "probability", "advanced"] as const;
 type Props = {
   sessions: SleepSession[];
   active: ActiveSleep | null;
@@ -70,7 +70,7 @@ export default memo(function RestoredAnalysis({
               {key === "smart" &&
                 (recordedAnalysisPeriod(sessions, now).length ? (
                   <>
-                    {streak && (
+                    {streak && streak.recent !== streak.prior && (
                       <section className="activity-choice">
                         <strong>{t("sleepInsights.continuity")}</strong>
                         <p>
@@ -82,7 +82,7 @@ export default memo(function RestoredAnalysis({
                         </p>
                       </section>
                     )}
-                    <InsightTab {...common} />
+                    <InsightTab {...common} compact />
                   </>
                 ) : (
                   <p>{t("sleepInsights.learningHistory")}</p>

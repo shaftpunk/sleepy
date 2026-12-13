@@ -75,7 +75,7 @@ export default function OverviewTab({ sessions, active, birthDate, now, compact 
       <section className="stats-grid">
         <KpiCard
           label={t("analysis.overview.longestSleep")}
-          value={formatDuration(kpis.longestMinutes, lang)}
+          value={kpis.longestMinutes > 0 ? formatDuration(kpis.longestMinutes, lang) : "—"}
         />
         <KpiCard
           label={t("analysis.overview.atNight")}
@@ -83,7 +83,7 @@ export default function OverviewTab({ sessions, active, birthDate, now, compact 
         />
         <KpiCard
           label={t("analysis.overview.napsPerDay")}
-          value={kpis.napsPerDay != null ? kpis.napsPerDay.toFixed(1) : "-"}
+          value={kpis.napsPerDay != null ? String(kpis.napsPerDay) : "-"}
         />
       </section>
 

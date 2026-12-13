@@ -70,11 +70,20 @@ exports.check = async (page, base, out, errors) => {
         await duration.selectOption("30");
         await duration.evaluate((el) => el.scrollIntoView({ block: "center" }));
         await shot("outing");
+        assert.ok((await page.locator(".activity-choice button").count()) >= 2);
+        await page.locator(".sleep-probability-time input").fill("23:45");
+        await page
+          .locator(".activity-choice [role=status]")
+          .filter({ hasText: /midnight|midnatt/ })
+          .waitFor();
+        await page.locator(".sleep-probability-time input").fill("09:30");
         const nearby = page
           .locator(".activity-choice button[aria-pressed=false]")
           .first();
         if (await nearby.count()) {
-          await nearby.click();
+          assert.match(await nearby.getAttribute("aria-label"), /30 min/);
+          await nearby.focus();
+          await page.keyboard.press("Enter");
           assert.equal(
             await page.locator(".sleep-probability-time input").inputValue(),
             await page
@@ -95,8 +104,14 @@ exports.check = async (page, base, out, errors) => {
         );
         assert.notEqual(await share.innerText(), recorded);
       }
-      if (name === "smart")
+      if (name === "smart") {
         assert.ok((await page.locator(".insight-row").count()) > 0);
+        const records = page.locator(".analysis-tab-content details");
+        await records.locator("summary").click();
+        await records.getByText(/19:00/).waitFor();
+        await records.evaluate((el) => el.scrollIntoView());
+        await shot("records");
+      }
       await toggle.click();
     }
     await page.evaluate(() => {
@@ -117,6 +132,9 @@ exports.check = async (page, base, out, errors) => {
       await page.click(".sleep-sound-entry button");
       await page.waitForSelector(".home-sound-controls .sound-panel");
       await shot("sound");
+      await go("/settings/plus", "probability-fixture");
+      await page.waitForSelector(".settings-card .muted");
+      await shot("plus");
       await go("/settings/account", "probability-fixture");
       const button = page.locator(".settings-account button");
       await button.waitFor();

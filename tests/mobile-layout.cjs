@@ -169,7 +169,7 @@ async function main() {
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
-      if(settlingOnly && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
+      if((settlingOnly || process.argv.includes('--restoration')) && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
       if(bandsReview)body=require('./helpers/bands-layout.cjs').mock(u,body);
       if (body) {
@@ -1023,7 +1023,7 @@ async function main() {
         assert.equal(await data.evaluate(button => button === document.activeElement), true);
         await page.locator('.sleep-insights-weeks').waitFor({ state: 'hidden' });
         await limited.waitFor();
-        await dataPanel.getByText(lang === 'en' ? 'Accuracy tracking is planned' : 'Måling av treffsikkerhet er planlagt').waitFor();
+        assert.equal(await dataPanel.getByText(lang === 'en' ? 'Accuracy tracking is planned' : 'Måling av treffsikkerhet er planlagt').count(), 0);
         assert.doesNotMatch(await dataPanel.innerText(), /%|\d+ (of|av) \d+/);
         assert.equal(await estimate.count(), 0);
         assert.doesNotMatch(await dataPanel.innerText(), /relevant.*(gap|våkenperiod)/);

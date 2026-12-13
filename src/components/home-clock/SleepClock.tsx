@@ -122,7 +122,7 @@ export default function SleepClock(props:Props) {
           <strong>{pad(Math.floor(elapsed/60))}:{pad(elapsed%60)}</strong>
           <small>{t("home.clockSince",{time:clock(activeStart)})}</small>
         </>:<>
-          {target?<><span>{t("home.nextNap")}</span><strong>{clock(target)}</strong>
+          {target?<><span>{t("sleepInsights.estimatedNap")}</span><strong>{clock(target)}</strong>
             <em>{underway?t("home.nextSleepUnderway"):forecast?.preparing?t("home.prepareNow"):t("home.clockIn",{minutes:Math.ceil((target-now)/60000)})}</em></>
             :forecast?<><span>{t("home.clockWindow")}</span><em>{underway?t("home.nextSleepUnderway"):clock(forecast.opensAt)+"–"+clock(forecast.expiresAt)}</em></>
             :<span>{status}</span>}

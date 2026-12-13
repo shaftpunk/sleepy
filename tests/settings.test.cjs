@@ -62,6 +62,7 @@ test('production entitlement status and internal tools are separate', () => {
       const Plus = load('src/components/SleepyPlusSettings.tsx', {__env:{VITE_ENABLE_PURCHASE_TEST_PANEL:flag}}, mocks).default;
       const html = renderToStaticMarkup(React.createElement(Plus));
       assert.ok(html.includes('settings.' + key));
+      assert.equal(html.includes("sleepInsights.plusGuide"), verificationState==="verified");
       assert.equal(html.includes('settings.internalPurchases'),flag === 'true');
       assert.doesNotMatch(html,/RevenueCat|sandbox|evidence|plus-test-panel/);
     }
