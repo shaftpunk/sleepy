@@ -1,4 +1,4 @@
-name: Contain isolated build 47 and verify rollback
+name: Read-only TestFlight inventory
 on:
   workflow_dispatch:
     inputs:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Check production rollback and expire only isolated build 47
+      - name: Inspect 46 and 47 availability and aggregate metrics
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -31,7 +31,7 @@ jobs:
            const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url')
            const data=enc({alg:'ES256',kid,typ:'JWT'})+'.'+enc({iss,iat:now-10,exp:now+300,aud:'appstoreconnect-v1'})
            const token=data+'.'+crypto.sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url')
-           const r=await fetch(base+path,{method:body?'PATCH':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)})
+           const r=await fetch(base+path,{method:'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)})
            if(r.status===204)return
            const j=await r.json()
            if(!r.ok||j.links?.next)console.log('V2CHECK API',path.split('?')[0].replace(/[0-9a-f-]{8,}/ig,'id'),r.status,j.errors?.map(e=>e.code).join(','))
@@ -57,14 +57,9 @@ jobs:
            if(rows.some(r=>r.id===b.id))log(v+' assigned '+(g.attributes.isInternalGroup?'internal':'external')+' '+(g.attributes.name==='Sleepy V2'?'Sleepy V2':'other')+' auto='+g.attributes.hasAccessToAllBuilds)
            }
            try{log(v+' individual testers '+(await api('builds/'+b.id+'/relationships/individualTesters')).length)}catch{log('individuals unknown')}
-           try{const usage=await api('builds/'+b.id+'/metrics/betaBuildUsages');log(v+' metrics '+JSON.stringify(usage.map(x=>x.attributes)).slice(0,320))}catch{log('metrics unknown')}
+           try{const usage=await api('builds/'+b.id+'/metrics/betaBuildUsages');log(v+' metrics '+JSON.stringify(usage.flatMap(x=>x.dataPoints.map(p=>p.values))).slice(0,320))}catch{log('metrics unknown')}
            }
-           const {b}=history['47']
-           if(!b.attributes.expired&&history['46'].b.attributes.processingState==='VALID'&&!history['46'].b.attributes.expired&&['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(history['46'].detail.internalBuildState)){
-           check(b.attributes.version==='47','wrong build')
-           await api('builds/'+b.id,{data:{type:'builds',id:b.id,attributes:{expired:true}}})
-           }
-           log('47 expired confirmed '+(await api('builds/'+b.id)).attributes.expired)
+           log('test app records '+(await api('apps?filter[bundleId]=no.strandeconsulting.sleepy.test')).length)
           }
           main().catch(()=>{log('request failed');process.exitCode=1})
           NODE
