@@ -1,4 +1,4 @@
-name: Verified Sleepy TestFlight 47 only
+name: Verify processed build 47 and prepare Sleepy V2
 on:
   workflow_dispatch:
     inputs:
@@ -9,43 +9,20 @@ on:
         type: boolean
         default: false
 permissions:
-  actions: read
   contents: read
-concurrency:
-  group: sleepy-verified-47
-  cancel-in-progress: false
 jobs:
-  deliver:
+  group:
     if: github.ref == 'refs/heads/ops/testflight-v2-47' && github.repository == 'shaftpunk/sleepy'
-    runs-on: macos-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - name: Retrieve original artifact from run 49100589786
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: '16670613250'
-          run-id: '49100589786'
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/original
-      - name: Verify original SHA256 signature version build and test host
-        shell: bash
+      - name: Verify Apple processing and internal group
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          ipa="$(find original -name '*.ipa' -type f)"
-          test -f "$ipa"
-          test "$(shasum -a 256 "$ipa" | cut -d' ' -f1)" = "77d097a42590ddefcf731da71e8e1986de1dc668ef0177f8d3b8cd0ecb0893e9"
-          ditto -x -k "$ipa" verify
-          app=verify/Payload/App.app
-          codesign --verify --deep --strict "$app"
-          for item in "$app" "$app"/PlugIns/*.appex; do
-            test "$(plutil -extract CFBundleShortVersionString raw "$item/Info.plist")" = 1.0
-            test "$(plutil -extract CFBundleVersion raw "$item/Info.plist")" = 47
-          done
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = no.strandeconsulting.sleepy
-          test "$(cat "$app/public/test-host.txt")" = eegkbjvnxhiovislzcbo.supabase.co
-          echo "IPA_PATH=$RUNNER_TEMP/$ipa" >> "$GITHUB_ENV"
-          cat > "$RUNNER_TEMP/testflight.cjs" <<'NODE'
+          node - status <<'NODE'
           const crypto=require('node:crypto'),fs=require('node:fs')
           const {APP_STORE_CONNECT_ISSUER_ID:iss,APP_STORE_CONNECT_KEY_ID:kid,APP_STORE_CONNECT_PRIVATE_KEY:key}=process.env
           const base='https://api.appstoreconnect.apple.com/v1/'
@@ -57,6 +34,7 @@ jobs:
            const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)})
            if(r.status===204)return
            const j=await r.json()
+           if(!r.ok||j.links?.next)console.log('V2CHECK API',path.split('?')[0].replace(/[0-9a-f-]{8,}/ig,'id'),r.status,j.errors?.map(e=>e.code).join(','))
            if(!r.ok||j.links?.next)throw Error('API '+path.split('/')[0]+' '+r.status+' '+(j.errors||[]).map(e=>e.code).join(','))
            return j.data
           }
@@ -105,51 +83,34 @@ jobs:
             log('created Sleepy V2')
            }
            const gid=group.id
-           const confirmed=await api('betaGroups/'+gid)
+           const confirmed=group
            check(target(confirmed)&&confirmed.attributes.isInternalGroup&&!confirmed.attributes.hasAccessToAllBuilds&&!confirmed.attributes.publicLinkEnabled,'group properties')
-           const memberships=()=>api('betaGroups?filter[app]='+app+'&filter[builds]='+build.id)
-           const before=await memberships()
-           check(before.every(g=>g.attributes.isInternalGroup),'external assignment')
+           const memberships=async()=>{
+           const list=await groups(), assigned=[]
+           for(const g of list){
+           const match=await api('builds?filter[app]='+app+'&filter[betaGroups]='+g.id+'&filter[version]=47')
+           if(match.some(m=>m.id===build.id))assigned.push(g)
+           }
+           log('assigned internal '+assigned.filter(g=>g.attributes.isInternalGroup).length+' external '+assigned.filter(g=>!g.attributes.isInternalGroup).length)
+           return assigned
+           }
+           log('confirmed internal manual group Sleepy V2')
+          
            const detail=async()=>{
             const d=(await api('builds/'+build.id+'/buildBetaDetail')).attributes
             log('internal '+d.internalBuildState+', external '+d.externalBuildState)
            }
            await detail()
+           const before=await memberships()
+           check(before.every(g=>g.attributes.isInternalGroup),'external assignment')
            if(!before.some(g=>g.id===gid))await api('betaGroups/'+gid+'/relationships/builds',{data:[{type:'builds',id:build.id}]})
+           await new Promise(resolve=>setTimeout(resolve,5000))
            const after=await memberships()
            log('external assignments '+after.filter(g=>!g.attributes.isInternalGroup).length)
            check(after.some(g=>g.id===gid)&&after.every(g=>g.attributes.isInternalGroup),'assignment pending')
            log('Sleepy V2 internal group verified')
            await detail()
           }
-          main().catch(e=>{log('stopped '+(e.message.match(/^[a-z0-9 .,\-]+$/i)?e.message:'request failed'));process.exitCode=1})
+          main().catch(e=>{log('stopped '+(e.message.match(/^[a-z0-9_ .,\-]+$/i)?e.message:'request failed'));process.exitCode=1})
           NODE
-      - name: Confirm Apple build slot before upload
-        if: inputs.status_only == false
-        env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: node "$RUNNER_TEMP/testflight.cjs" check
-      - name: Upload verified IPA without rebuilding
-        if: inputs.status_only == false
-        shell: bash
-        env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          umask 077
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          KEY="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-          trap 'rm -f "$KEY"' EXIT
-          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY"
-          xcrun altool --upload-app --file "$IPA_PATH" --type ios --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
-      - name: Check processing and attach to Sleepy V2 internal only
-        env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: node "$RUNNER_TEMP/testflight.cjs" status
 
