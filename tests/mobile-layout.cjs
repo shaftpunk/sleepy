@@ -205,18 +205,24 @@ async function main() {
             const metrics = await page.evaluate(()=>{
               const main = document.querySelector('.app-shell > main');
               const nav = document.querySelector('.bottom-nav');
+              window.scrollTo(0, document.documentElement.scrollHeight);
               return {
                 header:main.firstElementChild.getBoundingClientRect().top+scrollY,
                 start:main.getBoundingClientRect().top+scrollY,
-                navPadding:parseFloat(getComputedStyle(nav).paddingBottom),
+                clearance:nav.getBoundingClientRect().top - main.getBoundingClientRect().bottom,
+                navHeight:nav.getBoundingClientRect().height,
+                tabCenter:nav.firstElementChild.getBoundingClientRect().top + nav.firstElementChild.getBoundingClientRect().height / 2,
+                navTop:nav.getBoundingClientRect().top,
                 navBottom:nav.getBoundingClientRect().bottom,
               };
             });
             const expected = top+12;
             assert.equal(metrics.start,expected,route+' main');
             assert.ok(metrics.header >= expected,route+' header respects the safe area');
-            assert.equal(metrics.navPadding,5+bottom);
-            assert.equal(metrics.navBottom,840);
+            assert.ok(metrics.clearance>=15,route+' last row clears floating tabs');
+            assert.equal(metrics.navHeight,62);
+            assert.equal(metrics.navBottom,844-Math.max(8,bottom));
+            assert.equal(metrics.tabCenter,(metrics.navTop+metrics.navBottom)/2);
           }
         }
       }
@@ -1303,7 +1309,7 @@ async function main() {
     context='390x844-safe-areas';query='lang=no&theme=dark';await page.setViewportSize({width:390,height:844});
     await visit();await check('home');
     assert.ok(await page.locator('.home-header').evaluate(e=>e.getBoundingClientRect().top+scrollY>=44));
-    assert.ok(await page.locator('.bottom-nav').evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom)>=34));
+    assert.ok(await page.locator('.bottom-nav').evaluate(e=>e.querySelector("a").getBoundingClientRect().bottom<=innerHeight-34));
     await visit('/','view=feed');await check('modal');
     assert.ok(await page.locator('.feed-modal').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=44&&r.bottom<=innerHeight-34}));
     fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({screens,failures,errors},null,2));
