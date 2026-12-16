@@ -1,8 +1,13 @@
 /* Default is the nursery palette. Alive and Outrun continue to use the shared
    layout and their own theme files. The html color covers native overscroll. */
 :root[data-visual-theme="default"] {
-  --default-dark: #160e20;
+  --default-dark: #170e25;
   --default-light: #fff9f0;
+  /* Keep the floating tabs and the scroll reserve in sync, including on iOS. */
+  --tab-offset: max(8px, env(safe-area-inset-bottom, 0px));
+  --tab-height: 62px;
+  --footer-space: calc(var(--tab-height) + var(--tab-offset) + 16px);
+  scroll-padding-block: calc(env(safe-area-inset-top, 0px) + 12px) var(--footer-space);
   background: var(--default-dark);
   color-scheme: dark;
 }
@@ -19,9 +24,9 @@
   --orb-peach: #e9ad91;
   --orb-halo: .75px;
   --page: var(--default-dark);
-  --page-wash: #351731;
-  --surface: #352039;
-  --surface-soft: #402544;
+  --page-wash: #45193e;
+  --surface: #39203f;
+  --surface-soft: #49284f;
   --ring-start: #ffb786;
   --ring-middle: #ed9faf;
   --ring-end: #b093dc;
@@ -29,26 +34,27 @@
   --hero-bottom: #22233e;
   --text-primary: #fff3e7;
   --text-secondary: #ddc6e8;
-  --separator: #603959;
-  --lavender: #d4aff5;
-  --lavender-soft: #533354;
+  --separator: #704264;
+  --lavender: #d6a4ff;
+  --lavender-soft: #5b3169;
   --lavender-ink: #e2d9ff;
-  --pink: #edacbe;
-  --pink-soft: #3a304c;
-  --peach: #f6ba86;
+  --pink: #ff9cbb;
+  --pink-soft: #56283f;
+  --peach: #ffbb80;
   --yellow: #ffdd9e;
   --warm-ink: #4b2b27;
-  --action-fill: #ffd399;
+  --action-fill: #ffbf80;
   --action-ink: #321a34;
   --focus-ring: #c4b3ff;
-  --nav-fill: #301c34;
-  --nav-selected: #523454;
-  --nav-ink: #ffd5a0;
+  --nav-fill: #301b3b;
+  --nav-selected: #64365e;
+  --nav-ink: #ffda98;
   --shadow: #0b0b1f4d;
   --backdrop: #0b0b1fb3;
   --danger: #ffb9c4;
   --danger-soft: #4c2b43;
-  --success: #b8e4c9;
+  --success: #a4efd6;
+  --success-soft: #214440;
 
   --control-bg: var(--surface-soft);
   --control-border: var(--separator);
@@ -69,8 +75,8 @@
   --orb-peach: #ef995f;
   --orb-halo: 1px;
   --page: var(--default-light);
-  --page-wash: #f9e4ed;
-  --surface: #fff7f3;
+  --page-wash: #ffdeed;
+  --surface: #fffaf7;
   --surface-soft: #f8eaf0;
   --ring-start: #ee9263;
   --ring-middle: #f8b59e;
@@ -80,25 +86,26 @@
   --text-primary: #392333;
   --text-secondary: #705571;
   --separator: #e3c9d6;
-  --lavender: #81449d;
-  --lavender-soft: #eae1fd;
-  --lavender-ink: #64315f;
-  --pink: #a64f69;
-  --pink-soft: #f9e7ee;
-  --peach: #ffd1ac;
+  --lavender: #8036aa;
+  --lavender-soft: #eadbff;
+  --lavender-ink: #72254c;
+  --pink: #ac345e;
+  --pink-soft: #ffdeeb;
+  --peach: #ffc693;
   --yellow: #ffe4ad;
   --warm-ink: #613525;
-  --action-fill: #ffc78f;
+  --action-fill: #ffb66f;
   --action-ink: #392333;
   --focus-ring: #694bbe;
   --nav-fill: #fff4ef;
-  --nav-selected: #f6dbe2;
-  --nav-ink: #64315f;
+  --nav-selected: #ffd3c6;
+  --nav-ink: #72254c;
   --shadow: #36245314;
   --backdrop: #23203b66;
   --danger: #902d46;
   --danger-soft: #fbe7ed;
-  --success: #28714e;
+  --success: #15654f;
+  --success-soft: #d3f4e6;
 }
 
 :root[data-visual-theme="default"] [data-theme] {
@@ -166,22 +173,41 @@
 
   & .app-shell {
     padding-top: calc(12px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--footer-space);
+  }
+  & .app-shell:not(:has(.prediction-report))::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(env(safe-area-inset-top, 0px) * 1.2);
+    background: linear-gradient(var(--base, var(--page-wash)) 70%, transparent);
+    pointer-events: none;
+    z-index: 19;
+  }
+  & .app-shell:not(:has(.prediction-report))::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--footer-space);
+    background: linear-gradient(transparent, var(--page) 15px);
+    pointer-events: none;
+    z-index: 19;
   }
   & .bottom-nav {
     width: min(496px, calc(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right))));
-    padding: 4px 5px calc(4px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 5px;
     gap: 3px;
     border: 1px solid var(--separator);
-    bottom: 8px;
-    font-size: 12px;
+    bottom: var(--tab-offset);
     border-radius: 999px;
     background: var(--nav-fill);
     box-shadow: 0 4px 18px var(--shadow);
     backdrop-filter: none;
   }
   & .bottom-nav a {
-    min-height: 52px;
+    min-height: calc(var(--tab-height) - 10px);
+    font-size: .78rem;
+    gap: 2px;
     padding: 0;
     border-radius: 999px;
     font-weight: 600;
@@ -190,6 +216,8 @@
   & .bottom-nav a.active {
     color: var(--nav-ink);
     background: var(--nav-selected);
+    font-weight: 700;
+    & svg { stroke-width: 2; }
   }
   & .bottom-nav .nav-icon { display: grid; place-items: center; }
   & .bottom-nav .nav-icon > svg { width: 23px; height: 23px; }
@@ -197,7 +225,7 @@
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
 
-  & .home-minimal { gap: 8px; min-height: calc(100svh - 12px - 5.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  & .home-minimal { gap: 8px; min-height: calc(100svh - 12px - var(--footer-space) - env(safe-area-inset-top, 0px)); }
   & .home-quick-actions { margin-top: clamp(4px, 2svh, 18px); }
   & .home-baby-select {
     position: relative;
@@ -443,17 +471,34 @@
   & .home-quick-actions .home-change-time > svg { display: block; }
   & .home-recent h2 { font-size: 1rem; font-weight: 700; }
 
-  & .log-page { gap: 18px; }
-  & .log-header-actions > button, & .log-date button, & .log-date-picker {
+  & .log-page { gap: 12px; }
+  & .log-identity > div {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  & .log-identity-meta { display: contents; }
+  & .log-identity-meta small { grid-area: 2 / 1; }
+  & .log-handoff { grid-area: 1 / 2 / 3; color: var(--lavender); font-weight: 600; }
+  & .log-insights-link svg:first-child { color: var(--lavender); }
+  & .log-header-actions > button, & .log-date {
     border: 0;
     border-radius: 999px;
     background: var(--surface);
     box-shadow: 0 3px 12px var(--shadow);
   }
   & .log-header-actions > button { color: var(--lavender-ink); background: var(--lavender-soft); padding-inline: 17px; }
-  & .log-date { justify-content: center; }
-  & .log-date-picker { flex: 0 1 13rem; min-height: 48px; font-weight: 600; }
-  & .log-date button { color: var(--lavender); }
+  & .log-date { padding: 3px; border: 1px solid var(--separator); box-shadow: none; }
+  & .log-date-picker { min-width: 0; min-height: 44px; text-align: center; background: transparent; font-weight: 650; }
+  & .log-date button {
+    border: 0;
+    border-radius: 50%;
+    box-shadow: none;
+    color: var(--lavender);
+    background: var(--surface-soft);
+  }
   & .log-timeline li { position: relative; border: 0; }
   & .log-timeline li:not(:last-child)::before {
     content: ""; position: absolute; inset: 50% auto -50% 18px;
@@ -474,7 +519,7 @@
     border-radius: 50%; background: var(--lavender-soft); color: var(--lavender-ink);
   }
   & .log-row[data-kind="feed"] > svg { background: var(--pink-soft); color: var(--pink); }
-  & .log-row[data-kind="sleep"] > svg { background: var(--peach); color: var(--warm-ink); }
+  & .log-row[data-kind="diaper"] > svg { background: var(--success-soft); color: var(--success); }
   & .log-row > span:first-of-type { grid-area: 1 / 2; }
   & .log-row time { grid-area: 1 / 3; font-weight: 650; }
   & .log-row > span:last-child { grid-area: 1 / 4; color: var(--text-secondary); }
@@ -490,6 +535,33 @@
     --settings-gap: 12px;
   }
   & :is(.settings-index-row > svg, .settings-back) { color: var(--lavender); }
+  & .settings-index-list {
+    padding-inline: 12px;
+    border-radius: 20px;
+    border: 1px solid var(--separator);
+    background: var(--surface);
+  }
+  & .settings-index-list .settings-index-row {
+    min-height: clamp(54px, 7.5svh, 64px);
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    padding: 4px 0;
+  }
+  & .settings-index-list li:last-child .settings-index-row { border-bottom: 0; }
+  & .settings-index-list svg {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+    border-radius: 12px;
+    background: var(--lavender-soft);
+  }
+  & .settings-index-list a:is([href$="/family"], [href$="/account"]) svg {
+    background: var(--pink-soft);
+    color: var(--pink);
+  }
+  & .settings-index-list a:is([href$="/plus"], [href$="/notifications"]) svg {
+    background: var(--peach);
+    color: var(--warm-ink);
+  }
   & .settings-preference-row { border-color: var(--separator); }
 }
 
