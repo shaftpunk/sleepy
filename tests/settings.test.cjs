@@ -26,6 +26,36 @@ function load(file, globals = {}, imports = {}) {
 }
 
 const translate = { useTranslation: () => ({ lang:'en', t:key=>key }) };
+test('account erasure works without a baby, requires confirmation, retries safely and never claims immediate deletion', async () => {
+  let state = 'idle';
+  const calls = [];
+  const Screen = load('src/components/SleepExport.tsx', {}, {
+    '../i18n': translate,
+    '../stores/appStore': { useAppStore: () => undefined },
+    react: { useState: () => [state, next => { state = next; }] },
+    '../lib/supabase': { supabase: { rpc: async (name, args) => {
+      calls.push([name, args.p_expected_user]);
+      if (calls.length === 1) throw Error('offline');
+      return { data: 'ticket' };
+    } } },
+  }).default;
+  const child = Screen({userId:'current'}).props.children[1];
+  const render = () => child.type(child.props);
+  render().props.onClick();
+  assert.equal(state, 'confirm');
+  render().props.children[2].props.onClick();
+  assert.equal(state, 'idle');
+  assert.equal(calls.length, 0);
+  render().props.onClick();
+  for (const expected of ['error', 'sent']) {
+    render().props.children[3].props.onClick();
+    assert.equal(state, 'busy');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state, expected);
+  }
+  assert.deepEqual(calls, Array(2).fill(['request_account_erasure', 'current']));
+  assert.equal(render().props.children, 'sleepInsights.erasureSent');
+});
 const link = { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
 
 test('Settings index has exactly six destinations and no inline controls or diagnostics', () => {
