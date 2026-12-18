@@ -17,20 +17,21 @@ import {
 
 import {
   getNotificationSettings,
-  updateFeedingReminder,
-  updateFeedingReminderMinutes,
+  updateSleepEventNotificationSettings,
 } from "../services/notificationSettingsService";
 
 import { useTranslation } from "../i18n";
 import { isNativeIOS, nativePushState, subscribeNativePush } from "../services/nativePushService";
 
 interface NotificationSettingsProps {
+  userId: string;
+  babyId: string;
   bbyid: BabyId;
   children?: ReactNode;
 }
 
 export default function NotificationSettings({
-  bbyid,
+  userId, babyId, bbyid,
   children,
 }: NotificationSettingsProps) {
   const { t } = useTranslation();
@@ -100,7 +101,7 @@ export default function NotificationSettings({
           settings,
         ] = await Promise.all([
           hasPushSubscription(),
-          getNotificationSettings(bbyid),
+          getNotificationSettings(userId, babyId),
         ]);
 
         if (cancelled) return;
@@ -149,7 +150,7 @@ export default function NotificationSettings({
     // message — it doesn't affect what to fetch, so it's intentionally not
     // a dependency (translations are looked up fresh each call regardless).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bbyid]);
+  }, [bbyid, userId, babyId]);
 
   async function handleEnablePush() {
     try {
@@ -209,10 +210,7 @@ export default function NotificationSettings({
       setSaving(true);
       setMessage(null);
 
-      await updateFeedingReminder(
-        bbyid,
-        enabled,
-      );
+      await updateSleepEventNotificationSettings(userId, babyId, { feeding_reminder_enabled: enabled });
 
       setMessage(
         enabled
@@ -246,10 +244,7 @@ export default function NotificationSettings({
       setSaving(true);
       setMessage(null);
 
-      await updateFeedingReminderMinutes(
-        bbyid,
-        minutes,
-      );
+      await updateSleepEventNotificationSettings(userId, babyId, { feeding_reminder_minutes: minutes });
 
       setMessage(
         t("notifications.messageReminderSetTo", { duration: formatMinutes(minutes) }),

@@ -131,6 +131,7 @@ export async function enablePushNotifications(
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) throw new Error("Authentication required");
   /*
    * Save/update the subscription in Supabase.
    *
@@ -142,7 +143,7 @@ export async function enablePushNotifications(
     .upsert(
       {
         bbyid,
-        user_id: user?.id ?? null,
+        user_id: user.id,
         endpoint: subscriptionJson.endpoint,
         p256dh: subscriptionJson.keys.p256dh,
         auth: subscriptionJson.keys.auth,

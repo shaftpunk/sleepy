@@ -1,16 +1,23 @@
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { isolated, testBackend, testConfig } from "./scripts/test-backend.mts";
+import { isolated, testBackend, testConfig, verifyNativeTarget } from "./scripts/test-backend.mts";
 
 export default defineConfig(async ({ mode }) => {
-  const backend = isolated(mode, process.env) ? await testBackend(process.env) : null;
+  const test = isolated(mode, process.env)
+  if (mode === "native") {
+    verifyNativeTarget(test, JSON.parse(readFileSync("capacitor.config.json", "utf8")),
+      test ? process.env : loadEnv(mode, process.cwd(), "VITE_"))
+  }
+  const backend = test ? await testBackend(process.env) : null;
   return {
     ...(backend ? testConfig(backend) : {}),
+    define: { ...(backend ? testConfig(backend).define : {}), __SLEEPY_TEST_NATIVE__: mode === "native" && test },
     build: {
-      outDir: mode === "native" ? "dist-ios" : "dist",
+      outDir: mode === "native" ? (test ? "dist-ios-test" : "dist-ios") : "dist",
       rollupOptions: mode === "native" ? undefined : {
         input: {
           app: fileURLToPath(new URL("./index.html", import.meta.url)),

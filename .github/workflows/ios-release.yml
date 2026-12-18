@@ -3,10 +3,6 @@ name: iOS App Store release
 on:
   workflow_dispatch:
     inputs:
-      upload_testflight:
-        description: Upload the approved isolated V2 IPA to App Store Connect
-        type: boolean
-        default: false
       live_activity_diagnostics:
         description: Include temporary internal Live Activity diagnostics
         type: boolean
@@ -24,6 +20,8 @@ jobs:
     name: Build signed App Store IPA
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/restore-premium-analysis'
     runs-on: macos-latest
+    env:
+      SLEEPY_BUNDLE: ${{ github.ref == 'refs/heads/main' && 'no.strandeconsulting.sleepy' || 'no.strandeconsulting.sleepy.test' }}
 
     steps:
       - name: Check out repository
@@ -44,7 +42,9 @@ jobs:
           SLEEPY_TARGET: test
           SLEEPY_TEST_REF: ${{ vars.SLEEPY_TEST_REF }}
           SLEEPY_TEST_PUBLISHABLE_KEY: ${{ secrets.SLEEPY_TEST_PUBLISHABLE_KEY }}
-        run: node scripts/ios-prepare.mjs
+        run: |
+          node scripts/ios-test-project.mjs
+          node scripts/ios-prepare.mjs
 
       - name: Validate Vite environment
         if: github.ref == 'refs/heads/main'
@@ -82,11 +82,11 @@ jobs:
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.BUILD_PROVISION_PROFILE_BASE64 || secrets.TEST_BUILD_PROVISION_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
 
-          readonly BUNDLE_ID="no.strandeconsulting.sleepy"
+          readonly BUNDLE_ID="$SLEEPY_BUNDLE"
           readonly KEYCHAIN_PATH="$RUNNER_TEMP/SleepyBuild.keychain-db"
           readonly CERTIFICATE_PATH="$RUNNER_TEMP/SleepyDistribution.p12"
           readonly PROFILE_PATH="$RUNNER_TEMP/SleepyAppStore.mobileprovision"
@@ -150,7 +150,7 @@ jobs:
       - name: Install Widget Extension provisioning profile
         shell: bash
         env:
-          BUILD_WIDGET_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_WIDGET_PROVISION_PROFILE_BASE64 }}
+          BUILD_WIDGET_PROVISION_PROFILE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.BUILD_WIDGET_PROVISION_PROFILE_BASE64 || secrets.TEST_BUILD_WIDGET_PROVISION_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
           if [[ -z "${BUILD_WIDGET_PROVISION_PROFILE_BASE64:-}" ]]; then
@@ -170,7 +170,7 @@ jobs:
           name, profile_uuid = profile['Name'], str(uuid.UUID(profile['UUID']))
           assert name and not any(c in name for c in '\r\n'), 'Invalid widget profile name'
           assert profile['TeamIdentifier'][0] == team, 'Widget profile must use the App team'
-          assert entitlements['application-identifier'] == team + '.no.strandeconsulting.sleepy.widgets', 'Wrong widget bundle ID'
+          assert entitlements['application-identifier'] == team + '.' + os.environ['SLEEPY_BUNDLE'] + '.widgets', 'Wrong widget bundle ID'
           assert entitlements['com.apple.developer.team-identifier'] == team, 'Wrong widget team entitlement'
           assert not entitlements.get('get-task-allow', False), 'Distribution profile required'
           assert 'ProvisionedDevices' not in profile and not profile.get('ProvisionsAllDevices', False), 'App Store profile required'
@@ -210,7 +210,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          readonly BUNDLE_ID="no.strandeconsulting.sleepy"
+          readonly BUNDLE_ID="$SLEEPY_BUNDLE"
           readonly KEYCHAIN_PATH="$RUNNER_TEMP/SleepyBuild.keychain-db"
           readonly ARCHIVE_PATH="$RUNNER_TEMP/Sleepy.xcarchive"
 
@@ -233,12 +233,12 @@ jobs:
           readonly ARCHIVE_APP_PATH="$ARCHIVE_PATH/Products/Applications/App.app"
           readonly ARCHIVE_INFO_PLIST="$ARCHIVE_APP_PATH/Info.plist"
           test -d "$ARCHIVE_APP_PATH"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ARCHIVE_INFO_PLIST")" = "no.strandeconsulting.sleepy"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ARCHIVE_INFO_PLIST")" = "$SLEEPY_BUNDLE"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ARCHIVE_INFO_PLIST")" = "1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ARCHIVE_INFO_PLIST")" = "$SLEEPY_BUILD_NUMBER"
           readonly WIDGET_PATH="$ARCHIVE_APP_PATH/PlugIns/SleepyWidgets.appex"
           test -d "$WIDGET_PATH"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "no.strandeconsulting.sleepy.widgets"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUNDLE.widgets"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
@@ -261,9 +261,9 @@ jobs:
             <string>app-store</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>no.strandeconsulting.sleepy</key>
+              <key>$SLEEPY_BUNDLE</key>
               <string>${SLEEPY_PROFILE_NAME}</string>
-              <key>no.strandeconsulting.sleepy.widgets</key>
+              <key>$SLEEPY_BUNDLE.widgets</key>
               <string>${SLEEPY_WIDGET_PROFILE_NAME}</string>
             </dict>
             <key>signingCertificate</key>
@@ -296,7 +296,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          readonly BUNDLE_ID="no.strandeconsulting.sleepy"
+          readonly BUNDLE_ID="$SLEEPY_BUNDLE"
           readonly EXPORT_PATH="$RUNNER_TEMP/SleepyExport"
           readonly IPA_PATH="$(find "$EXPORT_PATH" -maxdepth 1 -type f -name '*.ipa' -print -quit)"
           readonly IPA_ROOT="$RUNNER_TEMP/SleepyIPAPayload"
@@ -315,7 +315,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           readonly WIDGET_PATH="$APP_PATH/PlugIns/SleepyWidgets.appex"
           test -d "$WIDGET_PATH"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "no.strandeconsulting.sleepy.widgets"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUNDLE.widgets"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
@@ -323,6 +323,8 @@ jobs:
           SIGNING_SUMMARY="$(codesign -dvvv "$APP_PATH" 2>&1 \
             | grep -E 'Identifier=|TeamIdentifier=|Authority=Apple Distribution' || true)"
           test -n "$SIGNING_SUMMARY"
+          node scripts/verify-ios.mjs "$BUNDLE_ID" "$APP_PATH"
+          python3 scripts/verify-ios-signing.py "$APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
           printf '%s\n' "$SIGNING_SUMMARY"
           printf 'IPA version: 1.0\n'
           printf 'IPA build number: %s\n' "$SLEEPY_BUILD_NUMBER"
@@ -346,7 +348,7 @@ jobs:
           retention-days: 14
 
       - name: Upload IPA to App Store Connect
-        if: github.ref == 'refs/heads/main' || inputs.upload_testflight
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

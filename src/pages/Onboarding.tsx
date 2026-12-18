@@ -11,6 +11,8 @@ import JoinHousehold
   from "../components/JoinHousehold";
 
 import { useTranslation } from "../i18n";
+import { AccountErasure } from "../components/SleepExport";
+import { useAuth } from "../auth/AuthProvider";
 
 
 interface OnboardingProps {
@@ -26,6 +28,7 @@ export default function Onboarding({
   onComplete,
 }: OnboardingProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
 
   const [
     mode,
@@ -271,6 +274,8 @@ export default function Onboarding({
 
         )}
 
+        {user && <AccountErasure key={user.id} userId={user.id}
+          appleLinked={user.identities?.some(identity => identity.provider === "apple")} />}
       </section>
 
     </main>

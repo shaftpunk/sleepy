@@ -160,12 +160,17 @@ final class SleepLiveActivityCoordinator {
                 estimatedWakeTime: sleep.estimatedWakeTime, classification: sleep.classification), staleDate: expires)
             let activity: Activity<SleepActivityAttributes>
             let requested: Bool
-            do {
-                activity = try Activity.request(attributes: attributes, content: content, pushType: .token)
-                requested = true
-            } catch {
-                // Keep local presentation available if push-enabled creation fails.
-                log.notice("ActivityKit token request failed; trying local presentation")
+            if Bundle.main.bundleIdentifier == "no.strandeconsulting.sleepy" {
+                do {
+                    activity = try Activity.request(attributes: attributes, content: content, pushType: .token)
+                    requested = true
+                } catch {
+                    log.notice("ActivityKit token request failed; trying local presentation")
+                    activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
+                    requested = false
+                }
+            } else {
+                // The test project has no remote Live Activity provider.
                 activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
                 requested = false
             }
