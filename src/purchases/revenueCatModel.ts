@@ -23,6 +23,10 @@ export type RevenueCatDiagnostics = { available: boolean; configured: boolean; a
   apiKeyStatus?: "missing" | "invalid" | "ios_public_key";
   discovery?: OfferingDiscovery;
   operations?: PurchaseDiagnostic[] };
+// Server answers that retrying cannot change: the purchase belongs to another Sleepy
+// account, or the session is no longer authenticated. Everything else (network, timeout,
+// stale revision, provider errors) stays retryable and is never reported as a conflict.
+export const FINAL_RECONCILIATION_ISSUES: readonly PurchaseIssue[] = ["ownership", "authentication"];
 export class PurchaseFailure extends Error {
   readonly issue: PurchaseIssue;
   constructor(issue: PurchaseIssue) { super(`Purchase operation unavailable: ${issue}`); this.issue = issue; }

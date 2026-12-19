@@ -12,7 +12,8 @@ import {subscribeEntitlementReconciliation} from "../services/subscriptionReconc
 // offlineUntil: end of previously verified Plus for local features (0 = none).
 type Snapshot = { context: HouseholdContext; generation: number; deadline: number; resolution: EntitlementResolution | null; offlineUntil: number };
 type Value = ReturnType<typeof entitlementAccess> & { householdId: string | null; loading: boolean;
-  verificationState: "verified" | "unknown"; validUntil: string | null; enforcementEnabled: boolean; purchaseEvidence: PurchaseEvidence };
+  verificationState: "verified" | "unknown"; validUntil: string | null; enforcementEnabled: boolean; purchaseEvidence: PurchaseEvidence;
+  sandboxTest: boolean };
 const Context = createContext<Value | undefined>(undefined);
 export function EntitlementProvider({ children }: { children: ReactNode }) {
   const purchaseEvidence = usePurchaseEvidence();
@@ -84,7 +85,7 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ ...entitlementAccess(verified, enforced, offlineUntil > 0), householdId,
     loading: contextLoading || Boolean(context && !scoped), verificationState: verified ? "verified" : "unknown",
     validUntil: verified ? verified.validUntil : offlineUntil ? new Date(offlineUntil).toISOString() : null,
-    enforcementEnabled: enforced, purchaseEvidence }}>{children}</Context.Provider>;
+    enforcementEnabled: enforced, purchaseEvidence, sandboxTest: verified?.sandboxTest ?? false }}>{children}</Context.Provider>;
 }
 function deniedByServer(error: unknown) {
   const cause = error instanceof Error ? error.cause as { code?: unknown } | undefined : undefined;

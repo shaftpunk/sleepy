@@ -10,7 +10,12 @@ export function subscriptionRuntime(){
   const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!;
   const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
   const caller=(authorization:string)=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
-  function checked(error:{code?:string}|null){if(error)throw new SubscriptionError(error.code==="42501"?403:error.code==="40001"?409:error.code==="53000"?429:503,"subscription_operation_unavailable");}
+  function checked(error:{code?:string;message?:string}|null){
+    if(!error)return;
+    // A chain/source owned by another purchaser in our own verified records is a confirmed conflict.
+    if(error.code==="42501"&&error.message==="Subscription ownership conflict")throw new SubscriptionError(409,"subscription_ownership_conflict");
+    throw new SubscriptionError(error.code==="42501"?403:error.code==="40001"?409:error.code==="53000"?429:503,"subscription_operation_unavailable");
+  }
   return createSubscriptionHandlers({
     diagnostics,
     snapshot:async(config,user,known,hint)=>{

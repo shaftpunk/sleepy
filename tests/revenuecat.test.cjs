@@ -269,3 +269,20 @@ test('diagnostic history is bounded and discarded on logout and account switch',
   const f=fixture();await f.ready();for(let i=0;i<12;i++)await f.client.getRevenueCatDiagnostics(A);assert.ok((await f.client.getRevenueCatDiagnostics(A)).operations.length<=16);
   await f.client.resetRevenueCatSession();f.env.user=B;await f.client.initializeRevenueCat(B);const d=await f.client.getRevenueCatDiagnostics(B);assert.equal(d.operations.filter(o=>o.operation==='configure').length,1);assert.ok(!JSON.stringify(d).includes(A));
 });
+test('typed ownership and sign-in answers after a completed purchase are reported, never an endless pending state',async()=>{
+  // The exact module instance the client imports (the loader keys modules by resolved path).
+  const {PurchaseFailure}=load(path.join(path.dirname('src/purchases/revenueCatClient.ts'),'./revenueCatModel')+'.ts');
+  for(const issue of ['ownership','authentication']){
+    const f=fixture({preparePurchase:async()=>'intent',reconcilePurchase:async()=>{throw new PurchaseFailure(issue);}});await f.ready();
+    const r=await f.client.purchaseRevenueCatPackage('monthly',context);
+    assert.equal(r.status,'purchased','the Apple purchase itself completed');assert.equal(r.issue,issue);assert.equal(r.reconciliation,undefined);
+  }
+  // Temporary failures (network, stale revision mapped to context, unknown) stay pending and retryable.
+  for(const error of [new PurchaseFailure('network'),new PurchaseFailure('context'),new PurchaseFailure('unknown'),Error('timeout')]){
+    const f=fixture({preparePurchase:async()=>'intent',reconcilePurchase:async()=>{throw error;}});await f.ready();
+    const r=await f.client.purchaseRevenueCatPackage('monthly',context);assert.equal(r.issue,null);assert.equal(r.reconciliation.state,'pending');
+  }
+  // Restore reports ownership too.
+  const g=fixture({reconcilePurchase:async()=>{throw new PurchaseFailure('ownership');}});await g.ready();
+  const restored=await g.client.restoreRevenueCatPurchases();assert.equal(restored.status,'restored');assert.equal(restored.issue,'ownership');
+});

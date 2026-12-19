@@ -5,6 +5,8 @@ function loader(){const cache=new Map();function load(file){if(cache.has(file))r
     require:name=>{if(!name.startsWith('.'))throw Error('Unexpected import');const p=path.join(path.dirname(file),name);return load(p.endsWith('.ts')?p:p+'.ts');}});return exports;}return load;}
 const load=loader(),{createRevenueCatAPI,parseWebhook,webhookAuthorized}=load('supabase/functions/_shared/revenuecat.ts');
 const {createSubscriptionHandlers}=load('supabase/functions/_shared/subscriptionHandlers.ts');
+// The exact module instance the handlers import (the loader keys modules by resolved path).
+const {SubscriptionError}=load(path.join(path.dirname('supabase/functions/_shared/subscriptionHandlers.ts'),'./revenuecat.ts'));
 const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222',H='33333333-3333-4333-8333-333333333333';
 const cfg={secret:'sk_serverFixture',project:'projFixture',app:'appFixture',webhookApp:'appFixture',webhookAuthorization:'Bearer '+ 's'.repeat(40),maintenanceAuthorization:'Bearer '+ 'm'.repeat(40)};
 function subscription(overrides={}){return {object:'subscription',id:'subFixture',customer_id:A,original_customer_id:A,product_id:'prodFixture',starts_at:Date.now()-60000,
@@ -94,13 +96,16 @@ function handlers(options={}){
     if(name==='revenuecat_apply')return {state:env.assignment?'assignmentRequired':'verified',householdId:env.assignment?null:H};
     if(name==='revenuecat_prepare')return {intentId:B,expiresAt:new Date(Date.now()+7200000).toISOString()};
     if(name==='revenuecat_maintenance_work')return env.work||{events:[],users:[]};
-    if(name==='revenuecat_accept_event'){if(events.get(args.p_id)==='processed')return false;events.set(args.p_id,'pending');return true;}
+    if(name==='revenuecat_accept_event'){if(['processed','conflict'].includes(events.get(args.p_id)))return false;events.set(args.p_id,'pending');return true;}
     if(name==='revenuecat_finish_event'){events.set(args.p_id,args.p_success?'processed':'failed');return null;}
+    if(name==='revenuecat_conflict_event'){events.set(args.p_id,'conflict');return null;}
     throw Error('Unexpected RPC '+name);
   };
   const api=createSubscriptionHandlers({config:()=>cfg,authenticate:async auth=>auth==='Bearer userA'?A:null,rpc,
     resolve:async(_auth,h)=>{if(h!==H)throw Error('No membership');return {household_id:H,tier:'free',is_plus:false,private_billing_identifier:'MUST NOT RETURN'};},
-    snapshot:async(_cfg,user)=>{calls.push(['provider',user]);if(env.fail)throw Error('PRIVATE SDK RESPONSE');return env.snapshot;}});
+    snapshot:async(_cfg,user)=>{calls.push(['provider',user]);if(env.fail)throw Error('PRIVATE SDK RESPONSE');
+      const failure=env.failFor?.[user];if(failure==='conflict')throw new SubscriptionError(409,'subscription_ownership_conflict');if(failure==='transient')throw new SubscriptionError(503,'provider_timeout');
+      return env.snapshot;}});
   const request=(body,auth='Bearer userA')=>new Request('https://example.invalid',{method:'POST',headers:{Authorization:auth},body:JSON.stringify(body)});
   return {api,env,calls,events,request};
 }
@@ -148,3 +153,35 @@ test('unsupported clients cannot prepare a purchase or transfer, but can restore
  assert.deepEqual(f.calls.map(([name])=>name),['sleepy_client_supported','sleepy_client_supported'])
  assert.equal((await f.api.authenticated(f.request({action:'restore'}))).status,200)
 })
+
+test('confirmed webhook ownership conflict is terminal and audited; duplicates stop; transient failures stay retryable',async()=>{
+  const transfer=()=>event('TRANSFER',{transferred_from:[A],transferred_to:[B]});
+  // B's subscription is owned by A: confirmed from verified provider data.
+  let f=handlers({failFor:{[B]:'conflict'}}),body=transfer();let res=await f.api.webhook(f.request(body,cfg.webhookAuthorization));
+  assert.equal(res.status,200);assert.deepEqual(await res.json(),{received:true,conflict:true});assert.equal(f.events.get(body.event.id),'conflict');
+  const conflict=f.calls.find(([n])=>n==='revenuecat_conflict_event');assert.deepEqual(Array.from(conflict[1].p_users),[B],'only the conflicting user is recorded');
+  assert.ok(!f.calls.some(([n])=>n==='revenuecat_finish_event'));
+  const providerCalls=f.calls.filter(([n])=>n==='provider').length;res=await f.api.webhook(f.request(body,cfg.webhookAuthorization));
+  assert.deepEqual(await res.json(),{received:true,duplicate:true});assert.equal(f.calls.filter(([n])=>n==='provider').length,providerCalls,'duplicate delivery is not reprocessed');
+  // A timeout is never classified as a conflict, even alongside a real one.
+  for(const failFor of [{[B]:'transient'},{[A]:'transient',[B]:'conflict'},{[A]:'conflict',[B]:'transient'}]){
+    f=handlers({failFor});body=transfer();res=await f.api.webhook(f.request(body,cfg.webhookAuthorization));
+    assert.equal(res.status,503);assert.equal(f.events.get(body.event.id),'failed');assert.ok(!f.calls.some(([n])=>n==='revenuecat_conflict_event'));
+  }
+  // Generic provider failure (unverified) stays retryable.
+  f=handlers({fail:true});body=transfer();res=await f.api.webhook(f.request(body,cfg.webhookAuthorization));assert.equal(f.events.get(body.event.id),'failed');
+});
+test('maintenance records confirmed conflicts as terminal but retries transient failures',async()=>{
+  let f=handlers({failFor:{[B]:'conflict'},work:{events:[{id:'evt',hash:'hash',users:[A,B]}],users:[]}});
+  let r=await f.api.maintenance(f.request({},cfg.maintenanceAuthorization));assert.equal(r.status,200);assert.equal(f.events.get('evt'),'conflict');
+  f=handlers({failFor:{[A]:'transient',[B]:'conflict'},work:{events:[{id:'evt',hash:'hash',users:[A,B]}],users:[]}});
+  r=await f.api.maintenance(f.request({},cfg.maintenanceAuthorization));assert.equal(r.status,503);assert.equal(f.events.get('evt'),'failed');
+});
+test('runtime maps only the database ownership-conflict error to the typed conflict',()=>{
+  const runtime=fs.readFileSync('supabase/functions/_shared/subscriptionRuntime.ts','utf8');
+  assert.match(runtime,/error\.code==="42501"&&error\.message==="Subscription ownership conflict"\)throw new SubscriptionError\(409,"subscription_ownership_conflict"\)/);
+  const handlers=fs.readFileSync('supabase/functions/_shared/subscriptionHandlers.ts','utf8');
+  assert.match(handlers,/error\.status===409 && error\.message==="subscription_ownership_conflict"/);
+  // The provider check itself is unchanged: a different original purchaser is a conflict.
+  assert.match(fs.readFileSync('supabase/functions/_shared/revenuecat.ts','utf8'),/if\(s\.original_customer_id!==user\) throw new SubscriptionError\(409,"subscription_ownership_conflict"\);/);
+});

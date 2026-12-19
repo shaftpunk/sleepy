@@ -100,6 +100,63 @@ These are committed locally on top of the remote enforcement commit. Ship them t
 - **Commercial allocation verified.** Tests show a Free account can join a funded household, including one under a household override with an admin grant. They also show existing membership, tracking and rights survive a lapse to Free. The members list, Join household, Add child, tracking, raw history, JSON export and deletion are not gated on the client either. Only creating invitations and family alerts require Plus.
 - **Evidence (before offline Plus):** 541/541 tests passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed. The browser entitlement lifecycle passed in both modes, including loading without a flash and login navigation. The full mobile layout matrix passed: 3 skins × 738 = 2,214 checks.
 
+## Build 53: purchase reliability and sandbox acceptance testing (local, not deployed)
+
+### Investigation of the 19 Dec TestFlight purchase (build 52)
+The Apple sandbox purchase completed and RevenueCat delivered it at 14:37 UTC as a sandbox **TRANSFER**. The sandbox Apple ID still held an active subscription originally bought by a different Sleepy account. The server correctly refused it (`subscription_ownership_conflict`, `revenuecat.ts`), so the intent stayed pending and no funding was written. Build 52 turned that typed answer into "Aktiverer Sleepy Plus…" with no retry and no timeout. The webhook kept retrying the conflict every hour. No purchase record was modified.
+
+### Changes
+- **Typed final answers.** After a completed Apple purchase or restore, `ownership` and `authentication` from the server are shown as such ("belongs to another Sleepy account", sign in again). Network errors, timeouts, stale revisions (409 → `context`), provider errors and unknown errors stay **pending and retryable**. They are never shown as a conflict.
+- **Bounded activation checks.** Retries run after 2, 5, 15, 30 and 60 s (about 112 s) with the same private purchase proof and no new Apple sheet. Each check either ends the wait (verified, sandbox verified, ownership or sign-in problem, household choice needed) or, once exhausted, shows "Kjøpet kan være fullført. Oppdater eller gjenopprett…". The Plus page now always offers **Refresh subscription status** and **Restore purchases**. The purchase buttons stay hidden while a completed charge may be unconfirmed, to avoid a second charge.
+- **Accurate sandbox messages.** A verified sandbox purchase with no access says that sandbox purchases do not unlock Plus for this family. Sandbox access in an approved test household says it is test access and not a paid subscription. The Plus status reads "Sleepy Plus test access (sandbox) — not a paid subscription".
+- **Terminal webhook conflicts.** A conflict is terminal only when it is *confirmed*: RevenueCat's verified data shows another original purchaser, or our own verified chain or funding records belong to another purchaser. It is recorded as inbox status `conflict` with one `webhook_ownership_conflict` audit row per conflicting user. Duplicate deliveries are acknowledged without reprocessing, and maintenance no longer retries it. If any user in the event fails for a temporary reason, the whole event stays `failed` and retryable. The two failed TRANSFER events from 19 Dec will be classified on the next maintenance run after deployment.
+- **Sandbox acceptance testing** (`20261221100000_sandbox_test_households.sql`). Admin-only `private.sandbox_test_households` (household, reason, approval_reference, mandatory `expires_at` ≤ 30 days). RLS is on, and anon, authenticated and service_role have no access. Every insert, update and delete is audited (`sandbox_test_enabled` / `sandbox_test_disabled`). An approval is refused unless the household has an active enforcement override.
+  - Verified sandbox funding counts as Plus in `resolve_household_entitlements` and `private.plus_available` (server features) only while the approval and the override are both unexpired. It must be active, `provenance.verification = revenuecat-v2+apple-server`, bound through a purchase intent to that household, with the purchaser a member.
+  - Access ends at the earliest of the approval expiry, the override expiry and the verified subscription end. `valid_until` and `recheck_at` carry that bound, so offline Plus cannot outlast it.
+  - Sandbox rows stay `environment = 'sandbox'` and are never rewritten. Ownership checks and household binding are unchanged. The resolver returns `sandbox_test: true` when Plus exists only through sandbox evidence.
+  - Production purchases and grants are unaffected, and production access is never labelled sandbox.
+  - Sleepy has no revenue reporting. RevenueCat keeps sandbox transactions out of its production revenue charts.
+
+### Evidence (local)
+- 558/558 tests passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed.
+- New database scenarios (`tests/sandbox-testing-db.test.cjs`): off by default; refused without enforcement, reason, reference or expiry, or beyond 30 days; no client or service_role access; approved household gets Plus bounded by the approval; members share it; non-members are refused; evidence stays sandbox; ordinary households and production purchases are unaffected; mixed production plus sandbox is never labelled sandbox; renewal is capped; restore keeps access; subscription expiry and revocation end it; approval expiry and removal end it; override removal or expiry ends it; another member's chain is refused as an ownership conflict; webhook conflict is terminal, audited and deduplicated; failures stay retryable.
+- Edge handler tests: confirmed conflict is terminal; timeouts and mixed failures stay retryable; maintenance classifies the same way.
+- Client tests: typed answers after purchase and restore; network then success (one Apple purchase); timeout after about 112 s; ownership during retries; Apple approval pending, household choice and disposal stop the checks; refresh after timeout; sandbox messages; offline cache bounded by the approval.
+
+### Deployment order (requires approval)
+1. Migration `20261221100000` from a clean export (dry run shows only it). It must come first, because the new Edge code calls `revenuecat_conflict_event`.
+2. Edge Functions `revenuecat-webhook`, `subscription-reconcile` and `subscription-maintenance` (they share `_shared`). Use the existing verify_jwt settings.
+3. Push main (web), then ios-release with upload (build 53).
+
+Build 52 and the current web ignore `sandbox_test`. In an approved test household they would show "Sleepy Plus er aktivt", so test with build 53.
+
+### SQL Editor: enable sandbox purchase testing for one dedicated test household
+Use only a synthetic household with no real purchases. Replace `<HID>`. Use a **new sandbox Apple tester** for each Sleepy test account: App Store Connect → Users and Access → Sandbox → Test Accounts. Alternatively, clear the tester's purchase history. Otherwise you get the ownership conflict above.
+
+```sql
+begin;
+insert into private.plus_enforcement_overrides(household_id, reason, expires_at)
+values ('<HID>', 'Build 53 sandbox purchase acceptance', now() + interval '2 days')
+on conflict (household_id) do update set reason = excluded.reason, expires_at = excluded.expires_at;
+insert into private.sandbox_test_households(household_id, reason, approval_reference, expires_at)
+values ('<HID>', 'TestFlight sandbox Free-to-Plus acceptance', 'release-53-acceptance', now() + interval '2 days');
+commit;
+-- Check (read-only): access window and evidence
+select private.sandbox_test_until('<HID>') as sandbox_access_until, private.plus_enforced('<HID>') as enforced;
+select environment, status, verified_access_until from private.entitlement_funding_sources where funded_household_id = '<HID>';
+```
+
+### SQL Editor: disable it (immediate; the app follows on its next refresh, at most 5 minutes)
+```sql
+begin;
+delete from private.sandbox_test_households where household_id = '<HID>';
+delete from private.plus_enforcement_overrides where household_id = '<HID>';
+commit;
+select action, created_at from private.revenuecat_audit where action like 'sandbox_test_%' order by created_at desc limit 10;
+```
+
+Never edit `private.entitlement_funding_sources`, chains or intents. Expiry needs no action: access stops at `expires_at`. To review webhook conflicts: `select event_type, environment, status, attempts, received_at from private.revenuecat_webhook_inbox where status in ('conflict','failed') order by received_at desc;`
+
 ## Owner actions in order
 
 1. **Export compliance for build 52** (and build 51 if still open): App Store Connect → Sleepy → TestFlight → build 1.0 (52) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.

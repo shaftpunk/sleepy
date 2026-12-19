@@ -37,6 +37,7 @@ function SessionPanel({ userId, context }: { userId: string; context: PurchaseCo
     return createPurchaseTestController(userId, scope, () => isSessionGenerationCurrent(generation), {
       diagnostics: getRevenueCatDiagnostics, refresh: refreshRevenueCatState, reconcile: reconcileRevenueCatState,
       purchase: purchaseRevenueCatPackage, restore: restoreRevenueCatPurchases,
+      wait: (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); }),
     });
   }, [userId, babyId, householdId]);
   useLayoutEffect(() => { controller.activate(); return controller.dispose; }, [controller]);

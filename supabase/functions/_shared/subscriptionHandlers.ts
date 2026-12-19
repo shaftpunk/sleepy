@@ -18,6 +18,9 @@ async function input(req: Request): Promise<unknown> {
   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
   try{return JSON.parse(new TextDecoder().decode(bytes));}catch{throw new SubscriptionError(400,"invalid_request");}
 }
+// Only a conflict established from verified provider data or our own verified records.
+// Never inferred from timeouts, provider errors or missing data: those stay retryable.
+const ownershipConflict=(error: unknown)=>error instanceof SubscriptionError && error.status===409 && error.message==="subscription_ownership_conflict";
 const errorResponse=(error: unknown)=>error instanceof SubscriptionError ? response({error:error.message},error.status) : response({error:"subscription_verification_unavailable"},503);
 export function createSubscriptionHandlers(deps: Dependencies) {
   const diagnostics = deps.diagnostics ?? createSubscriptionDiagnostics();
@@ -108,7 +111,13 @@ export function createSubscriptionHandlers(deps: Dependencies) {
       if(process===false)return response({received:true,duplicate:true});
       if(process!==true)throw new SubscriptionError(503,"webhook_inbox_unavailable");
       accepted={id:event.id,hash};
-      for(const user of event.users)await reconcile(user,config);
+      const conflicts:string[]=[];
+      for(const user of event.users){try{await reconcile(user,config);}catch(error){if(!ownershipConflict(error))throw error;conflicts.push(user);}}
+      if(conflicts.length){
+        await deps.rpc("revenuecat_conflict_event",{p_id:event.id,p_hash:hash,p_users:conflicts});
+        diagnostics.emit("webhook_conflict","failure",{category:"ownership_conflict"});
+        return response({received:true,conflict:true});
+      }
       await deps.rpc("revenuecat_finish_event",{p_id:event.id,p_hash:hash,p_success:true});
       return response({received:true});
     }catch(error){
@@ -124,11 +133,12 @@ export function createSubscriptionHandlers(deps: Dependencies) {
       const work=record(await deps.rpc("revenuecat_maintenance_work",{p_project:config.project,p_app:config.app}));
       if(!Array.isArray(work.events)||!Array.isArray(work.users))throw new SubscriptionError(503,"maintenance_unavailable");
       let refreshed=0,failed=0;
-      for(const raw of work.events){const e=record(raw);let success=true;
+      for(const raw of work.events){const e=record(raw);let success=true;const conflicts:string[]=[];
         if(!Array.isArray(e.users))throw new SubscriptionError(503,"maintenance_unavailable");
         for(const user of e.users){if(!uuid(user))throw new SubscriptionError(503,"maintenance_unavailable");
-          try{await reconcile(user,config);refreshed++;}catch{success=false;failed++;}}
-        await deps.rpc("revenuecat_finish_event",{p_id:e.id,p_hash:e.hash,p_success:success});
+          try{await reconcile(user,config);refreshed++;}catch(error){if(ownershipConflict(error))conflicts.push(user);else{success=false;failed++;}}}
+        if(success&&conflicts.length)await deps.rpc("revenuecat_conflict_event",{p_id:e.id,p_hash:e.hash,p_users:conflicts});
+        else await deps.rpc("revenuecat_finish_event",{p_id:e.id,p_hash:e.hash,p_success:success});
       }
       for(const user of work.users){if(!uuid(user))throw new SubscriptionError(503,"maintenance_unavailable");
         try{await reconcile(user,config);refreshed++;}catch{failed++;}}

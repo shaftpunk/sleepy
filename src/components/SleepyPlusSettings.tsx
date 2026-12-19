@@ -24,7 +24,7 @@ export default function SleepyPlusSettings() {
   const [showInternal, setShowInternal] = useState(false);
   const verified = entitlements.verificationState === "verified";
   const status = entitlements.loading ? "common.loading" : verified
-    ? entitlements.isPlus ? "settings.plusActive" : "settings.plusFree"
+    ? entitlements.isPlus ? entitlements.sandboxTest ? "settings.plusSandboxTest" : "settings.plusActive" : "settings.plusFree"
     : "settings.plusUnknown";
   const native = revenueCatAvailable();
   const context = !household.loading && user && household.userId === user.id && household.babyId && household.householdId
@@ -67,6 +67,7 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     return createPurchaseTestController(userId, scope, () => isSessionGenerationCurrent(generation), {
       purchase: purchaseRevenueCatPackage, restore: restoreRevenueCatPurchases,
       refresh: refreshRevenueCatState, reconcile: reconcileRevenueCatState,
+      wait: (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); }),
     });
   }, [babyId, householdId, userId]);
   useLayoutEffect(() => { controller.activate(); return controller.dispose; }, [controller]);
@@ -91,8 +92,12 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
   }, [upgrade, attempt, evidence.refreshedAt]);
 
   const resultKey = state.result ? purchaseMessageKey(state.result) : null;
+  // Final states: verified, sandbox verified, ownership or sign-in problem, or (after about
+  // two minutes of checks) "may have completed" with Refresh and Restore.
   const message = state.issue ? t(`purchases.${state.issue}`)
-    : resultKey ? t(resultKey === "purchases.sandboxVerified" ? "purchases.statusUpdated" : resultKey) : null;
+    : state.activation === "timedOut" ? t("purchases.completedUnknown")
+    : state.activation === "retrying" && state.paymentPending ? t("purchases.activationPending")
+    : resultKey ? t(resultKey) : null;
   return <>
     {upgrade && offering && offering !== "unavailable" && <div className="settings-detail-actions">
       <button type="button" className="primary-button" disabled={state.busy}
@@ -108,8 +113,12 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     </p>}
     {canUpgrade && (evidence.status === "error" || evidence.status === "unavailable") &&
       <p className="muted">{t("purchases.unavailable")}</p>}
-    <button type="button" className="secondary-button" disabled={state.busy || evidence.status === "loading"}
-      onClick={() => void controller.run("restore")}>{t("settings.plusRestore")}</button>
+    <div className="settings-detail-actions">
+      <button type="button" className="secondary-button" disabled={state.busy}
+        onClick={() => void controller.run("refresh")}>{t("settings.plusRefresh")}</button>
+      <button type="button" className="secondary-button" disabled={state.busy || evidence.status === "loading"}
+        onClick={() => void controller.run("restore")}>{t("settings.plusRestore")}</button>
+    </div>
     {(isPlus || evidence.status === "active") && <a className="settings-text-link"
       href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener noreferrer">{t("settings.plusManage")}</a>}
     {(state.busy || message) && <p role="status">{state.busy ? t("common.loading") : message}</p>}

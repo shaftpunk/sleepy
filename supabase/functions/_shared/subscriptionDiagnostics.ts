@@ -4,17 +4,17 @@ const stages = ["reconciliation", "reconciliation_job", "provider_configuration"
   "revenuecat_app_lookup", "revenuecat_customer_lookup", "revenuecat_subscriptions_lookup",
   "revenuecat_known_subscription_lookup", "revenuecat_product_lookup", "revenuecat_entitlements_lookup",
   "revenuecat_subscription_search", "apple_verification", "apple_credentials", "apple_http_verification",
-  "apple_response_validation", "apply_rpc", "entitlement_resolve", "rpc"] as const;
+  "apple_response_validation", "apply_rpc", "entitlement_resolve", "rpc", "webhook_conflict"] as const;
 export type DiagnosticStage = typeof stages[number];
 const endpoints = ["app", "customer", "customer_subscriptions", "subscription", "product", "subscription_entitlements", "subscription_search"] as const;
 export type ProviderEndpoint = typeof endpoints[number];
 const categories = ["provider_auth_or_permission", "provider_http_failure", "provider_transport_failure",
   "provider_response_validation", "provider_configuration", "provider_timeout", "provider_snapshot_limits",
   "apple_credential_configuration", "apple_http_verification", "apple_response_validation",
-  "rpc_failure", "reconciliation_validation", "unexpected_failure"] as const;
+  "rpc_failure", "reconciliation_validation", "ownership_conflict", "unexpected_failure"] as const;
 type Category = typeof categories[number];
 const rpcNames = ["revenuecat_begin", "revenuecat_apply", "revenuecat_prepare", "revenuecat_cancel_intent",
-  "revenuecat_transfer", "revenuecat_accept_event", "revenuecat_finish_event", "revenuecat_maintenance_work",
+  "revenuecat_transfer", "revenuecat_accept_event", "revenuecat_finish_event", "revenuecat_conflict_event", "revenuecat_maintenance_work",
   "resolve_household_entitlements"];
 type Fields = { endpoint?: ProviderEndpoint; http_status?: number | null; attempt?: number;
   request_id?: string | null; elapsed_ms?: number; category?: Category; rpc_name?: string; postgres_code?: string | null };

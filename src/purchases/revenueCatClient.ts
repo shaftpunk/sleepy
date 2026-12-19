@@ -1,6 +1,6 @@
 import { EMPTY_OFFERING_DISCOVERY, purchaseDiagnostic, type OfferingDiscovery, type PurchaseDiagnostic, type PurchaseOperation } from "./revenueCatDiagnostics";
 import { PURCHASES_ERROR_CODE, LOG_LEVEL, type PurchasesPlugin, type PurchasesCallbackId } from "@revenuecat/purchases-capacitor";
-import { customerEvidence, EMPTY_PURCHASE_EVIDENCE, offeringPackage, PurchaseFailure, REVENUECAT,
+import { customerEvidence, EMPTY_PURCHASE_EVIDENCE, FINAL_RECONCILIATION_ISSUES, offeringPackage, PurchaseFailure, REVENUECAT,
   type PurchaseContext, type PurchaseEvidence, type PurchaseIssue, type PurchasePlan, type PurchaseResult, type ServerReconciliation, type RevenueCatDiagnostics } from "./revenueCatModel";
 
 type Runtime = { sdk: PurchasesPlugin; supported: () => boolean; apiKey: () => string | undefined;
@@ -211,14 +211,20 @@ export function createRevenueCatClient(runtime: Runtime) {
   function moneyOperation(kind: "purchase" | "restore", requested?: PurchaseContext, plan?: PurchasePlan): Promise<PurchaseResult> {
     const version = epoch;
     let reconciliation:ServerReconciliation|undefined;
+    // A typed final server answer (another account owns the purchase, signed out, invalid
+    // context) is reported as such; only unverified or temporary failures stay pending.
+    let syncIssue:PurchaseIssue|null=null;
     async function sync(intentId?:string,transactionId?:string){
       if(!runtime.reconcilePurchase)return;
       try{assertCurrent(version);const value=await step("reconciliation",version,()=>runtime.reconcilePurchase!(intentId,kind==="restore",transactionId));assertCurrent(version);reconciliation=value;
         if (["verified", "sandboxVerified"].includes(value.state) && value.householdId === retryProof?.context.householdId) retryProof = null;}
-      catch{reconciliation={state:"pending",householdId:null};}
+      catch(error){
+        if(error instanceof PurchaseFailure&&FINAL_RECONCILIATION_ISSUES.includes(error.issue)){reconciliation=undefined;syncIssue=error.issue;}
+        else reconciliation={state:"pending",householdId:null};
+      }
     }
     const result = (status: PurchaseResult["status"], failure: PurchaseIssue | null = null): PurchaseResult => ({ status,
-      evidence: current(version) ? snapshot() : EMPTY_PURCHASE_EVIDENCE, issue: failure,
+      evidence: current(version) ? snapshot() : EMPTY_PURCHASE_EVIDENCE, issue: failure ?? syncIssue,
       ...(current(version)&&reconciliation?{reconciliation}:{}) });
     try { assertCurrent(version); if (kind === "purchase") assertContext(requested); }
     catch (error) { return Promise.resolve(result("error", issue(error))); }

@@ -3,7 +3,9 @@ import type { HouseholdContext } from "../households/context";
 
 export type EntitlementResolution = { householdId: string; tier: Tier; isPlus: boolean; features: Feature[];
   verificationState: "verified"; verifiedAt: string; validUntil: string | null; recheckAt: string; policyVersion: 1;
-  enforced: boolean };
+  enforced: boolean;
+  // Plus that exists only through verified sandbox evidence in an approved test household.
+  sandboxTest: boolean };
 // Purchase reconciliation reports tier only (its server allowlist omits the policy):
 // pass requirePolicy=false there. Its result is never used as the enforcement decision.
 export function parseEntitlementResolution(value: unknown, householdId: string, requirePolicy = true): EntitlementResolution {
@@ -21,7 +23,8 @@ export function parseEntitlementResolution(value: unknown, householdId: string, 
   if (JSON.stringify([...row.features].sort()) !== JSON.stringify(expected)) throw new Error("Entitlement feature policy mismatch");
   return { householdId, tier: row.tier as Tier, isPlus: row.is_plus as boolean, features: row.features as Feature[],
     verificationState: "verified", verifiedAt: row.verified_at, validUntil: row.valid_until as string | null,
-    recheckAt: row.recheck_at, policyVersion: 1, enforced: row.enforced === false ? false : true };
+    recheckAt: row.recheck_at, policyVersion: 1, enforced: row.enforced === false ? false : true,
+    sandboxTest: row.tier === "plus" && row.sandbox_test === true };
 }
 export function sameHouseholdContext(a: HouseholdContext | null, b: HouseholdContext | null): boolean {
   return Boolean(a && b && a.userId === b.userId && a.babyId === b.babyId && a.householdId === b.householdId);

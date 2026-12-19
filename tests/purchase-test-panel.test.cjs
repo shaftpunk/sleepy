@@ -89,3 +89,67 @@ test('reconciliation errors stay friendly but retain their own safe diagnostic o
   const f=fixture({reconcile:async()=>{throw Error('Service unavailable.')}});await f.controller.run('refresh');
   const state=f.controller.snapshot();assert.equal(state.issue,'network');assert.equal(state.operationErrors[0].operation,'reconciliation');assert.equal(state.operationErrors[0].message,'Service unavailable.');
 });
+
+// Bounded activation retries (build 53).
+const ctrlModel=load(path.join(path.dirname('src/purchases/purchaseTestController.ts'),'./revenueCatModel')+'.ts');
+const {purchaseMessageKey}=load('src/purchases/purchaseMessages.ts');
+const settle=async f=>{for(let i=0;i<200&&f.controller.snapshot().activation==='retrying';i++)await new Promise(r=>setImmediate(r));
+  for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));};
+const pendingPurchase=async()=>({status:'purchased',evidence,issue:null,reconciliation:{state:'pending',householdId:null}});
+const verified={state:'verified',subscriptionState:'production',householdId:H,entitlement:{householdId:H,tier:'plus',isPlus:true,verificationState:'verified',validUntil:null}};
+function retrying(reconcile,overrides={}){const delays=[];let attempts=0;
+  const f=fixture({purchase:pendingPurchase,wait:async ms=>{delays.push(ms);},reconcile:async()=>{attempts++;return reconcile(attempts);},...overrides});
+  return {...f,delays,attempts:()=>attempts};}
+test('network failure followed by successful reconciliation activates without another purchase',async()=>{
+  let purchases=0;const f=retrying(n=>{if(n<3)throw Error('offline');return verified;},{purchase:async()=>{purchases++;return pendingPurchase();}});
+  await f.controller.run('monthly');await settle(f);const s=f.controller.snapshot();
+  assert.deepEqual(f.delays,[2000,5000,15000]);assert.equal(s.paymentPending,false);assert.equal(s.activation,'idle');
+  assert.equal(s.reconciliation.state,'verified');assert.equal(purchaseMessageKey(s.result),'purchases.statusUpdated');
+  assert.equal(purchases,1,'exactly one Apple purchase');
+});
+test('reconciliation timeout ends in a clear final state after about two minutes, offering Refresh and Restore',async()=>{
+  const f=retrying(()=>{throw Error('still down');});await f.controller.run('monthly');await settle(f);const s=f.controller.snapshot();
+  assert.deepEqual(f.delays,Array.from(load('src/purchases/purchaseTestController.ts').ACTIVATION_RETRY_DELAYS_MS));assert.ok(f.delays.reduce((a,b)=>a+b)<=120000);
+  assert.equal(f.attempts(),5);assert.equal(s.activation,'timedOut');assert.equal(s.paymentPending,true,'no second charge offered while it may have completed');
+});
+test('refresh after timeout clears pending once verified; a Free answer keeps the final may-have-completed state',async()=>{
+  let answer=()=>{throw Error('down');};const f=retrying(()=>answer());await f.controller.run('monthly');await settle(f);
+  answer=()=>({state:'free',householdId:null});await f.controller.run('refresh');assert.equal(f.controller.snapshot().activation,'timedOut');assert.equal(f.controller.snapshot().paymentPending,true);
+  answer=()=>verified;await f.controller.run('refresh');const s=f.controller.snapshot();assert.equal(s.paymentPending,false);assert.equal(s.activation,'idle');assert.equal(s.issue,null);
+});
+test('ownership or sign-in answers end activation immediately and are shown; temporary errors never become conflicts',async()=>{
+  for(const issue of ['ownership','authentication']){
+    const f=retrying(()=>{throw new ctrlModel.PurchaseFailure(issue);});await f.controller.run('monthly');await settle(f);const s=f.controller.snapshot();
+    assert.equal(f.attempts(),1);assert.equal(s.issue,issue);assert.equal(s.paymentPending,false);assert.equal(s.activation,'idle');
+  }
+  const g=retrying(()=>{throw new ctrlModel.PurchaseFailure('network');});await g.controller.run('monthly');await settle(g);
+  assert.equal(g.attempts(),5);assert.equal(g.controller.snapshot().issue,null);assert.equal(g.controller.snapshot().activation,'timedOut');
+  // Purchase result already carrying a final issue does not start retries.
+  const h=retrying(()=>verified,{purchase:async()=>({status:'purchased',evidence,issue:'ownership'})});await h.controller.run('monthly');await settle(h);
+  assert.equal(h.delays.length,0);assert.equal(h.controller.snapshot().paymentPending,false);assert.equal(h.controller.snapshot().issue,'ownership');
+  // Refresh with an ownership answer is final too.
+  const r=retrying(()=>{throw new ctrlModel.PurchaseFailure('ownership');},{wait:undefined});await r.controller.run('monthly');await r.controller.run('refresh');
+  assert.equal(r.controller.snapshot().issue,'ownership');assert.equal(r.controller.snapshot().paymentPending,false);
+});
+test('Apple approval pending, household choice and disposal stop automatic checks',async()=>{
+  const a=retrying(()=>verified,{purchase:async()=>({status:'pending',evidence,issue:null})});await a.controller.run('monthly');await settle(a);
+  assert.equal(a.delays.length,0);assert.equal(a.controller.snapshot().paymentPending,true);
+  const b=retrying(()=>({state:'assignmentRequired',householdId:null}));await b.controller.run('monthly');await settle(b);
+  assert.equal(b.attempts(),1);assert.equal(b.controller.snapshot().activation,'idle');assert.equal(purchaseMessageKey(b.controller.snapshot().result),'purchases.assignmentRequired');
+  const d=deferred();const c=retrying(()=>verified,{wait:async()=>d.promise});await c.controller.run('monthly');c.controller.dispose();d.resolve();await settle(c);
+  assert.equal(c.attempts(),0,'no server call after the screen or account is gone');
+});
+test('sandbox outcomes: verified without access says so; approved test household says test access, never paid',()=>{
+  const base={status:'purchased',evidence,issue:null};
+  assert.equal(purchaseMessageKey({...base,reconciliation:server}),'purchases.sandboxVerified');
+  const active={state:'verified',subscriptionState:'sandbox',householdId:H,entitlement:{householdId:H,tier:'plus',isPlus:true,verificationState:'verified',validUntil:new Date().toISOString()}};
+  assert.equal(purchaseMessageKey({...base,reconciliation:active}),'purchases.sandboxTestActive');
+  assert.equal(purchaseMessageKey({...base,reconciliation:verified}),'purchases.statusUpdated');
+  for(const lang of ['en','no']){const t=translate(lang);
+    assert.match(t('purchases.sandboxVerified'),/Sandbox/i);assert.match(t('purchases.sandboxTestActive'),/(not a paid|ikke et betalt)/);
+    assert.match(t('settings.plusSandboxTest'),/(not a paid|ikke et betalt)/);assert.ok(t('settings.plusRefresh'));}
+  const settings=fs.readFileSync('src/components/SleepyPlusSettings.tsx','utf8');
+  assert.match(settings,/controller\.run\("refresh"\)/);assert.match(settings,/controller\.run\("restore"\)/);
+  assert.match(settings,/entitlements\.sandboxTest \? "settings\.plusSandboxTest"/);
+  assert.doesNotMatch(settings,/resultKey === "purchases\.sandboxVerified" \? "purchases\.statusUpdated"/,'sandbox Free result is no longer shown as a generic update');
+});

@@ -234,3 +234,16 @@ test('offline Plus: only after verification, local features only, 24 h and paid-
   assert.match(provider,/registerBeforeSignOut\(async \(\) => \{ setSnapshot\(null\); forgetEntitlementCache\(\); \}\)/);
   assert.doesNotMatch(fs.readFileSync('src/services/subscriptionReconciliationService.ts','utf8'),/rememberPlus|plusOffline/,'purchase reconciliation never writes offline Plus');
 });
+test('sandbox test access is labelled, never paid, and its offline cache cannot outlive the approval',()=>{
+  const allowEnd='2026-11-11T14:00:00Z';
+  const sandbox=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:allowEnd,sandbox_test:true},'A');
+  assert.equal(sandbox.sandboxTest,true);assert.equal(sandbox.tier,'plus');
+  assert.equal(model.parseEntitlementResolution({...payload('plus'),enforced:true},'A').sandboxTest,false,'older servers omit the field');
+  assert.equal(model.parseEntitlementResolution({...payload('free'),enforced:true,sandbox_test:true},'A').sandboxTest,false);
+  assert.equal(model.parseEntitlementResolution({...payload('plus'),enforced:true,sandbox_test:'true'},'A').sandboxTest,false);
+  const storage=new Map(),api=loader({}, {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})('src/entitlements/policyCache.ts');
+  const verifiedAt=Date.parse('2026-11-11T12:00:00Z');api.rememberPlus('u','A',sandbox.validUntil,verifiedAt);
+  assert.equal(api.cachedPlusUntil('u','A',verifiedAt+60000),Date.parse(allowEnd),'offline end is the approval end, not 24 h');
+  assert.equal(api.cachedPlusUntil('u','A',Date.parse(allowEnd)),null);
+  const provider=fs.readFileSync('src/entitlements/EntitlementProvider.tsx','utf8');assert.match(provider,/sandboxTest: verified\?\.sandboxTest \?\? false/);
+});
