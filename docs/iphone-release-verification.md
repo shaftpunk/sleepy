@@ -56,7 +56,7 @@ When either minimum is positive, missing or malformed client identity fails prot
 
 ## Physical iPhone acceptance record
 
-All boxes pending. Record candidate SHA, build, device and iOS, locale, scenario, timestamp and redacted evidence. Test only synthetic accounts, children and Apple sandbox purchases. Use an isolated enforced test build and backend for lifecycle and destructive cases. Repeat non-destructive checks on the signed original-backend candidate with enforcement off. Never enable production to run a test.
+Target: **TestFlight build 52** (main 87a286d, production backend, migration 20261220100000 applied, all activation switches off). All boxes pending; nothing on this list has been verified on a physical iPhone yet. Record candidate SHA, build, device and iOS, locale, scenario, timestamp and redacted evidence. Test only synthetic accounts, children and Apple sandbox purchases. Use an isolated enforced test build and backend for lifecycle and destructive cases. Repeat non-destructive checks on the signed original-backend candidate with enforcement off. Never enable production to run a test.
 
 - [ ] On macOS use the existing release workflow on the verified main SHA after approval to publish that SHA. Keep upload and diagnostics off. Verify signature, provisioning, version 1.0, unique build, original bundle and .widgets extension, shared groups, APNs, Apple sign-in and production backend. Distribute privately only when authorized.
 - [ ] In Norwegian and English test cold start, moon pulse, onboarding, guardian confirmation, Apple sign-in and account switching. Check Free tracking, edit and history, seven-day rhythm, basic Sleep Clock, age guidance, timer and generic reminders. Confirm raw JSON and rights work without payment.

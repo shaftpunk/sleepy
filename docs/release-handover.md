@@ -2,20 +2,32 @@
 
 Read this file first. It supersedes the status lines in the [launch report](launch-report.md), [Plus gate](plus-launch-gate.md) and [iPhone verification](iphone-release-verification.md). Those files remain the detailed procedures. **Public launch: NO-GO. Paid launch: NO-GO.**
 
-## Current state (19 December 2026, about 13:00 UTC)
+## Current state (19 December 2026, about 14:10 UTC)
 
-- Workspace C:\Users\larsm\sleepy, branch main. origin/main = **625f72c** (released). Local docs commits after it are not pushed, because every main push redeploys production web. Push them with the next release. Untracked admin traffic, design kits, experiments, the bundle, the stray `on` file and supabase/.temp drift are unrelated. Never stage them.
-- **Production database migrated** (zebrmlignzctngbxijql). The ledger shows 24 applied and 0 pending. Applied 12:18:57–12:19:05 UTC from a clean `git archive 625f72c` export, after a dry run that matched exactly: 20261218120000, 20261218130000, 20261219100000, 20261219110000 and the transitional 20261219120000_legacy_creation_notice. The untracked admin traffic migration was excluded.
-- **Edge Functions:** family-message v12 (verify_jwt true), sound-monitor-status v11 and subscription-reconcile v11 (verify_jwt false, unchanged). All three boot and reject unauthenticated calls (401, 400, 401). The other seven functions are unchanged.
-- **Web:** main pushed e7d02b9..625f72c at 12:20 UTC. Vercel Production deployment succeeded: https://sleepy-gscip0v7k-everntyrskogen.vercel.app, alias https://sleepy-vert-ten.vercel.app. `/`, `/log`, `/settings`, `/privacy`, `/terms` and `/support` all return 200. The live bundle contains the guardian flow and the production project reference, not the test project. Privacy and terms remain the "pending approval" holding pages.
-- **iOS:** [run 50486774889](https://github.com/shaftpunk/sleepy/actions/runs/50486774889) on main 625f72c signed Sleepy 1.0 **build 51**, with app, widget, App Store profiles and production backend verified. Upload succeeded (delivery 50de78b0-a1df-47d4-98e9-23da4c849609). Apple processing **VALID**. Internal and external state **MISSING_EXPORT_COMPLIANCE** (owner action 1). App Store Connect Apple ID 6832604832.
-- **Controls still off:** `sleepy_compatibility()` returns min_ios 0, min_web 0, app_id null. plus_gate holds its single seeded false row. `ENTITLEMENT_ENFORCEMENT_ENABLED = false`. No retention schedule exists and privacy_retention_audit is empty. The research pilot is untouched. No customer record was read or modified.
-- **Recovery basis:** daily physical backups, newest COMPLETED at 03:11 UTC 19 Dec. PITR off. **No restore test was performed. The owner explicitly accepted proceeding without one.** Every migration is a single transaction and additive. Prefer forward fixes.
-- **Legacy clients:** pre-guardian web and iOS builds keep sign-in, tracking, history, households, invitations and privacy access. Their 3-argument household or child creation creates nothing and shows "Oppdater Sleepy for å legge til et barn. Update Sleepy to add a child." No authority statement is inferred. Rehearsed on isolated and tested in tests/privacy-operations.test.cjs.
-- **Regression on 625f72c:** 537/537 passed, 0 skipped. ESLint, web and native builds passed. Live Activity and native push migration suites passed on 10f2e7d.
-- **Not verified with real sessions:** authenticated RLS, household and entitlement checks against production or the isolated project. No synthetic passwords are stored locally. These are covered by owner actions 3 and 5.
+- Workspace C:\Users\larsm\sleepy, branch main. origin/main = **87a286d** (released; code candidate b0ac567 plus a docs commit). Untracked admin traffic, design kits, experiments, the bundle, the stray `on` file and supabase/.temp drift are unrelated. Never stage them.
+- **Production database** (zebrmlignzctngbxijql). The newest backup before the change was COMPLETED at 12:19 UTC on 19 Dec (9 daily backups, PITR off). **No restore test has been performed.**
+  - The migration ran from a clean `git archive 87a286d` export, which does not contain the admin traffic migration. `migration list` showed exactly 20261220100000 pending, and the dry run listed only that file.
+  - Applied 13:50:55–13:50:59 UTC. The ledger now shows **25 applied, 0 pending, 0 remote-only**.
+  - Verified read-only: an authenticated member's `resolve_household_entitlements` returns the new `enforced: false` with all 10 expected keys. The override table has RLS on and service_role cannot read it.
+  - The 625f72c/build 51 parser accepts the new response.
+  - No Edge Function redeploy was needed.
+- **Web:** main pushed 625f72c..87a286d. Vercel Production deployment 8688139345 succeeded: https://sleepy-dmka02z49-everntyrskogen.vercel.app, alias https://sleepy-vert-ten.vercel.app. `/`, `/log`, `/settings`, `/settings/account`, `/privacy`, `/terms` and `/support` return 200. The live bundle contains the production reference, no test reference, and the new policy and offline Plus code. Supabase auth and REST answer (401 without an API key, as expected).
+- **iOS:** [run 50495403778](https://github.com/shaftpunk/sleepy/actions/runs/50495403778) on main 87a286d signed Sleepy 1.0 **build 52**.
+  - Verified: bundle no.strandeconsulting.sleepy plus .widgets, team D4C5KHQKM4, the production backend in the signed IPA, and LiveActivityCore tests 13/13.
+  - Upload succeeded (delivery 83cc769a-0a32-4e87-a56f-d76118887e8e). Apple processing **VALID**. Internal and external state **MISSING_EXPORT_COMPLIANCE** (owner action 1).
+  - altool warned that from April 2027 builds need the iOS 27 SDK. This build is not affected.
+  - Sign-only rehearsal: run 50494075544 on rc/b0ac567.
+- **Controls still off (verified after the migration):**
+  - plus_gate is false, with 0 rows in plus_enforcement_overrides and 0 households for which `plus_enforced` is true.
+  - 0 household_access_grants, and the 2 entitlement_funding_sources are unchanged.
+  - Households and memberships are unchanged (7 and 12).
+  - `sleepy_compatibility()` returns min_ios 0, min_web 0, app_id null.
+  - The only cron jobs are the pre-existing check-feeding-reminders and sleepy-subscription-maintenance. No retention schedule exists.
+  - The research pilot is untouched. No customer or purchase record was read individually or modified.
+- **Regression on b0ac567:** 542/542 passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed. The browser entitlement lifecycle passed in both modes. The mobile layout matrix passed 2,214 checks.
+- **Not verified:** physical iPhone acceptance (all boxes in [iphone-release-verification.md](iphone-release-verification.md) are pending), backup restoration, and authenticated sessions on device.
 
-## Remote Plus enforcement (local, not deployed)
+## Remote Plus enforcement (deployed 19 Dec, inactive)
 
 This supersedes the client-constant activation step 3 in [plus-launch-gate.md](plus-launch-gate.md). The hardcoded `ENTITLEMENT_ENFORCEMENT_ENABLED` is removed. Enforcement is now server-resolved per household.
 
@@ -59,7 +71,7 @@ update private.plus_gate set enabled=false where singleton returning enabled;
 
 Never edit `private.entitlement_funding_sources`. Sandbox rows never grant production Plus.
 
-### Deployment of this change (not authorised yet)
+### Deployment of this change (completed 19 Dec, see Current state)
 
 Production ledger verified read-only on 19 Dec: 24 applied, 0 remote-only. From the primary folder `migration list` also shows the untracked `20261127120000_admin_traffic`. **That migration must not be deployed**, which is why the release is run from a clean export.
 
@@ -70,7 +82,7 @@ Production ledger verified read-only on 19 Dec: 24 applied, 0 remote-only. From 
 
 The order is mandatory. A new client that talks to a database without `enforced` treats the policy as enforced, which would show Free restrictions to everyone. Build 51 and web 625f72c are unaffected by the migration.
 
-## Build 52 release fixes (local, not deployed)
+## Build 52 release fixes (deployed 19 Dec)
 
 These are committed locally on top of the remote enforcement commit. Ship them together as one release.
 
@@ -90,8 +102,8 @@ These are committed locally on top of the remote enforcement commit. Ship them t
 
 ## Owner actions in order
 
-1. **Export compliance for build 51:** App Store Connect → Sleepy → TestFlight → build 1.0 (51) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.
-2. **Internal TestFlight:** TestFlight → Internal Testing → the existing internal group → add build 51, unless the group distributes automatically. No external groups.
+1. **Export compliance for build 52** (and build 51 if still open): App Store Connect → Sleepy → TestFlight → build 1.0 (52) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.
+2. **Internal TestFlight:** TestFlight → Internal Testing → the existing internal group → add build 52, unless the group distributes automatically. No external groups. Then delete the temporary branch rc/b0ac567.
 3. **Production check on device:** sign in to your existing account. Confirm households, children and history are intact and log a sleep. Test adding a child (guardian statement) only in a synthetic household.
 4. **Physical acceptance:** follow [iphone-release-verification.md](iphone-release-verification.md) in this order: login → Free tracking → household and guardian authority → privacy request and JSON export → notifications and lock-screen privacy → Apple revocation with a dedicated synthetic Apple ID (production stops at request receipt) → sound monitoring → widget, Live Activity and Dynamic Island → StoreKit sandbox monthly and annual, cancel and restore → household entitlement sharing and member removal → expiry, refund and revocation → sandbox isolation (no production Plus from sandbox). Run enforced Free/Plus tests only on the isolated TEST build and backend. Never enable plus_gate in production for testing. No real purchases.
 5. Optional: a restore-to-new-project drill to close the recovery evidence gap, and SLEEPY_PASSWORD_* values to run `scripts/check-isolated.mjs`.
@@ -118,3 +130,15 @@ These are committed locally on top of the remote enforcement commit. Ship them t
 - Sign-only run 50482912830 (rc/10f2e7d) passed before the upload run.
 - Isolated sleepy-v2-test rehearsed all 5 migrations (ledger 24/24).
 - The first rollout attempt stopped at the backup gate (no backups, PITR off). The owner then upgraded the plan, and daily backups now exist.
+- 19 Dec 12:18–12:25 UTC: release of 625f72c (5 migrations, 3 Edge Functions, web, build 51). The previous status block follows.
+
+  - Workspace C:\Users\larsm\sleepy, branch main. origin/main = **625f72c** (released). Local docs commits after it are not pushed, because every main push redeploys production web. Push them with the next release. Untracked admin traffic, design kits, experiments, the bundle, the stray `on` file and supabase/.temp drift are unrelated. Never stage them.
+  - **Production database migrated** (zebrmlignzctngbxijql). The ledger shows 24 applied and 0 pending. Applied 12:18:57–12:19:05 UTC from a clean `git archive 625f72c` export, after a dry run that matched exactly: 20261218120000, 20261218130000, 20261219100000, 20261219110000 and the transitional 20261219120000_legacy_creation_notice. The untracked admin traffic migration was excluded.
+  - **Edge Functions:** family-message v12 (verify_jwt true), sound-monitor-status v11 and subscription-reconcile v11 (verify_jwt false, unchanged). All three boot and reject unauthenticated calls (401, 400, 401). The other seven functions are unchanged.
+  - **Web:** main pushed e7d02b9..625f72c at 12:20 UTC. Vercel Production deployment succeeded: https://sleepy-gscip0v7k-everntyrskogen.vercel.app, alias https://sleepy-vert-ten.vercel.app. `/`, `/log`, `/settings`, `/privacy`, `/terms` and `/support` all return 200. The live bundle contains the guardian flow and the production project reference, not the test project. Privacy and terms remain the "pending approval" holding pages.
+  - **iOS:** [run 50486774889](https://github.com/shaftpunk/sleepy/actions/runs/50486774889) on main 625f72c signed Sleepy 1.0 **build 51**, with app, widget, App Store profiles and production backend verified. Upload succeeded (delivery 50de78b0-a1df-47d4-98e9-23da4c849609). Apple processing **VALID**. Internal and external state **MISSING_EXPORT_COMPLIANCE** (owner action 1). App Store Connect Apple ID 6832604832.
+  - **Controls still off:** `sleepy_compatibility()` returns min_ios 0, min_web 0, app_id null. plus_gate holds its single seeded false row. `ENTITLEMENT_ENFORCEMENT_ENABLED = false`. No retention schedule exists and privacy_retention_audit is empty. The research pilot is untouched. No customer record was read or modified.
+  - **Recovery basis:** daily physical backups, newest COMPLETED at 03:11 UTC 19 Dec. PITR off. **No restore test was performed. The owner explicitly accepted proceeding without one.** Every migration is a single transaction and additive. Prefer forward fixes.
+  - **Legacy clients:** pre-guardian web and iOS builds keep sign-in, tracking, history, households, invitations and privacy access. Their 3-argument household or child creation creates nothing and shows "Oppdater Sleepy for å legge til et barn. Update Sleepy to add a child." No authority statement is inferred. Rehearsed on isolated and tested in tests/privacy-operations.test.cjs.
+  - **Regression on 625f72c:** 537/537 passed, 0 skipped. ESLint, web and native builds passed. Live Activity and native push migration suites passed on 10f2e7d.
+  - **Not verified with real sessions:** authenticated RLS, household and entitlement checks against production or the isolated project. No synthetic passwords are stored locally. These are covered by owner actions 3 and 5.
