@@ -2,6 +2,22 @@
 
 Read this file first. It supersedes the status lines in the [launch report](launch-report.md), [Plus gate](plus-launch-gate.md) and [iPhone verification](iphone-release-verification.md). Those files remain the detailed procedures. **Public launch: NO-GO. Paid launch: NO-GO.**
 
+## Build 54 release (final release candidate f2f6195)
+
+Scope: guardian consent (consent-v1) with a one-time prompt for existing children, deletion deadline wording, automatic-renewal disclosure, iPhone only, ITSAppUsesNonExemptEncryption = NO. Isolated rehearsal of migration 20261222100000 and an account deletion drill passed (synthetic data, cleaned up).
+
+### Known outdated layout test mocks (not caused by build 54)
+
+Three checks in tests/mobile-layout.cjs fail with identical errors when run against the source of 6d0bae4 (before build 54) and of f2f6195, so they predate this release. They are test-harness defects, not app defects; fixing them is outside the launch scope.
+
+| Mode | Failure | Cause |
+|---|---|---|
+| --settings-only | Timeout waiting for the first /settings page | The predictionReminder.ts mock lacks the preservePendingReminder export added in 51a26c9 (6 Dec), so the module fails to load |
+| --settings-only (with that export patched in a temporary copy) | Plus page text matches /sandbox/ | The purchase fixture now ends in the build 53 sandbox-verified message; the assertion predates sandbox messages (a5f98cd onwards) |
+| --home-only | "state transition should preserve keyboard action focus" | Same failure with and without the build 54 Home prompt; harness timing around the sleep action |
+
+Build 54 screens were checked in a temporary patched copy instead: onboarding consent, Plus renewal line and the Home consent request pass the overflow, tap-target and contrast checks at 320, 390 and 430 px, light and dark, Norwegian and English. --entitlements-only passes unchanged.
+
 ## Readiness assessment (19 December 2026, 18:05 UTC, read-only)
 
 **Recommendation: internal TestFlight GO. Public launch NO-GO. Paid launch NO-GO.**
