@@ -21,6 +21,8 @@ import { getActiveSleepEstimate, sleepEstimateHistoryRevision, subscribeSleepEst
 import {useFeatureAccess} from "../entitlements/preview"
 import {useSoundStore} from "../stores/soundStore"
 import SoundMonitorPanel from "../components/SoundMonitorPanel";
+import GuardianConsentPrompt from "../components/GuardianConsentPrompt";
+import { useAuth } from "../auth/AuthProvider";
 import SleepPrimaryAction from "../components/SleepPrimaryAction";
 import { useAnalyticsData } from "../hooks/useAnalyticsData";
 import { computeNextFeedSide } from "../analytics/home";
@@ -45,6 +47,7 @@ export default function Home() {
   const babies = useAppStore(state => state.babies);
   const setCurrentBabyId = useAppStore(state => state.setCurrentBabyId);
   const { t } = useTranslation();
+  const { user } = useAuth();
   return <main className="home-page home-minimal clock-home">
     <div className="home-top">
       <header className={babies.length > 0 ? "home-header home-header-profile" : "home-header"}>
@@ -65,6 +68,7 @@ export default function Home() {
         </svg>
       </Link>
     </div>
+    {user && babies.length > 0 && <GuardianConsentPrompt userId={user.id} />}
     <HomeActivity key={currentBabyId} />
   </main>;
 }

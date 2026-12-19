@@ -99,12 +99,15 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     : state.activation === "retrying" && state.paymentPending ? t("purchases.activationPending")
     : resultKey ? t(resultKey) : null;
   return <>
-    {upgrade && offering && offering !== "unavailable" && <div className="settings-detail-actions">
-      <button type="button" className="primary-button" disabled={state.busy}
-        onClick={() => void controller.run("monthly")}>{t("settings.plusMonthly", { price: offering.monthly })}</button>
-      <button type="button" className="secondary-button" disabled={state.busy}
-        onClick={() => void controller.run("annual")}>{t("settings.plusAnnual", { price: offering.annual })}</button>
-    </div>}
+    {upgrade && offering && offering !== "unavailable" && <>
+      <div className="settings-detail-actions">
+        <button type="button" className="primary-button" disabled={state.busy}
+          onClick={() => void controller.run("monthly")}>{t("settings.plusMonthly", { price: offering.monthly })}</button>
+        <button type="button" className="secondary-button" disabled={state.busy}
+          onClick={() => void controller.run("annual")}>{t("settings.plusAnnual", { price: offering.annual })}</button>
+      </div>
+      <p className="muted">{t("settings.plusRenewal")}</p>
+    </>}
     {upgrade && !offering && <p className="muted" role="status">{t("common.loading")}</p>}
     {upgrade && offering === "unavailable" && <p role="status">{t("purchases.offering")}{" "}
       <button type="button" className="text-button" onClick={() => { setOffering(null); retry(value => value + 1); }}>

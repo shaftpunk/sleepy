@@ -19,8 +19,8 @@ Reuses [store-submission.md](store-submission.md) for the descriptions and keywo
 | Age rating | Complete the questionnaire: no violence, sexual content, gambling, horror; no unrestricted web access; no user-to-user public messaging (family alerts are fixed text within a private household); "Medical or treatment information": **none** (general guidance only, with disclaimer). Expected result: lowest rating (4+). Do not mark "Made for Kids" | M |
 | Pricing and availability | App free. **Availability: Norway** at launch (see DSA below). Release: manual release after approval | M |
 | App Privacy | Answers in [privacy-compliance-pack.md](privacy-compliance-pack.md) section 11 | **M** |
-| Export compliance | Uses only standard HTTPS/Apple encryption → "exempt" answer; add `ITSAppUsesNonExemptEncryption = NO` to Info.plist in the next build to stop per-build questions | M (answered per build until the key exists) |
-| EU DSA trader status | Required only for distribution in EU storefronts; the trader's address, phone and email are then **shown publicly**. Norway is not an EU member, so a Norway-only launch does not need it. If you add EU countries later, declare trader status first | Conditional |
+| Export compliance | Verified for build 54: networking uses only iOS system TLS (Supabase, RevenueCat, Sign in with Apple); the only cryptographic call in app code is a SHA-256 hash of the Sign in with Apple nonce (authentication, exempt); no custom or bundled cryptography. Build 54 declares `ITSAppUsesNonExemptEncryption = NO`, so App Store Connect no longer asks per build. No export documentation needed | Done in build 54 |
+| EU DSA trader status | **Decision C: Norway only at launch.** No trader declaration is needed, because no EU storefront is selected (Apple asks only when one is). In Pricing and Availability select **Norway only**. If EU countries are added later, declare trader status first (address, phone and email are then shown publicly) | Not needed for launch |
 | Content rights | No third-party content | M (declaration) |
 
 ## Screenshots (mandatory sets)
@@ -48,8 +48,20 @@ Suggested set (both languages, synthetic demo household): Home with active sleep
 
 - **Demo account (M, Guideline 2.1):** a dedicated synthetic account (email sign-in) with a synthetic household, a fictional child and about 2 weeks of sample entries. No real family data. Provide email and password in App Review Information.
 - **Purchases during review:** the reviewer buys in Apple's sandbox. Production gives sandbox purchases Plus only in an approved test household, so the review household needs **household enforcement plus a sandbox approval** for the review period (max 30 days; renew if review takes longer). Otherwise the reviewer sees "Sandbox purchases do not unlock Plus" and may reject under 2.1 or 3.1.1.
-- **Instructions (EN):** reuse store-submission.md "Reviewer instructions" steps 1–4, and add: "Account deletion: Settings → Account → Delete account. Deletion is completed by the developer within 30 days; no further steps are needed from the user." Build 53 tells the user they will be contacted by email to verify identity and learn the timeline; the release candidate replaces this with a stated deadline (see the launch plan).
+- **Instructions (EN):** reuse store-submission.md "Reviewer instructions" steps 1–4, and add:
+  - "Account deletion: Settings → Account → Request account deletion → confirm. The request is tied to the signed-in account (Sign in with Apple accounts re-authenticate with Apple). We complete deletion within 30 days and confirm by email; no further steps are needed from the user."
+  - "Adding a child asks the adult to confirm they are an adult with parental responsibility (or authorized by a guardian) and to give explicit consent to storing the child's care log. Families created before this version see a one-time, dismissible consent request on Home; the app is fully usable either way."
+  - "Sleepy Plus: the auto-renewal terms are shown under the purchase buttons; Terms and Privacy links are on the same screen."
+- **Device:** iPhone only (build 54 sets the device family to iPhone). Apple may still review on iPad in compatibility mode; no iPad screenshots are required.
 
 ## Release build
 
-Build 53 (or the final release candidate, see [launch-plan-mvp.md](launch-plan-mvp.md)), uploaded, export compliance answered, attached to version 1.0.
+**Build 54 (final release candidate)**, once approved and uploaded, attached to version 1.0. Build 53 is not submitted. Build 54 contains only:
+
+1. Explicit guardian consent when a child is added (statement `consent-v1`), and a one-time, non-blocking prompt for existing children. Consent records are private and auditable (who, when, version, authority, source). Withdrawal: request removal of the child's data in Settings → Account; erasing a child or account removes its consent records.
+2. Deletion wording: completion within 30 days, confirmation by email; the separate email identity step is removed (runbook updated).
+3. Automatic-renewal disclosure under the purchase buttons (NO and EN).
+4. iPhone-only device family (app and widget).
+5. `ITSAppUsesNonExemptEncryption = NO`.
+
+Requires database migration `20261222100000_guardian_consent` in production **before** build 54 reaches users. The migration is additive: build 53 and the current web app keep working unchanged.

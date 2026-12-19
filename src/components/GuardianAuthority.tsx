@@ -1,13 +1,13 @@
 import { useTranslation } from "../i18n";
 
-export type GuardianStatement = { adult: boolean; authority: "" | "guardian" | "authorized_adult" };
+import type { GuardianStatement } from "./guardianStatement";
 
 export function GuardianAuthority({ value, onChange }: {
   value: GuardianStatement;
   onChange: (value: GuardianStatement) => void;
 }) {
   const { t } = useTranslation();
-  return <fieldset>
+  return <fieldset className="guardian-statement">
     <legend>{t("privacyOperations.guardianTitle")}</legend>
     <label>
       <input type="checkbox" required checked={value.adult}
@@ -27,5 +27,11 @@ export function GuardianAuthority({ value, onChange }: {
         <option value="authorized_adult">{t("privacyOperations.authorized")}</option>
       </select>
     </label>
+    <label>
+      <input type="checkbox" required checked={value.consent}
+        onChange={event => onChange({ ...value, consent: event.target.checked })} />
+      {t("privacyOperations.consent")}
+    </label>
+    <p className="muted">{t("privacyOperations.consentWithdraw")}</p>
   </fieldset>;
 }

@@ -31,6 +31,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sleepy uses the microphone for sound-level monitoring you start, including while the screen is locked or you use other apps. Audio is analyzed on your device and is not recorded.</string>
 	<key>UIBackgroundModes</key>

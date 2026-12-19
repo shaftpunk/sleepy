@@ -1,4 +1,5 @@
-import { GuardianAuthority, type GuardianStatement } from "./GuardianAuthority";
+import { GuardianAuthority } from "./GuardianAuthority";
+import { emptyGuardianStatement, guardianStatementComplete, type GuardianStatement } from "./guardianStatement";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { isValidBirthDateInput } from "../analytics/localDate";
@@ -31,7 +32,7 @@ export default function AddChildSettings() {
   const [householdChoice, setHouseholdId] = useState("");
   const householdId = chooseHouseholdId(households, householdChoice || activeHouseholdId) ?? "";
   const [name, setName] = useState("");
-  const [guardian, setGuardian] = useState<GuardianStatement>({ adult: false, authority: "" });
+  const [guardian, setGuardian] = useState<GuardianStatement>(emptyGuardianStatement);
   const [birthDate, setBirthDate] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [loadingHouseholds, setLoadingHouseholds] = useState(true);
@@ -70,7 +71,7 @@ export default function AddChildSettings() {
     setError(null);
     setMessage(null);
 
-    if (!householdId || !name.trim() || !guardian.adult || !guardian.authority) {
+    if (!householdId || !name.trim() || !guardianStatementComplete(guardian)) {
       setError(t("settings.addChildRequired"));
       return;
     }

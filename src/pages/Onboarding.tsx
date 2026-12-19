@@ -1,4 +1,5 @@
-import { GuardianAuthority, type GuardianStatement } from "../components/GuardianAuthority";
+import { GuardianAuthority } from "../components/GuardianAuthority";
+import { emptyGuardianStatement, guardianStatementComplete, type GuardianStatement } from "../components/guardianStatement";
 import {
   useState,
   type FormEvent,
@@ -30,7 +31,7 @@ export default function Onboarding({
 }: OnboardingProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [guardian, setGuardian] = useState<GuardianStatement>({ adult: false, authority: "" });
+  const [guardian, setGuardian] = useState<GuardianStatement>(emptyGuardianStatement);
 
   const [
     mode,
@@ -77,7 +78,7 @@ export default function Onboarding({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
-    if (!guardian.adult || !guardian.authority) return;
+    if (!guardianStatementComplete(guardian)) return;
 
     setLoading(true);
     setErrorMessage(null);

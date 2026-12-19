@@ -102,6 +102,11 @@ Vi selger ikke opplysninger, viser ikke reklame, bruker ikke analyse- eller spor
 - EN: "Sleepy Plus renews automatically at the price shown until you cancel at least 24 hours before the period ends. Manage or cancel in your Apple Account settings."
 - NO: "Sleepy Plus fornyes automatisk til prisen som vises, til du sier opp senest 24 timer før perioden utløper. Administrer eller si opp i innstillingene for Apple-kontoen."
 
-**Explicit consent at child creation (statement v2, replaces the authority-only statement).**
-- EN: "I confirm that I am an adult with parental responsibility for this child, or authorised by a guardian, and I consent to Sleepy storing the child's name, date of birth and care log (sleep, feeding, diapers and notes), which may reveal health information, to provide the service. I can withdraw consent by asking for the child's log to be deleted."
-- NO: "Jeg bekrefter at jeg er voksen og har foreldreansvar for dette barnet, eller fullmakt fra en foresatt, og samtykker til at Sleepy lagrer barnets navn, fødselsdato og logg (søvn, måltider, bleieskift og notater), som kan si noe om barnets helse, for å levere tjenesten. Jeg kan trekke samtykket ved å be om at barnets logg slettes."
+**Explicit consent at child creation (implemented in build 54 as statement `consent-v1`).** Three separate, unticked elements, all required: (1) adult confirmation, (2) authority (parental responsibility, or authorised by a guardian), (3) the consent below, followed by the withdrawal line. Each is recorded with time, version, authority and source (child created, or existing child).
+- EN consent: "I consent to Sleepy storing the child's name, date of birth and care log (sleep, feeding, diapers and notes), which may reveal health information, to provide the service." Withdrawal: "You can withdraw consent by requesting removal of child data in Settings → Account."
+- NO consent: "Jeg samtykker til at Sleepy lagrer barnets navn, fødselsdato og logg (søvn, måltider, bleieskift og notater), som kan si noe om barnets helse, for å levere tjenesten." Withdrawal: "Du kan trekke samtykket ved å be om sletting av opplysninger om barnet under Innstillinger → Konto."
+- Existing children: a one-time, dismissible request on Home ("Samtykke for barnets logg" / "Consent for your child's log") with the same three elements. It never blocks the app or changes the log or access.
+
+**Account deletion confirmation (build 54).**
+- EN: "Request received. We will delete your account within 30 days and confirm at your account email. Your account stays active until then. If you own a shared household, we may contact you to agree on a new owner first."
+- NO: "Forespørselen er mottatt. Vi sletter kontoen innen 30 dager og bekrefter på kontoens e-postadresse. Kontoen er aktiv frem til da. Hvis du eier en delt husstand, kan vi kontakte deg for å avtale en ny eier først."

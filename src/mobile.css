@@ -203,3 +203,20 @@ button.history-content { background: transparent; padding: 4px 0; border: 0; col
 @media (prefers-reduced-motion: reduce) {
   .sleep-action-zzz span, .loading-dots span { animation: none; }
 }
+
+/* Each guardian statement and the consent stand on their own line. */
+.guardian-statement { display: grid; gap: 10px; border: 1px solid currentColor; border-radius: 12px; padding: 12px; }
+.guardian-statement label { display: flex; gap: 8px; align-items: flex-start; }
+.guardian-statement label:has(select) { flex-direction: column; align-items: stretch; }
+.guardian-statement input[type="checkbox"] { flex: none; margin-top: 3px; }
+.guardian-statement p { margin: 0; }
+
+/* One-time consent request for existing children on Home: a single-column card. */
+.consent-prompt { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 16px; padding: 16px;
+  border-radius: 18px; background: var(--card-bg, var(--surface, rgba(255, 255, 255, 0.85))); border: 1px solid var(--border, rgba(0, 0, 0, 0.08)); }
+.consent-prompt h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.consent-prompt > p { margin: 0 0 10px; }
+.consent-prompt .guardian-statement { margin: 0 0 12px; min-width: 0; }
+.consent-prompt .settings-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.consent-prompt .settings-detail-actions button { flex: 1 1 140px; }
+.consent-prompt select { width: 100%; max-width: 100%; }
