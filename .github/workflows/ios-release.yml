@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   build-release-ipa:
-    if: github.ref == 'refs/heads/main'
+    # rc/** refs may only build and sign: vercel.json skips their deployments and upload requires main.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rc/')
     name: Build signed App Store IPA
     runs-on: macos-latest
 
@@ -225,7 +226,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
-          python3 scripts/verify-ios-signing.py "$APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
+          python3 scripts/verify-ios-signing.py "$ARCHIVE_APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
           printf 'Archive version: 1.0\n'
           printf 'Archive build number: %s\n' "$SLEEPY_BUILD_NUMBER"
 
@@ -303,6 +304,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
+          python3 scripts/verify-ios-signing.py "$APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
 
           SIGNING_SUMMARY="$(codesign -dvvv "$APP_PATH" 2>&1 \
             | grep -E 'Identifier=|TeamIdentifier=|Authority=Apple Distribution' || true)"
@@ -327,7 +329,7 @@ jobs:
           retention-days: 14
 
       - name: Upload IPA to App Store Connect
-        if: inputs.upload_to_testflight
+        if: inputs.upload_to_testflight && github.ref == 'refs/heads/main'
         shell: bash
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -356,7 +358,7 @@ jobs:
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
       - name: Report TestFlight processing after successful upload
-        if: inputs.upload_to_testflight
+        if: inputs.upload_to_testflight && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
