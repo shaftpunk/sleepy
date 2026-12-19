@@ -6,6 +6,18 @@ Read this file first. It supersedes the status lines in the [launch report](laun
 
 Scope: guardian consent (consent-v1) with a one-time prompt for existing children, deletion deadline wording, automatic-renewal disclosure, iPhone only, ITSAppUsesNonExemptEncryption = NO. Isolated rehearsal of migration 20261222100000 and an account deletion drill passed (synthetic data, cleaned up).
 
+### Rollout (19 December 2026, approved)
+
+| Step | Result |
+|---|---|
+| Pre-checks | Latest backup 12:19 UTC COMPLETED (PITR off). Migration history identical to the isolated project. Dependencies present. Baseline: 8 households, 11 children, 13 memberships, 11 links, 2 attestations, 2 funding rows, gate off, 0 overrides, 0 sandbox approvals |
+| 1. Migration 20261222100000 | Dry run showed only this file (identical to commit f2f6195); applied about 19:21 UTC |
+| 2. Verification | guardian_consents RLS on, no policies, closed to anon/authenticated/service_role; build 53 five-argument and build 54 six-argument creation paths granted to authenticated only; new functions security definer with pinned search_path; may_consent_for not callable by clients; 0 consent rows, 11 children awaiting consent; all counts unchanged |
+| 3. Web | main pushed 632016d..df764fa; Vercel production deployment 8692517442 success; bundle contains build 54 markers; legal pages unchanged |
+| 4. iOS | Run 50529313437 success; build 54 uploaded, delivery 0c95502d-8a94-494e-87e0-b2c652b2df39; one server warning 90725 (iOS 27 SDK required from April 2027, not a blocker now) |
+| 5. Apple | Build 54 VALID at 19:36 UTC, internal IN_BETA_TESTING. Signed IPA: UIDeviceFamily [1] for app and widget, ITSAppUsesNonExemptEncryption false, so no per-build compliance question |
+| After | 19:37 UTC: counts unchanged, 0 consents yet, gate off, 0 overrides, 0 sandbox approvals, 0 open webhook events |
+
 ### Known outdated layout test mocks (not caused by build 54)
 
 Three checks in tests/mobile-layout.cjs fail with identical errors when run against the source of 6d0bae4 (before build 54) and of f2f6195, so they predate this release. They are test-harness defects, not app defects; fixing them is outside the launch scope.
