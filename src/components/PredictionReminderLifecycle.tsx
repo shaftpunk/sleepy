@@ -1,3 +1,4 @@
+import { useFeatureAccess, usePaidUntil } from "../entitlements/preview";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -17,9 +18,11 @@ function usePreference(key: string) {
 
 export function ReminderSetting({ user, baby }: { user: string; baby: string }) {
   const { t } = useTranslation();
+  const allowed = useFeatureAccess()("smart_insights");
   const key = reminderKey(user, baby);
   const enabled = usePreference(key);
   const [denied, setDenied] = useState(false);
+  if (!allowed) return <a className="settings-text-link" href="/settings/plus">{t("onsetReminder.setting")} · Sleepy Plus</a>;
   if (!reminderAvailable()) {
     return <div className="notification-settings__card">
       <div className="notification-setting-row">
@@ -49,6 +52,8 @@ function EnabledReminder({ user, baby }: { user: string; baby: { id: string; bir
   const { sessions, active, loading, isSleepHistoryCurrent, sleepHistoryFreshness } = useAnalyticsData(baby.id, cancelReminder);
   const { t } = useTranslation();
   const generation = sessionGeneration();
+  const until = usePaidUntil();
+  const expires = until ? Date.parse(until) : Infinity;
   useLayoutEffect(() => cancelReminder, []);
   useEffect(() => {
     const isCurrent = () => isSessionGenerationCurrent(generation) && useAppStore.getState().currentBabyId === baby.id &&
@@ -64,7 +69,7 @@ function EnabledReminder({ user, baby }: { user: string; baby: { id: string; bir
       const wakeAnchor = sessions.reduce<typeof sessions[number] | null>((latest, session) =>
         !latest || session.endMs > latest.endMs ? session : latest, null);
       const expectedEvent = wakeAnchor ? [user, baby.id, wakeAnchor.id].join(".") : null;
-      void preservePendingReminder(expectedEvent, scopeIsCurrent);
+      void preservePendingReminder(expectedEvent, scopeIsCurrent, expires);
       return;
     }
     if (!isCurrent()) return;
@@ -72,18 +77,19 @@ function EnabledReminder({ user, baby }: { user: string; baby: { id: string; bir
     const anchor = peak && sessions.find(s => s.endMs === peak.anchorEnd);
     void reconcileReminder(peak && anchor ? {
       event: [user, baby.id, anchor.id].join("."),
-      peak: peak.peakTime,
+      peak: peak.peakTime, expires,
       title: t("common.appName"),
       body: t("onsetReminder.body"),
     } : null, isCurrent);
-  }, [sessions, active, loading, user, baby, t, generation, isSleepHistoryCurrent, sleepHistoryFreshness]);
+  }, [sessions, active, loading, user, baby, t, expires, generation, isSleepHistoryCurrent, sleepHistoryFreshness]);
   return null;
 }
 
 export default function PredictionReminderLifecycle() {
   const { user } = useAuth();
   const baby = useAppStore(s => s.babies.find(b => b.id === s.currentBabyId));
-  const enabled = usePreference(user && baby ? reminderKey(user.id,baby.id) : "");
+  const allowed = useFeatureAccess()("smart_insights");
+  const enabled = usePreference(user && baby ? reminderKey(user.id,baby.id) : "") && allowed;
   useEffect(() => {
     if (reminderAvailable() && (!enabled || !user || !baby)) void reconcileReminder(null);
   }, [enabled,user,baby]);

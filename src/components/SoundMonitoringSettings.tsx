@@ -44,6 +44,7 @@ export default function SoundMonitoringSettings() {
   const { enabled, sensitivity, setEnabled, setSensitivity } = useSoundStore();
   const failed = useSoundQueue((state) => state.failed);
   return <section className="settings-card sound-settings">
+    {!canUse("sound_monitoring") && <a className="settings-text-link" href="/settings/plus">{t("sound.title")} · Sleepy Plus</a>}
     <label className="sound-toggle">
       <input type="checkbox" checked={enabled} disabled={!enabled && !canUse("sound_monitoring")}
         onChange={(event) => setEnabled(event.target.checked)} />

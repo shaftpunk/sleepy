@@ -1,3 +1,4 @@
+import { useFeatureAccess } from "../entitlements/preview";
 import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -10,12 +11,13 @@ export default function NativeSoundLifecycle() {
   const { user, loading } = useAuth();
   const babyId = useAppStore(s => s.currentBabyId);
   const enabled = useSoundStore(s => s.enabled);
+  const allowed = useFeatureAccess()("sound_monitoring");
   const sensitivity = useSoundStore(s => s.sensitivity);
   const state = useSyncExternalStore(subscribeNativeSound, nativeSoundSnapshot);
   useEffect(() => {
     if (!nativeSoundSupported() || loading) return;
-    void reconcileNativeSound(user?.id ?? null, babyId, enabled, sensitivity).then(validateNativeSoundSleep).catch(() => {});
-  }, [loading, user?.id, babyId, enabled, sensitivity]);
+    void reconcileNativeSound(user?.id ?? null, babyId, enabled && allowed, sensitivity).then(validateNativeSoundSleep).catch(() => {});
+  }, [loading, user?.id, babyId, enabled, allowed, sensitivity]);
   useEffect(() => {
     if (!nativeSoundSupported()) return;
     const resume = () => { void validateNativeSoundSleep().catch(() => {}); };

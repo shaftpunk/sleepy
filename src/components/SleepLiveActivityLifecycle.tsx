@@ -1,3 +1,4 @@
+import { useFeatureAccess, usePaidUntil } from "../entitlements/preview";
 import { useEffect } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -7,11 +8,13 @@ import { subscribeToSleepChanges } from "../services/sleepRealtime";
 
 export default function SleepLiveActivityLifecycle() {
   const { user, loading } = useAuth();
+  const until = usePaidUntil();
+  const smart = useFeatureAccess()("smart_live_activity");
   const babies = useAppStore(state => state.babies);
   const babyId = useAppStore(state => state.currentBabyId);
   useEffect(() => {
-    if (!loading) void configureSleepLiveActivities(user?.id ?? null, babies.filter(baby => baby.id === babyId));
-  }, [loading, user?.id, babies, babyId]);
+    if (!loading) void configureSleepLiveActivities(user?.id ?? null, babies.filter(baby => baby.id === babyId), smart, until);
+  }, [loading, user?.id, babies, babyId, smart, until]);
   useEffect(() => {
     if (!liveActivitiesSupported()) return;
     const refresh = () => { void refreshSleepLiveActivities(); };

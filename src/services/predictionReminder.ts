@@ -19,7 +19,7 @@ export async function requestReminderPermission() {
     (await PushNotifications.requestPermissions()).receive === "granted");
 }
 
-type Candidate = { event: string; peak: number; title: string; body: string };
+type Candidate = { expires?: number; event: string; peak: number; title: string; body: string };
 const pendingKey = "sleepy.onset.pending";
 const passedKey = (event: string) => "sleepy.onset.trigger-passed." + event;
 // Keep minor forecast jitter quiet, but correct shifts that meaningfully
@@ -68,9 +68,9 @@ export function reconcileReminder(candidate: Candidate | null, isCurrent = () =>
     const at = candidate ? candidate.peak - SLEEP_PREPARATION_LEAD_MS : 0;
     const permitted = candidate && (await PushNotifications.checkPermissions().catch(() => null))?.receive === "granted";
     if (version !== revision || !isCurrent()) return;
-    const eligible = candidate && permitted && at > Date.now() && !alreadyIssued(candidate.event);
+    const eligible = candidate && permitted && at < (candidate.expires ?? Infinity) && at > Date.now() && !alreadyIssued(candidate.event);
     if (eligible && pending?.event === candidate.event && pending.at != null &&
-      pending.at > Date.now() && Math.abs(pending.at - at) < toleranceMs &&
+      pending.at < (candidate.expires ?? Infinity) && pending.at > Date.now() && Math.abs(pending.at - at) < toleranceMs &&
       pending.title === candidate.title && pending.body === candidate.body) {
       localStorage.setItem(pendingKey, JSON.stringify({ event: candidate.event, at: pending.at }));
       return;
@@ -105,7 +105,7 @@ export function reconcileReminder(candidate: Candidate | null, isCurrent = () =>
  * Preserve only the already queued OS request for this exact account/baby
  * scope. This path never schedules, changes its trigger, or revives a receipt.
  */
-export function preservePendingReminder(expectedEvent: string | null, isCurrent = () => true) {
+export function preservePendingReminder(expectedEvent: string | null, isCurrent = () => true, expires = Infinity) {
   const version = ++revision;
   queue = queue.then(async () => {
     if (version !== revision || !reminderAvailable() || !isCurrent()) return;
@@ -120,7 +120,7 @@ export function preservePendingReminder(expectedEvent: string | null, isCurrent 
     if (delivered) localStorage.setItem(passedKey(delivered.event), "1");
     if (!pending) return;
     recordPassedTrigger(pending);
-    if (!expectedEvent || pending.event !== expectedEvent || pending.at == null || pending.at <= Date.now() ||
+    if (!expectedEvent || pending.event !== expectedEvent || pending.at == null || pending.at >= expires || pending.at <= Date.now() ||
       alreadyIssued(pending.event!) || delivered?.event === pending.event) {
       await cancelPendingReminder();
       if (recordedSchedule()?.event === pending.event) localStorage.removeItem(pendingKey);

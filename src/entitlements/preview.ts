@@ -15,6 +15,11 @@ function previewAllows(feature: Feature) {
   return true;
 }
 
+export function usePaidUntil() {
+  const { enforcementEnabled, validUntil } = useEntitlements();
+  return enforcementEnabled ? validUntil : null;
+}
+
 // Review mode may narrow access, never override the resolved household.
 export function useFeatureAccess() {
   const { canUse } = useEntitlements();

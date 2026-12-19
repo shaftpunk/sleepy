@@ -154,7 +154,7 @@ test('existing history read feeds one shared Home and bridge result, with no ext
   });
   const historyService = app('src/services/sleepEstimateService.ts');
   const live = app('src/services/liveActivityService.ts');
-  await live.configureSleepLiveActivities('owner', [{ id: 'baby', name: 'Amalie' }]);
+  await live.configureSleepLiveActivities('owner', [{ id: 'baby', name: 'Amalie' }], true);
   assert.equal(bridgeCalls[0][1].sleeps[0].classification, 'UNCERTAIN');
   const rows = knownHistory.map(s => ({ id: s.id, baby_id: 'baby', starttime: new Date(s.startMs).toISOString(),
     endtime: new Date(s.endMs).toISOString(), durationminutes: s.durationMin, sleep_type: s.sleepTypeRaw, rate: null, deleted_at: null }));

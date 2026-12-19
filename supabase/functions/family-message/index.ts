@@ -85,9 +85,13 @@ export default {
 
       if (householdError) throw householdError;
 
+      const { data: eligible, error: scopeError } = await supabase.rpc("plus_child_scopes", {
+        p_user: sender.id, p_baby: babyId,
+      });
+      if (scopeError || !Array.isArray(eligible)) return json({ error: "Unavailable" }, 503);
       const householdIds = (householdRows ?? []).map(
         (row) => row.household_id as string,
-      );
+      ).filter(id => eligible.includes(id));
 
       if (householdIds.length === 0) {
         return json({ error: "Not found" }, 404);

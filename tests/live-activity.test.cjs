@@ -102,7 +102,7 @@ test('one absolute estimate and a long name reach the native snapshot without ti
   const estimate = '2026-11-10T21:28:00Z';
   const f = fixture({ estimate, classification: 'SHORT_SLEEP_LIKE' }); f.records.set('baby', f.sleep);
   const name = 'Amalie '.repeat(27).trim();
-  await f.service.configureSleepLiveActivities('owner', [{ ...f.baby, name }]);
+  await f.service.configureSleepLiveActivities('owner', [{ ...f.baby, name }], true);
   const sleep = f.calls[0][1].sleeps[0];
   assert.equal(sleep.babyName, name);
   assert.equal(sleep.estimatedWakeTime, estimate);
@@ -111,7 +111,7 @@ test('one absolute estimate and a long name reach the native snapshot without ti
 test('logout fences an in-flight estimate read before bridge reconciliation', async () => {
   let release; const f = fixture({ estimateGate: new Promise(resolve => { release = resolve; }) });
   f.records.set('baby', f.sleep);
-  const configuring = f.service.configureSleepLiveActivities('owner', [f.baby]);
+  const configuring = f.service.configureSleepLiveActivities('owner', [f.baby], true);
   await new Promise(resolve => setImmediate(resolve));
   const clearing = f.logout(); release();
   await Promise.all([configuring, clearing]);
@@ -119,7 +119,7 @@ test('logout fences an in-flight estimate read before bridge reconciliation', as
 });
 test('history arriving after creation updates only presentation and preserves the original activity identity', async () => {
   const f = fixture(); f.records.set('baby', f.sleep);
-  await f.service.configureSleepLiveActivities('owner', [f.baby]);
+  await f.service.configureSleepLiveActivities('owner', [f.baby], true);
   assert.equal(f.calls[0][1].sleeps[0].classification, 'UNCERTAIN');
   f.setEstimate({ classification: 'LONG_SLEEP_LIKE', estimatedWakeTime: null });
   await f.service.refreshSleepLiveActivityEstimates();
@@ -290,7 +290,7 @@ test('app lifecycle scopes to selected baby and native didBecomeActive recovers 
   f.document.addEventListener=()=>{};f.document.removeEventListener=()=>{};
   const store={babies:[f.baby,{id:'other',name:'Alex'}],currentBabyId:'baby'};
   const component=load('src/components/SleepLiveActivityLifecycle.tsx',{
-    react:{useEffect:fn=>effects.push(fn)},'../auth/AuthProvider':{useAuth:()=>({user:{id:'owner'},loading:false})},
+    '../entitlements/preview':{useFeatureAccess:()=>()=>false,usePaidUntil:()=>null},react:{useEffect:fn=>effects.push(fn)},'../auth/AuthProvider':{useAuth:()=>({user:{id:'owner'},loading:false})},
     '../stores/appStore':{useAppStore:selector=>selector(store)},'../services/liveActivityService':f.service,
     '../services/sleepPresentationEvents':{SLEEP_PRESENTATION_CHANGED:'changed'},'../services/sleepRealtime':{subscribeToSleepChanges:()=>()=>{}},
   },{document:f.document,window:{addEventListener:(name,cb)=>windowEvents.set(name,cb),removeEventListener:()=>{}}}).default;
@@ -356,3 +356,18 @@ test('internal registration snapshot exposes safe metadata and hides arbitrary R
   await f.logout();
   assert.equal((await f.service.readLiveActivityDiagnostics()).registration, undefined);
 });
+
+test('downgrade clears smart presentation and keeps the basic active timer', async()=>{
+ const f=fixture({estimate:'2026-11-10T21:28:00Z',classification:'SHORT_SLEEP_LIKE'})
+ f.records.set('baby',f.sleep)
+ const until='2026-11-10T21:00:00Z'
+ await f.service.configureSleepLiveActivities('owner',[f.baby],true,until)
+ assert.equal(f.calls[0][1].sleeps[0].smartUntil,until)
+ await f.service.configureSleepLiveActivities('owner',[f.baby],false)
+ await f.service.refreshSleepLiveActivityEstimates()
+ const sleep=f.calls.filter(([kind])=>kind==='reconcile').at(-1)[1].sleeps[0]
+ assert.equal(sleep.sleepId,f.sleep.id)
+ assert.equal(sleep.estimatedWakeTime,null)
+ assert.equal(sleep.classification,'UNCERTAIN')
+ assert.equal(f.calls.filter(([kind])=>kind==='presentation').at(-1)[1].estimatedWakeTime,null)
+})

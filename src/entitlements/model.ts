@@ -22,6 +22,14 @@ export function parseEntitlementResolution(value: unknown, householdId: string):
 export function sameHouseholdContext(a: HouseholdContext | null, b: HouseholdContext | null): boolean {
   return Boolean(a && b && a.userId === b.userId && a.babyId === b.babyId && a.householdId === b.householdId);
 }
+// Never rely on a successful refresh to expire a previous authorization.
+export function accessDeadline(row: EntitlementResolution, received: number) {
+  const server = Date.parse(row.verifiedAt);
+  const boundary = Math.min(Date.parse(row.recheckAt),
+    row.validUntil === null ? Infinity : Date.parse(row.validUntil));
+  return Math.min(boundary, received + Math.min(300_000, boundary - server));
+}
+
 export function entitlementAccess(resolution: EntitlementResolution | null) {
   const tier = resolution?.tier ?? null;
   return { tier, isPlus: resolution?.isPlus ?? false,

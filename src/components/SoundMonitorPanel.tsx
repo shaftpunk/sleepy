@@ -1,3 +1,4 @@
+import { useFeatureAccess } from "../entitlements/preview";
 import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
@@ -15,7 +16,9 @@ import NativeSoundMonitorPanel from "./NativeSoundMonitorPanel";
 type Props = { sleep: SleepRecord | null; inline?:boolean; showControls?: boolean };
 
 export default function SoundMonitorPanel({ sleep, inline, showControls = true }: Props) {
+  const allowed = useFeatureAccess()("sound_monitoring");
   if (isNativeSoundIOS()) return <NativeSoundMonitorPanel inline={inline} sleep={sleep} showControls={showControls} />;
+  if (!allowed) return null;
   return <WebSoundMonitorPanel inline={inline} sleep={sleep} showControls={showControls} />;
 }
 

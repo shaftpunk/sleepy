@@ -94,6 +94,11 @@ final class SleepLiveActivityCoordinator {
         let sleepId: String, babyId: String, babyName: String
         let startedAt: Date
         let estimatedWakeTime: Date?
+        let smartUntil: Date?
+        func staleDate(_ end: Date) -> Date {
+            guard let smartUntil, classification != .uncertain else { return end }
+            return min(end, smartUntil)
+        }
         let classification: ActiveSleepClassification
         init?(_ value: [String: Any]) {
             guard let id = value["sleepId"] as? String, UUID(uuidString: id) != nil,
@@ -102,6 +107,7 @@ final class SleepLiveActivityCoordinator {
                   let date = value["startedAt"] as? String else { return nil }
             guard let start = SleepLiveActivityCoordinator.parseDate(date), start <= Date() else { return nil }
             sleepId = id; babyId = baby; babyName = name; startedAt = start
+            smartUntil = (value["smartUntil"] as? String).flatMap(SleepLiveActivityCoordinator.parseDate)
             let estimate = (value["estimatedWakeTime"] as? String).flatMap(SleepLiveActivityCoordinator.parseDate)
             classification = (value["classification"] as? String).flatMap(ActiveSleepClassification.init(rawValue:))
                 ?? (estimate == nil ? .uncertain : .shortSleepLike)
@@ -157,7 +163,7 @@ final class SleepLiveActivityCoordinator {
                                                 startedAt: sleep.startedAt, presentationEndsAt: expires)
         do {
             let content = ActivityContent(state: SleepActivityAttributes.ContentState(soundMonitoringActive: sound[sleep.sleepId] ?? false,
-                estimatedWakeTime: sleep.estimatedWakeTime, classification: sleep.classification), staleDate: expires)
+                estimatedWakeTime: sleep.estimatedWakeTime, classification: sleep.classification), staleDate: sleep.staleDate(expires))
             let activity: Activity<SleepActivityAttributes>
             let requested: Bool
             if Bundle.main.bundleIdentifier == "no.strandeconsulting.sleepy" {
@@ -202,7 +208,10 @@ final class SleepLiveActivityCoordinator {
                 state.classification = sleep.classification
                 state.wakeFailure = nil // A fresh authoritative active snapshot recovered presentation.
             }
-            if activity.content.state != state { await activity.update(ActivityContent(state: state, staleDate: activity.attributes.presentationEndsAt)) }
+            let stale = sleep?.staleDate(activity.attributes.presentationEndsAt) ?? activity.content.staleDate
+            if activity.content.state != state || activity.content.staleDate != stale {
+                await activity.update(ActivityContent(state: state, staleDate: stale))
+            }
         }
     }
     func updatePresentation(ownerId: String, sleep: Sleep) async {
@@ -214,8 +223,9 @@ final class SleepLiveActivityCoordinator {
             var state = activity.content.state
             state.classification = sleep.classification
             state.estimatedWakeTime = sleep.estimatedWakeTime
-            if state != activity.content.state {
-                await activity.update(ActivityContent(state: state, staleDate: activity.attributes.presentationEndsAt))
+            let stale = sleep.staleDate(activity.attributes.presentationEndsAt)
+            if state != activity.content.state || activity.content.staleDate != stale {
+                await activity.update(ActivityContent(state: state, staleDate: stale))
             }
         }
     }
@@ -225,7 +235,7 @@ final class SleepLiveActivityCoordinator {
         var state = activity.content.state
         guard state.wakeFailure != failure else { return }
         state.wakeFailure = failure
-        await activity.update(ActivityContent(state: state, staleDate: activity.attributes.presentationEndsAt))
+        await activity.update(ActivityContent(state: state, staleDate: activity.content.staleDate))
     }
     func finishConfirmedWake(sleepId: String) async {
         // Keep suppression until the next authoritative snapshot. An older

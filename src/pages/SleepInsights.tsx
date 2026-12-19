@@ -6,7 +6,7 @@ import {
   buildSleepInsights,
   type InsightDay,
 } from "../analytics/sleepInsights";
-import { sleepRhythmStart } from "../analytics/sleepRhythm";
+import { RHYTHM_PAGE_DAYS, sleepRhythmStart } from "../analytics/sleepRhythm";
 import SleepRhythm from "../components/SleepRhythm";
 import SleepyIcon from "../components/SleepyIcon";
 import { LOCALES, useTranslation } from "../i18n";
@@ -388,7 +388,7 @@ function SleepHistory({
   );
   return (
     <>
-      <SleepRhythm days={rhythm} />
+      <SleepRhythm days={canUse("full_history") ? rhythm : rhythm.slice(0, RHYTHM_PAGE_DAYS)} />
       {!sessions.length && !active && (
         <p className="restored-empty">{t("sleepInsights.learningHistory")}</p>
       )}
@@ -427,6 +427,7 @@ function SleepHistory({
         </ul>
       </section>
 
+      {!canUse("full_history") && <Link className="settings-text-link" to="/settings/plus">{t("sleepInsights.moreHistory")} · Sleepy Plus</Link>}
       {canUse("full_history") && (
         <details className="sleep-insights-card longer-history">
           <summary>{t("sleepInsights.moreHistory")}</summary>

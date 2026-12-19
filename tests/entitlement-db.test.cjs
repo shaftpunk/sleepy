@@ -134,3 +134,51 @@ test('baseline guard detects authorization drift without rewriting policies or R
     await assert.rejects(db.exec(fs.readFileSync('supabase/migrations/20261112090000_household_authorization_baseline.sql','utf8')),/baseline policy drift/);
   }finally{await db.close();}
 });
+
+test('paid gate protects new shares, redemption, linked sound and server scopes without deleting data', {skip:!engine}, async()=>{
+ const db=await householdDatabase()
+ try {
+  await fixture(db)
+  await db.exec(`create table sleep_sound_events(baby_id uuid);
+    alter table sleep_sound_events enable row level security;
+    create policy fixture on sleep_sound_events for select to authenticated using(true);
+    grant select on sleep_sound_events to authenticated;
+    insert into sleep_sound_events values('${baby}'),('${otherBaby}')`)
+  await db.exec(fs.readFileSync('supabase/migrations/20261219100000_plus_gate.sql','utf8'))
+  const invite=async()=> (await db.query("select create_household_invitation($1,'caregiver',24) v",[household])).rows[0].v.token
+  const sound=async()=> (await db.query('select * from sleep_sound_events')).rows.length
+  const scope=()=> db.query('select plus_child_scopes($1,$2) s',[owner,baby])
+  await asUser(db,owner)
+  const token=await invite()
+  assert.equal(await sound(),1)
+  await assert.rejects(scope(),{code:'42501'})
+  await assert.rejects(db.exec('update private.plus_gate set enabled=true'),{code:'42501'})
+  await asUser(db,null,'postgres')
+  await db.exec('update private.plus_gate set enabled=true')
+  await grant(db,{environment:'sandbox'})
+  await funding(db,{environment:'sandbox'})
+  await asUser(db,owner)
+  await assert.rejects(invite(),{code:'42501'})
+  assert.equal(await sound(),0)
+  await asUser(db,outsider)
+  await assert.rejects(db.query('select accept_household_invitation($1)',[token]),{code:'42501'})
+  await funding(db)
+  await asUser(db,owner)
+  assert.ok(await invite())
+  await asUser(db,outsider)
+  await db.query('select accept_household_invitation($1)',[token])
+  assert.equal(await sound(),1)
+  await asUser(db,null,'service_role')
+  assert.deepEqual((await scope()).rows[0].s,[household])
+  await asUser(db,null,'postgres')
+  await db.exec("update private.entitlement_funding_sources set status='revoked'")
+  await asUser(db,viewer)
+  assert.equal(await sound(),0)
+  assert.equal((await resolve(db)).tier,'free')
+  await asUser(db,null,'postgres')
+  assert.equal(await sound(),2)
+  await db.exec('update private.plus_gate set enabled=false')
+  await asUser(db,owner)
+  assert.equal(await sound(),1)
+ } finally {await db.close()}
+})

@@ -147,3 +147,13 @@ test('native interruption retains session; native resume restores UI without ano
 test('Web/PWA never calls native reconcile/start APIs during lifecycle', async () => {
   const f = fixture({ native: false }); await f.service.reconcileNativeSound('A', 'baby', true); assert.equal(f.calls.starts, 0); assert.equal(f.events.size, 0);
 });
+
+test('loss of Plus while native capture is starting cancels the pending run', async () => {
+  let release; const f = fixture({ startGate: new Promise(resolve => { release = resolve; }) });
+  await f.service.reconcileNativeSound('A','baby',true);
+  const pending = f.service.startNativeSound(f.options); await tick();
+  await f.service.reconcileNativeSound('A','baby',false);
+  release(); await pending;
+  assert.equal(f.state().active,false);
+  assert.equal(f.service.nativeSoundSnapshot().active,false);
+});

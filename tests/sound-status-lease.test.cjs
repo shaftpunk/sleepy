@@ -30,7 +30,7 @@ function server(options = {}) {
     then: resolve => resolve({ data: options.dbError ? null : [{ household_id: 'household' }], error: options.dbError ? {} : null }),
     limit: async () => ({ data: options.membershipRevoked ? [] : [{ user_id: user }], error: options.dbError ? {} : null }),
   });
-  const client = { auth: { getUser: async () => ({ data: { user: options.unauthorized ? null : { id: user } }, error: null }),
+  const client = { rpc:async()=>({data:options.free?[]:['household'],error:options.rpcError?{}:null}), auth: { getUser: async () => ({ data: { user: options.unauthorized ? null : { id: user } }, error: null }),
     admin: { getUserById: async () => ({ data: { user: options.deletedUser ? null : { id: user } }, error: null }) } }, from: query };
   return load('supabase/functions/sound-monitor-status/index.ts', {
     'npm:@supabase/supabase-js@2.57.4': { createClient: () => client }, './lease.ts': lease,
@@ -38,7 +38,7 @@ function server(options = {}) {
 }
 const request = body => new Request('https://example.supabase.co/functions/v1/sound-monitor-status', { method: 'POST', body: JSON.stringify(body) });
 test('issuance requires authenticated caller and RLS-visible active sleep', async () => {
-  for (const options of [{ unauthorized: true }, { noAccess: true }, { ended: true }]) {
+  for (const options of [{ free:true }, { rpcError:true }, { unauthorized: true }, { noAccess: true }, { ended: true }]) {
     const response = await server(options).fetch(request({ action: 'issue', sleepId })); assert.ok(response.status === 401 || response.status === 403);
   }
   const response = await server().fetch(request({ action: 'issue', sleepId }));
@@ -47,7 +47,7 @@ test('issuance requires authenticated caller and RLS-visible active sleep', asyn
 test('native validation stops for ended sleep, removed membership or deleted user, and fails closed on DB errors', async () => {
   const issued = await lease.issueLease(user, baby, sleepId, secret);
   const body = { action: 'validate', lease: issued.token, userId: user, babyId: baby, sleepId };
-  for (const options of [{ ended: true }, { membershipRevoked: true }, { deletedUser: true }, { dbError: true }]) {
+  for (const options of [{ free:true }, { rpcError:true }, { ended: true }, { membershipRevoked: true }, { deletedUser: true }, { dbError: true }]) {
     const response = await server(options).fetch(request(body)); assert.equal((await response.json()).active, false);
   }
   assert.equal((await (await server().fetch(request(body))).json()).active, true);

@@ -10,7 +10,7 @@ import type { SleepPresentationChange } from "./sleepPresentationEvents";
 
 export type LiveActivityBaby = { id: string; name: string };
 export type LiveSleep = { sleepId: string; babyId: string; babyName: string; startedAt: string;
-  classification: ActiveSleepClassification; estimatedWakeTime: string | null };
+  smartUntil?: string | null; classification: ActiveSleepClassification; estimatedWakeTime: string | null };
 type ActivityToken = {
   ownerId: string;
   activityId: string;
@@ -222,7 +222,19 @@ function enqueue(operation: () => Promise<void>): Promise<void> {
   work = work.catch(() => {}).then(() => optional(operation));
   return work;
 }
-export function configureSleepLiveActivities(userId: string | null, accessibleBabies: LiveActivityBaby[]): Promise<void> {
+let smartAllowed = false;
+let smartUntil: string | null = null;
+function activityEstimate(record: SleepRecord) {
+  return smartAllowed ? getActiveSleepEstimate(record) : { classification: "UNCERTAIN" as const, estimatedWakeTime: null };
+}
+export function configureSleepLiveActivities(userId: string | null, accessibleBabies: LiveActivityBaby[], smart: boolean, until: string | null = null): Promise<void> {
+  if (!smart && userId && owner === userId && liveActivitiesSupported()) {
+    for (const { payload } of presented) {
+      void optional(() => bridge.updatePresentation({ ...payload, ownerId: userId, smartUntil: null, classification: "UNCERTAIN", estimatedWakeTime: null }));
+    }
+  }
+  smartAllowed = smart === true;
+  smartUntil = smartAllowed ? until : null;
   const previousOwner = owner;
   const changedAccount = previousOwner !== null && previousOwner !== userId;
   if (previousOwner) void revokeActivityTokens(previousOwner, row =>
@@ -277,9 +289,9 @@ export function refreshSleepLiveActivities(): Promise<void> {
     if (rows.some(({ baby, sleep }) => sleep && sleep.baby_id !== baby.id)) throw new Error("Incomplete sleep presentation snapshot");
     const snapshots = (await Promise.all(rows.map(async ({ baby, sleep }) => {
       if (!sleep || sleep.endtime || sleep.deleted_at) return null;
-      const estimate = await getActiveSleepEstimate(sleep);
+      const estimate = await activityEstimate(sleep);
       return { record: sleep, payload: { sleepId: sleep.id, babyId: baby.id, babyName: baby.name,
-        startedAt: sleep.starttime, ...estimate } };
+        startedAt: sleep.starttime, ...(smartUntil ? { smartUntil } : {}), ...estimate } };
     }))).filter(snapshot => snapshot !== null);
     if (version !== revision || owner !== userId || document.hidden || !isSessionGenerationCurrent(authGeneration)) return;
     await bridge.reconcile({ ownerId: userId, sleeps: snapshots.map(snapshot => snapshot.payload) });
@@ -303,7 +315,7 @@ export async function clearSleepLiveActivities(): Promise<void> {
   activityTokens.clear();
   diagnostics.clear();
   snapshotStatus = "Not read";
-  revision++; owner = null; babies = [];
+  revision++; smartAllowed = false; owner = null; babies = [];
   presented = [];
   if (liveActivitiesSupported()) await optional(() => bridge.endAll());
   await revocation;
@@ -319,7 +331,7 @@ export function refreshSleepLiveActivityEstimates(): Promise<void> {
   return enqueue(async () => {
     if (version !== revision || owner !== userId || document.hidden || !isSessionGenerationCurrent(generation)) return;
     for (const snapshot of presented) {
-      const estimate = await getActiveSleepEstimate(snapshot.record);
+      const estimate = await activityEstimate(snapshot.record);
       if (version !== revision || owner !== userId || document.hidden || !isSessionGenerationCurrent(generation)) return;
       if (snapshot.payload.classification === estimate.classification && snapshot.payload.estimatedWakeTime === estimate.estimatedWakeTime) continue;
       const payload = { ...snapshot.payload, ...estimate };

@@ -148,7 +148,7 @@ export default function SleepClock(props:Props) {
         <button type="button" className="primary-button" onClick={()=>{setSheet(null);edit(selected.row);}}>{t("sleep.editTitle")}</button>
         {neighbours.map(x=><button type="button" className="secondary-button" key={x.row.id}
           onClick={()=>setSheet("record:"+x.row.id)}>{recorded(x.a,x.b)}</button>)}
-      </>:<>
+      </>:!personalized?<PlanPreview birth={props.birth} now={now}/>:<>
         {prediction?<>
           <p>{t("home.estimatedOnset",{range:range(prediction.onset.earliestMs,prediction.onset.latestMs)})}</p>
           {(prediction.id!=="next" || target) && <p>{t("home.mostLikely",{time:clock(prediction.onset.typicalMs)})}</p>}

@@ -1,3 +1,4 @@
+import { useFeatureAccess } from "../entitlements/preview";
 import SleepExport from "../components/SleepExport"
 import { hasPendingSettling } from "../settling/storage";
 import { useEffect, useState, type ReactNode } from "react";
@@ -75,6 +76,7 @@ export default function Settings({ section }: { section?: Section }) {
 }
 
 function FamilySection() {
+  const sharing = useFeatureAccess()("family");
   const { t } = useTranslation();
   const babies = useAppStore(state => state.babies);
   const babyId = useAppStore(state => state.currentBabyId);
@@ -121,19 +123,19 @@ function FamilySection() {
     {selectedHousehold && !household.loading && <FamilyMembers
       key={[household.userId, selectedHousehold.id, familyRevision].join(":")} householdId={selectedHousehold.id} />}
     <AddChildSettings />
-    <FamilySettings key={familyRevision} />
+    {sharing ? <FamilySettings key={[familyRevision, household.householdId].join(":")} /> : <Link className="settings-text-link" to="/settings/plus">{t("family.createInvitation")} · Sleepy Plus</Link>}
     <div className="settings-detail-actions">
       <button type="button" className="secondary-button" aria-expanded={joining} onClick={() => {
         setJoinError(false);
         setJoining(value => !value);
       }}>{t("family.joinHeading")}</button>
-      {selected && <button type="button" className="secondary-button"
+      {sharing && selected && <button type="button" className="secondary-button"
         onClick={() => setMessageBabyId(selected.id)}>{t("familyMessage.send")}</button>}
     </div>
     {joining && <JoinHousehold onJoined={() => void refreshAfterJoin(generation)} />}
     {joinError && <p role="alert">{t("errors.generic")} <button type="button" className="text-button"
       onClick={() => void refreshAfterJoin(generation)}>{t("common.retry")}</button></p>}
-    {selected && messageBabyId === selected.id && <FamilyMessageModal babyId={selected.id} babyName={selected.name}
+    {sharing && selected && messageBabyId === selected.id && <FamilyMessageModal babyId={selected.id} babyName={selected.name}
       onClose={() => setMessageBabyId(null)} />}
   </>;
 }

@@ -270,3 +270,14 @@ test('a schedule error leaves no success receipt and can be retried', async () =
   await reconcile(candidate);
   assert.equal(state.writes, 1);
 });
+
+test('paid reminder cannot be scheduled or preserved past a verified end',async()=>{
+ const {state,launch,candidate}=setup()
+ const reconcile=launch()
+ await reconcile({...candidate,expires:state.now+minute})
+ assert.equal(state.pending,null)
+ await reconcile({...candidate,expires:state.now+60*minute})
+ assert.ok(state.pending)
+ await reconcile.preserve(candidate.event,()=>true,state.now+minute)
+ assert.equal(state.pending,null)
+})

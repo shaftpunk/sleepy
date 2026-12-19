@@ -94,9 +94,9 @@ test('real React provider starts loading without fabricating Plus and keeps comp
   const html=renderToStaticMarkup(React.createElement(EntitlementProvider,null,React.createElement(Probe)));
   assert.match(html,/&quot;loading&quot;:true/);assert.match(html,/&quot;tier&quot;:null/);assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:true/);
 });
-test('core screens and lifecycle stay ungated, Home checks only the optional sound entry',()=>{
+test('core screens and lifecycle stay ungated, Home gates only sound and personalized estimates',()=>{
   const home=fs.readFileSync('src/pages/Home.tsx','utf8');
-  assert.deepEqual(home.match(/canUse\([^)]*\)/g),['canUse("sound_monitoring")']);
+  assert.deepEqual(home.match(/canUse\([^)]*\)/g),['canUse("advanced_analysis")','canUse("sound_monitoring")','canUse("advanced_analysis")']);
   assert.match(home,/soundEnabled \|\| canUse/);
   assert.doesNotMatch(home,/useEntitlements|RevenueCat|purchases-capacitor/);
   for(const file of ['src/pages/History.tsx','src/pages/Analysis.tsx','src/pages/Settings.tsx','src/components/NativeSoundLifecycle.tsx','src/components/SleepLiveActivityLifecycle.tsx']){
@@ -127,4 +127,20 @@ test('review tier can only restrict resolved feature access',()=>{
     })});
     assert.equal(exports.useFeatureAccess()('advanced_analysis'),allowed && (!dev || tier==='plus'));
   }
+})
+
+test('every feature across compatibility, Free, unknown and Plus tiers',()=>{
+ const {FEATURES,canUseFeature}=loader()('src/entitlements/features.ts')
+ const free=['basic_analysis','basic_history','basic_live_activity','core_tracking','notifications']
+ const plus=['advanced_analysis','export','family','full_history','smart_insights','smart_live_activity','sound_activity','sound_monitoring']
+ assert.deepEqual(Object.keys(FEATURES).sort(),free.concat(plus).sort())
+ for(const name of [...free,...plus]) for(const tier of [null,'free','plus']) for(const enforce of [false,true]){
+   assert.equal(canUseFeature(name,tier,enforce),!enforce||tier==='plus'||free.includes(name),name)
+ }
+ const {accessDeadline}=loader()('src/entitlements/model.ts')
+ const iso=n=>new Date(n).toISOString()
+ const r={verifiedAt:iso(1000),recheckAt:iso(800000),validUntil:null}
+ assert.equal(accessDeadline(r,1000),301000)
+ assert.equal(accessDeadline({...r,validUntil:iso(9000)},1000),9000)
+ assert.equal(accessDeadline({...r,recheckAt:iso(2000)},3000),2000)
 })

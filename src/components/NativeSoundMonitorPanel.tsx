@@ -1,5 +1,6 @@
 import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { useEffect, useSyncExternalStore } from "react";
+import { useFeatureAccess } from "../entitlements/preview";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
 import { useSoundStore } from "../stores/soundStore";
@@ -14,8 +15,11 @@ export default function NativeSoundMonitorPanel({ sleep, inline, showControls = 
   const babyId = useAppStore(s => s.currentBabyId);
   const { enabled, sensitivity } = useSoundStore();
   const state = useSyncExternalStore(subscribeNativeSound, nativeSoundSnapshot);
-  const eligible = Boolean(enabled && user && babyId && sleep?.baby_id === babyId && !sleep.endtime && !sleep.deleted_at);
+  const allowed = useFeatureAccess()("sound_monitoring");
+  const eligible = Boolean(allowed && enabled && user && babyId && sleep?.baby_id === babyId && !sleep.endtime && !sleep.deleted_at);
   useEffect(() => { if (state.active && sleep?.endtime) void validateNativeSoundSleep().catch(() => {}); }, [state.active, sleep?.endtime]);
+  if (!allowed) return state.active ? <button type="button" className="secondary-button"
+    onClick={() => void stopNativeSound("manual-stop").catch(() => {})}>{t("sound.stop")}</button> : null;
   if (!showControls || (!enabled && !state.active && !state.queueCount)) return null;
   const keys = { off: "sound.native_off", starting: "sound.native_starting", listening: "sound.native_listening",
     detected: "sound.native_detected", paused: "sound.native_paused", blocked: "sound.native_blocked",

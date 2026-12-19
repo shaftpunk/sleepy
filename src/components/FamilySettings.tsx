@@ -15,6 +15,7 @@ import {
 
 import { LOCALES, useTranslation } from "../i18n";
 import { useHouseholdContext } from "../households/HouseholdContextProvider";
+import { useEntitlements } from "../entitlements/EntitlementProvider";
 import { chooseHouseholdId } from "../households/context";
 
 
@@ -84,7 +85,9 @@ export default function FamilySettings() {
   ] =
     useState(false);
 
-  const selectedHouseholdId = chooseHouseholdId(households, householdChoice || activeHouseholdId) ?? "";
+  const { enforcementEnabled } = useEntitlements();
+  const selectedHouseholdId = enforcementEnabled ? activeHouseholdId ?? "" :
+    chooseHouseholdId(households, householdChoice || activeHouseholdId) ?? "";
   const [invitationHouseholdId, setInvitationHouseholdId] = useState<string | null>(null);
 
 
@@ -244,6 +247,7 @@ export default function FamilySettings() {
             </span>
 
             <select
+              disabled={enforcementEnabled}
               value={
                 selectedHouseholdId
               }

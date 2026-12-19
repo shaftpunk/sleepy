@@ -38,6 +38,8 @@ import "./SleepButton.css";
 import "./Home.css";
 import "../components/home-clock/SleepClock.css";
 
+const noHistory: never[] = [];
+
 export default function Home() {
   const currentBabyId = useAppStore(state => state.currentBabyId);
   const babies = useAppStore(state => state.babies);
@@ -113,11 +115,12 @@ function HomeActivity() {
   }, [undo]);
   const [now, setNow] = useState(Date.now);
   const { sessions, active, feeds, sleepRows, isSleepHistoryCurrent } = useAnalyticsData(currentBabyId);
-  const nextSleep = useNextSleepPrediction(sessions, active, now, currentBaby?.birth_date, true);
+  const planning = canUse("advanced_analysis");
+  const nextSleep = useNextSleepPrediction(planning ? sessions : noHistory, planning ? active : null, now, currentBaby?.birth_date, planning);
   const shadowMinute = import.meta.env.VITE_PREDICTION_SHADOW === "true" && lastSleep?.endtime
     ? Math.floor((now - Date.parse(lastSleep.endtime)) / 60000) : -1;
   useEffect(() => {
-    if (import.meta.env.VITE_PREDICTION_SHADOW !== "true" || wake || loading || saving || active || activeSleep ||
+    if (!planning || import.meta.env.VITE_PREDICTION_SHADOW !== "true" || wake || loading || saving || active || activeSleep ||
         !currentBabyId || lastSleep?.baby_id !== currentBabyId || !lastSleep.endtime ||
         document.visibilityState !== "visible" || !isSleepHistoryCurrent()) return;
     const captured = Date.now();
@@ -130,18 +133,19 @@ function HomeActivity() {
       for (const checkpoint of checkpoints) await observe({ ...snapshot, checkpoint });
     }).catch(() => { /* Optional observation must never interrupt Home. */ });
   }, [active, activeSleep, currentBabyId, currentBaby?.birth_date, isSleepHistoryCurrent, lastSleep,
-    loading, saving, sessions, nextSleep, shadowMinute, wake]);
+    loading, saving, sessions, nextSleep, shadowMinute, wake, planning]);
   const windowEstimate = !activeSleep && getNextSleepWindow(nextSleep, now);
   const forecast = windowEstimate && windowEstimate.phase !== "expired" ? windowEstimate : null;
   const forecastMinute = Math.ceil(now / 60000) * 60000;
   const forecastAge = ageInDays(currentBaby?.birth_date, forecastMinute);
   const upcomingWindow = forecast?.phase === "upcoming";
   const dayForecast = useMemo(() => {
+    if (!planning) return null;
     const current = activeSleep ? { id: activeSleep.id, startMs: Date.parse(activeSleep.starttime) } :
       active?.id === lastSleep?.id ? null : active;
     if (!current && !upcomingWindow) return null;
     return calculateDailySleepForecast({ sessions, active: current, now: forecastMinute, nextSleep, ageDays: forecastAge });
-  }, [activeSleep, active, lastSleep?.id, upcomingWindow, sessions, forecastMinute, nextSleep, forecastAge]);
+  }, [planning, activeSleep, active, lastSleep?.id, upcomingWindow, sessions, forecastMinute, nextSleep, forecastAge]);
   const nextFeedSide = computeNextFeedSide(feeds);
   const sleepRequest = useRef(0);
   const feedRequest = useRef(0);
@@ -424,7 +428,7 @@ function HomeActivity() {
 
     {addingSleep && <SleepModal onClose={() => setAddingSleep(false)} onSaved={loadSleepData} />}
     {editingSleep && <SleepModal allowDelete sleep={editingSleep} onClose={() => setEditingSleep(null)} onSaved={loadSleepData}
-      activeDetails={activeSleep?.id === editingSleep.id && <CurrentSleepEstimate sleep={activeSleep} now={now} />}
+      activeDetails={canUse("advanced_analysis") && activeSleep?.id === editingSleep.id && <CurrentSleepEstimate sleep={activeSleep} now={now} />}
       completedDetails={recentSleep?.record.id === editingSleep.id && <dl className="home-sleep-record-details">
         <div><dt>{t("home.recordedSleepDuration")}</dt><dd>{recentSleepDuration}</dd></div>
         {editingSleep.note?.trim() && <div><dt>{t("home.recordedSleepNote")}</dt><dd>{editingSleep.note}</dd></div>}

@@ -62,6 +62,7 @@ export async function stopNativeSound(reason = "explicit-stop") {
 }
 export async function reconcileNativeSound(nextUser: string | null, babyId: string | null, enabled: boolean, sensitivity?: Sensitivity) {
   if (!nativeSoundSupported()) return;
+  if (!enabled && startPending) generation++;
   if (userId !== nextUser) {
     generation++;
     publish({ active: false, running: false, status: "off", level: 0, rms: 0 });

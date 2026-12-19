@@ -3,6 +3,7 @@
    node tests/mobile-layout.cjs <playwright module path> [--quick]
    SLEEPY_CHROMIUM_PATH can select an already installed Chromium executable. */
 const assert = require('node:assert/strict');
+const paidGate=process.argv.includes('--paid-gate');
 const bandsReview=process.argv.includes('--bands');
 const settlingOnly = process.argv.includes('--settling');
 const clockOnly = settlingOnly || process.argv.includes('--clock');
@@ -44,6 +45,7 @@ newSleep:React.createElement(SleepModal,{onClose:done,onSaved:done}),split:React
 message:React.createElement(Message,{babyId:'baby',babyName:baby.name,onClose:done})};
 function Probe(){const h=useHouseholdContext(),e=useEntitlements();window.__probe={h,e};window.__setBaby=id=>useAppStore.setState({currentBabyId:id});return React.createElement('main',null,React.createElement(HouseholdContextSelector),React.createElement('output',{id:'probe'},JSON.stringify({user:h.userId,baby:h.babyId,household:h.householdId,loading:e.loading,tier:e.tier,isPlus:e.isPlus,verification:e.verificationState,canUse:e.canUse('family'),wouldAllow:e.wouldAllow('family')})));}
 const wrapped=child=>React.createElement(HouseholdContextProvider,null,React.createElement(EntitlementProvider,null,child));
+if(view==='sleep'||view==='newSleep')views[view]=wrapped(views[view]);
 if(view==='analysis')views.analysis=wrapped(React.createElement((await import('/src/pages/Analysis.tsx')).default));
 DOM.createRoot(document.getElementById('root')).render(view==='entitlements'?wrapped(React.createElement(Probe)):view?React.createElement('div',{'data-theme':theme},views[view]):wrapped(React.createElement(App)));`;
 const params = `const p=new URLSearchParams(location.search);`;
@@ -52,7 +54,7 @@ const failure = `const blocked=async()=>{throw Error('duplicate key value violat
 function mock(url) {
   if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,loading:false}};`;
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
-  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1}};`;
+  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
   if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
@@ -133,7 +135,7 @@ export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();f
   if (url.endsWith('/notificationSettingsService.ts')) return params + failure + `export const getNotificationSettings=async()=>{if(p.has('error'))throw Error('duplicate key value violates unique constraint synthetic_settings_test');return {feeding_reminder_enabled:true,feeding_reminder_minutes:180}},getSleepEventNotificationSettings=async()=>({notify_sleep_started:true,notify_sleep_ended:true});export {blocked as updateFeedingReminder,blocked as updateFeedingReminderMinutes,blocked as updateSleepEventNotificationSettings};`;
   if (url.endsWith('/appleAuthService.ts')) return params + failure + `export const appleSignInSupported=()=>!p.has('web');export {blocked as signInWithApple, blocked as requestAppleAccountErasure};`;
   if (url.endsWith('/nativeSoundMonitoring.ts')) return `${params}const state={active:p.get('sound')==='listening',running:p.get('sound')==='listening',status:p.get('sound')||'off',queueCount:0,level:.6,rms:.1,syncFailed:false};export const nativeSoundSupported=()=>true,nativeSoundSnapshot=()=>state,subscribeNativeSound=()=>()=>{},startNativeSound=async()=>{},stopNativeSound=async()=>{},synchronizeNativeSoundEvents=async()=>{},validateNativeSoundSleep=async()=>{};`;
-  if (url.endsWith('/soundEventService.ts')) return params + `export async function getSoundEventsForSleep(id){await new Promise(r=>setTimeout(r,80));if(p.has('error'))throw Error('Synthetic read error');if(p.has('empty'))return [];const end=Date.now()-2*3600000;return Array.from({length:6},(_,i)=>({id:'event-'+i,sleep_id:id,baby_id:'baby',started_at:new Date(end-(i+1)*3600000).toISOString(),ended_at:new Date(end-(i+1)*3600000+64000).toISOString(),avg_level:.04,max_level:i%2?.3:.06}));};export const createSoundEvent=async()=>{};`;
+  if (url.endsWith('/soundEventService.ts')) return params + `export async function getSoundEventsForSleep(id){window.__soundRead=true;await new Promise(r=>setTimeout(r,80));if(p.has('error'))throw Error('Synthetic read error');if(p.has('empty'))return [];const end=Date.now()-2*3600000;return Array.from({length:6},(_,i)=>({id:'event-'+i,sleep_id:id,baby_id:'baby',started_at:new Date(end-(i+1)*3600000).toISOString(),ended_at:new Date(end-(i+1)*3600000+64000).toISOString(),avg_level:.04,max_level:i%2?.3:.06}));};export const createSoundEvent=async()=>{};`;
   if (url.endsWith('/familyMessageService.ts')) return failure + `export {blocked as sendFamilyMessage};`;
   if (url.endsWith('/NativeSoundLifecycle.tsx') || url.endsWith('/NativePushNavigation.tsx')) return `export default function(){return null}`;
   if (url.includes('@capacitor_core')) return `export const Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',isPluginAvailable:()=>true};export const registerPlugin=()=>({selection:async()=>{window.__haptics=(window.__haptics||0)+1},addListener:async()=>({remove:async()=>{}}),setContext:async()=>{},reconcileBaby:async()=>{},setEnabled:async()=>{if(window.__sleepyBridgeFailure)throw Error('Synthetic native bridge failure')},reconcile:async()=>{},endAll:async()=>{},getAppInfo:async()=>({version:'1.0',build:'14'})});`;
@@ -162,9 +164,17 @@ async function main() {
     if(process.argv.includes('--last-slept-only'))await page.clock.setFixedTime(new Date('2026-11-16T11:08:00Z'));
     const errors = [], failures = [], screens = [];
     page.on('pageerror', e => { errors.push(e.message); if(process.argv.includes('--entitlements-only')||process.argv.includes('--home-only'))console.error(e.message); });
-    await page.route('**/*', route => {
+    await page.route('**/*', async route => {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
+      // Change only the synthetic browser's intercepted module, never a project setting.
+      if(paidGate && u.pathname==='/src/entitlements/features.ts'){
+        const response=await route.fetch();
+        const code=await response.text();
+        const enforced=code.replace(/ENTITLEMENT_ENFORCEMENT_ENABLED\s*=\s*false/,'ENTITLEMENT_ENFORCEMENT_ENABLED = true');
+        assert.notEqual(code,enforced);
+        return route.fulfill({response,body:enforced});
+      }
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
@@ -285,11 +295,11 @@ async function main() {
       const wait=async predicate=>page.waitForFunction(predicate);
       await page.goto(base+'/?view=entitlements');
       await wait(()=>window.__probe?.e.verificationState==='verified');
-      assert.deepEqual(await state(),{user:'user',baby:'baby',household:'household',loading:false,tier:'free',isPlus:false,verification:'verified',canUse:true,wouldAllow:false});
+      assert.deepEqual(await state(),{user:'user',baby:'baby',household:'household',loading:false,tier:'free',isPlus:false,verification:'verified',canUse:!paidGate,wouldAllow:false});
       await page.evaluate(()=>{window.__tier='plus';document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.isPlus);assert.equal((await state()).wouldAllow,true);
       await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('resume'))});
-      await wait(()=>window.__probe.e.verificationState==='unknown');assert.equal((await state()).tier,null);assert.equal((await state()).canUse,true);
+      await wait(()=>window.__probe.e.verificationState==='unknown');assert.equal((await state()).tier,null);assert.equal((await state()).canUse,!paidGate);
       await page.evaluate(()=>{window.__resolutionFailure=false;window.__candidates=[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}];window.__probe.h.refresh()});
       await wait(()=>window.__probe.h.candidates.length===2);assert.equal((await state()).household,null,'multiple households require choice');
       await page.locator('.household-context-notice select').selectOption('B');await wait(()=>window.__probe.e.isPlus&&window.__probe.h.householdId==='B');
@@ -316,8 +326,59 @@ async function main() {
       await wait(()=>window.__probe.h.userId==='other');assert.equal((await state()).household,null,'account switch fences previous context immediately');
       await wait(()=>window.__probe.h.candidates.length===2);assert.equal((await state()).household,null,'another user cannot inherit stored household');
       await page.evaluate(()=>window.__setUser(null));await wait(()=>window.__probe.h.userId===null);
-      assert.equal((await state()).tier,null);assert.equal((await state()).canUse,true);
-      assert.deepEqual(errors,[]);console.log('Entitlement/provider browser lifecycle checks passed');return;
+      assert.equal((await state()).tier,null);assert.equal((await state()).canUse,!paidGate);
+      for(const lang of ['no','en']) for(const plus of [false,true]){
+        const allowed=!paidGate||plus;
+        const visitPaid=async(path,extra='')=>{
+          await page.goto(base+path+'?lang='+lang+(plus?'&plus-entitled':'')+extra);
+          await page.waitForSelector('main');await page.waitForTimeout(450);
+        };
+        await visitPaid('/log/insights','&section=planning');
+        await page.locator(allowed?'.planning-panel':'.plan-guide a').first().waitFor({timeout:5000});
+        assert.equal(await page.locator('.planning-panel').count(),Number(allowed));
+        await visitPaid('/log/insights','&section=patterns');
+        assert.equal(await page.locator('.sleep-insights-estimate').count(),Number(allowed));
+        await visitPaid('/log/insights','&section=rhythmTab');
+        assert.equal(await page.locator('.longer-history').count(),Number(allowed));
+        assert.equal(await page.locator('.sleep-rhythm-more').count(),Number(allowed));
+        assert.equal(await page.locator('.sleep-rhythm-days > li').count(),7);
+        if (allowed) {
+          await page.locator('.sleep-rhythm-more').click();
+          assert.equal(await page.locator('.sleep-rhythm-days > li').count(),14);
+        }
+        if (paidGate && plus) {
+          await page.evaluate(()=>{window.__tier='free';document.dispatchEvent(new Event('resume'))});
+          await page.waitForFunction(()=>!document.querySelector('.longer-history'));
+          assert.equal(await page.locator('.sleep-rhythm-days > li').count(),7);
+        }
+        await visitPaid('/');
+        await page.locator('.dial-center').click();
+        if (!allowed) {
+          await page.locator('.plan-guide a').first().waitFor({timeout:3000});
+          assert.equal(await page.locator('.dial-future,.dial-window').count(),0);
+        }
+        await visitPaid('/settings/family');
+        assert.equal(await page.locator('.family-settings').count(),Number(allowed));
+        await visitPaid('/settings/notifications/sound');
+        assert.equal(await page.locator('.sound-settings input[type=checkbox]').isDisabled(),!allowed);
+        await page.goto(base+'/?view=sleep&lang='+lang+(plus?'&plus-entitled':''));
+        await page.waitForSelector('[role=dialog]');
+        await page.waitForTimeout(450);
+        assert.equal(await page.locator('.sleep-sound-activity').count(),Number(allowed));
+        assert.equal(await page.evaluate(()=>Boolean(window.__soundRead)),allowed);
+        await visitPaid('/settings/account');
+        assert.ok(await page.locator('.settings-account button').count());
+        assert.ok(await page.locator('form select').count());
+      }
+      await page.goto(base+'/?view=entitlements');
+      await wait(()=>window.__probe?.e.tier==='free');
+      await page.evaluate(()=>{localStorage.setItem('plus','true');sessionStorage.setItem('sleepy.review','plus');window.__tier='plus';window.__until=new Date(Date.now()+600).toISOString();document.dispatchEvent(new Event('resume'))});
+      await wait(()=>window.__probe.e.isPlus);
+      await page.evaluate(()=>{window.__resolutionDelay=5000;document.dispatchEvent(new Event('resume'))});
+      await page.waitForTimeout(850);
+      assert.equal((await state()).canUse,!paidGate);
+      assert.equal((await state()).isPlus,false);
+      assert.deepEqual(errors,[]);console.log('Entitlement/provider browser lifecycle and route checks passed', {paidGate});return;
     }
     for (const [width,height] of sizes) for (const theme of themes) for (const lang of ['no','en']) {
       const skin=(process.argv.find(value=>value.startsWith('--skin='))||'--skin=default').split('=')[1];
