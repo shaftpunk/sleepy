@@ -1,4 +1,4 @@
-import { previewAllows } from "../entitlements/preview";
+import { useFeatureAccess } from "../entitlements/preview";
 import PlanPreview from "../components/PlanPreview";
 import { getNextSleepWindow } from "../analytics/nextSleep";
 import InterruptedHistory from "./InterruptedHistory";
@@ -17,6 +17,7 @@ export default function SleepInsightsData({
   babyId: string;
   birthDate?: string | null;
 }) {
+  const canUse = useFeatureAccess();
   const { t, lang } = useTranslation();
   const { sessions, active, loading, sleepHistoryFreshness } =
     useAnalyticsData(babyId);
@@ -53,7 +54,7 @@ export default function SleepInsightsData({
   const available = sleepHistoryFreshness !== "unavailable";
   const sleeping = active != null && active.startMs <= now;
 
-  if (!previewAllows("advanced_analysis"))
+  if (!canUse("advanced_analysis"))
     return <PlanPreview birth={birthDate} now={now} />;
   return (
     <>

@@ -1,4 +1,4 @@
-import {previewAllows} from "../../entitlements/preview"
+import {useFeatureAccess} from "../../entitlements/preview"
 import PlanPreview from "../PlanPreview"
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthProvider";
@@ -25,10 +25,11 @@ function Target({path,label,open}:{path:string;label:string;open:()=>void}) {
 }
 
 export default function SleepClock(props:Props) {
+  const canUse = useFeatureAccess();
   const {t,lang}=useTranslation();
   const {user}=useAuth();
   const {now,loading,babyId,next,edit}=props;
-  const personalized=previewAllows("advanced_analysis")
+  const personalized=canUse("advanced_analysis")
   const {dial,history,active,activeStart,awake,window,forecast,target,estimates}=buildClock(personalized?props:{...props,next:{...next,wakeWindow:undefined},daily:null});
   const [sheet,setSheet]=useState<string|null>(null);
   const container=useRef<HTMLElement>(null);

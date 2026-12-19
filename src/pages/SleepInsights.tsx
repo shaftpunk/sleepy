@@ -17,7 +17,7 @@ import {
 } from "../services/sleepService";
 import { subscribeToSleepChanges } from "../services/sleepRealtime";
 import { useAppStore } from "../stores/appStore";
-import { previewAllows } from "../entitlements/preview";
+import { useFeatureAccess } from "../entitlements/preview";
 import { normalizeSleepRows } from "../analytics/normalize";
 import { ageInDays } from "../analytics/localDate";
 import { recurringSlot, weekProfile } from "../analytics/weekProfile";
@@ -33,6 +33,7 @@ import "./RestoredAnalysis.css";
 const tabs = ["overview", "rhythmTab", "patterns", "planning"] as const;
 
 export default function SleepInsights() {
+  const canUse = useFeatureAccess();
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const tab = tabs.find((key) => key === params.get("section")) ?? "overview";
@@ -136,7 +137,7 @@ export default function SleepInsights() {
         {babyId && (
           <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
             {(tab === "patterns" || tab === "planning") &&
-            !previewAllows("advanced_analysis") ? (
+            !canUse("advanced_analysis") ? (
               <PlanPreview birth={baby?.birth_date} now={openedAt} />
             ) : tab === "patterns" ? (
               <SleepInsightsData
@@ -182,6 +183,7 @@ function SleepHistory({
   birth?: string | null;
   select: (v: (typeof tabs)[number]) => void;
 }) {
+  const canUse = useFeatureAccess();
   const { t, lang } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const [rows, setRows] = useState<SleepRecord[]>();
@@ -282,12 +284,12 @@ function SleepHistory({
 
   if (tab === "overview") {
     const profile = weekProfile(sessions, active, now);
-    const streak = previewAllows("smart_insights")
+    const streak = canUse("smart_insights")
       ? continuity(sessions, now, active)
       : null;
     const changed = streak && Math.abs(streak.recent - streak.prior) >= 15;
     const slot =
-      !changed && profile && previewAllows("smart_insights")
+      !changed && profile && canUse("smart_insights")
         ? recurringSlot(sessions, active, now)
         : null;
     const clock = (m: number) =>
@@ -425,7 +427,7 @@ function SleepHistory({
         </ul>
       </section>
 
-      {previewAllows("full_history") && (
+      {canUse("full_history") && (
         <details className="sleep-insights-card longer-history">
           <summary>{t("sleepInsights.moreHistory")}</summary>
           <section>

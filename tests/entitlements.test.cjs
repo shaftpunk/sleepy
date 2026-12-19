@@ -94,8 +94,12 @@ test('real React provider starts loading without fabricating Plus and keeps comp
   const html=renderToStaticMarkup(React.createElement(EntitlementProvider,null,React.createElement(Probe)));
   assert.match(html,/&quot;loading&quot;:true/);assert.match(html,/&quot;tier&quot;:null/);assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:true/);
 });
-test('foundation introduces no feature gates into existing screens, native content, or sound lifecycle',()=>{
-  for(const file of ['src/pages/Home.tsx','src/pages/History.tsx','src/pages/Analysis.tsx','src/pages/Settings.tsx','src/components/NativeSoundLifecycle.tsx','src/components/SleepLiveActivityLifecycle.tsx']){
+test('core screens and lifecycle stay ungated, Home checks only the optional sound entry',()=>{
+  const home=fs.readFileSync('src/pages/Home.tsx','utf8');
+  assert.deepEqual(home.match(/canUse\([^)]*\)/g),['canUse("sound_monitoring")']);
+  assert.match(home,/soundEnabled \|\| canUse/);
+  assert.doesNotMatch(home,/useEntitlements|RevenueCat|purchases-capacitor/);
+  for(const file of ['src/pages/History.tsx','src/pages/Analysis.tsx','src/pages/Settings.tsx','src/components/NativeSoundLifecycle.tsx','src/components/SleepLiveActivityLifecycle.tsx']){
     assert.doesNotMatch(fs.readFileSync(file,'utf8'),/useEntitlements|canUse\(|RevenueCat|purchases-capacitor/);
   }
   const migration=fs.readFileSync('supabase/migrations/20261112091000_entitlement_foundation.sql','utf8');
@@ -110,4 +114,17 @@ test("review policy preserves free tracking, separates analysis and does not glo
  assert.equal(f.canUseFeature("advanced_analysis","free",true),false)
  assert.equal(f.canUseFeature("advanced_analysis","plus",true),true)
  assert.equal(f.canUseFeature("core_tracking",null,true),true)
+})
+
+test('review tier can only restrict resolved feature access',()=>{
+  const code=ts.transpileModule(fs.readFileSync('src/entitlements/preview.ts','utf8').replace('import.meta.env.DEV','dev'),
+    {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  for(const dev of [false,true]) for(const tier of ['plus','free','expired']) for(const allowed of [false,true]){
+    const exports={};
+    vm.runInNewContext(code,{exports,dev,sessionStorage:{getItem:()=>tier},require:loader({
+      './features':loader()('src/entitlements/features.ts'),
+      './EntitlementProvider':{useEntitlements:()=>({canUse:()=>allowed})}
+    })});
+    assert.equal(exports.useFeatureAccess()('advanced_analysis'),allowed && (!dev || tier==='plus'));
+  }
 })

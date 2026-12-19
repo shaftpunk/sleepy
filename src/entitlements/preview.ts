@@ -1,7 +1,8 @@
 ﻿import { canUseFeature, type Feature } from "./features";
 
+import { useEntitlements } from "./EntitlementProvider";
 // Tab-local design review only. Never confer a server entitlement.
-export function previewAllows(feature: Feature) {
+function previewAllows(feature: Feature) {
   if (import.meta.env.DEV) {
     try {
       const tier = sessionStorage.getItem("sleepy.review");
@@ -12,4 +13,10 @@ export function previewAllows(feature: Feature) {
     }
   }
   return true;
+}
+
+// Review mode may narrow access, never override the resolved household.
+export function useFeatureAccess() {
+  const { canUse } = useEntitlements();
+  return (feature: Feature) => canUse(feature) && previewAllows(feature);
 }

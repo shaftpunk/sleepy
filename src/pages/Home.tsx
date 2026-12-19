@@ -18,7 +18,7 @@ import SleepModal from "../components/SleepModal";
 import DiaperModal from "../components/DiaperModal";
 import ActiveSleepEstimate from "../components/ActiveSleepEstimate";
 import { getActiveSleepEstimate, sleepEstimateHistoryRevision, subscribeSleepEstimateHistory, type SleepEstimatePresentation } from "../services/sleepEstimateService";
-import {previewAllows} from "../entitlements/preview"
+import {useFeatureAccess} from "../entitlements/preview"
 import {useSoundStore} from "../stores/soundStore"
 import SoundMonitorPanel from "../components/SoundMonitorPanel";
 import SleepPrimaryAction from "../components/SleepPrimaryAction";
@@ -76,6 +76,7 @@ function offlineSleep(c: Command): SleepRecord {
 }
 
 function HomeActivity() {
+  const canUse = useFeatureAccess();
   const soundEnabled=useSoundStore(s=>s.enabled)
   const [soundFor,setSoundFor]=useState<string>()
   const { t, lang } = useTranslation();
@@ -403,7 +404,7 @@ function HomeActivity() {
       {diaperSaved && <p role="status">{t("diaper.saved")}</p>}
     </div>
 
-    {activeSleep && activeSleep.baby_id===currentBabyId && (soundEnabled || previewAllows("sound_monitoring")) &&
+    {activeSleep && activeSleep.baby_id===currentBabyId && (soundEnabled || canUse("sound_monitoring")) &&
       <div className="sleep-sound-entry">
       {soundEnabled && <button type="button" className="text-button" aria-expanded={soundFor===activeSleep.id}
         onClick={()=>setSoundFor(soundFor===activeSleep.id?undefined:activeSleep.id)}>{t("sound.title")}</button>}

@@ -1,4 +1,5 @@
 import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
+import { useFeatureAccess } from "../entitlements/preview";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../stores/appStore";
 import { getActiveSleep, type SleepRecord } from "../services/sleepService";
@@ -11,6 +12,7 @@ import "./SoundMonitoring.css";
 import { nativeSoundSupported } from "../services/nativeSoundMonitoring";
 
 export default function SoundMonitoringSettings() {
+  const canUse = useFeatureAccess();
   const { t } = useTranslation();
   const babyId = useAppStore(state => state.currentBabyId);
   const [activeSleep, setActiveSleep] = useState<SleepRecord | null>(null);
@@ -43,7 +45,8 @@ export default function SoundMonitoringSettings() {
   const failed = useSoundQueue((state) => state.failed);
   return <section className="settings-card sound-settings">
     <label className="sound-toggle">
-      <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+      <input type="checkbox" checked={enabled} disabled={!enabled && !canUse("sound_monitoring")}
+        onChange={(event) => setEnabled(event.target.checked)} />
       <span className="setting-title">{t("sound.title")}</span>
     </label>
     <p className="muted">{t("sound.localOnly")}</p>
