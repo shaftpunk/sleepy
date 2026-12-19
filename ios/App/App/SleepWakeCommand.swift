@@ -18,7 +18,9 @@ struct SleepWakeSession: Codable {
     let anonKey: String
 
     var usable: Bool {
-        if let testHost, url.host != testHost { return false }
+        if Bundle.main.bundleIdentifier == "no.strandeconsulting.sleepy.test" {
+            guard let testHost, !testHost.isEmpty, url.host == testHost else { return false }
+        } else if testHost != nil { return false }
         guard expiresAt.isFinite, expiresAt > Date().timeIntervalSince1970,
               url.scheme == "https", url.host?.hasSuffix(".supabase.co") == true,
               url.port == nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,

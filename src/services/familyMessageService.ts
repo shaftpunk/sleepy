@@ -7,14 +7,12 @@ export type FamilyMessageResult = {
 
 export async function sendFamilyMessage(
   babyId: string,
-  message: string,
 ): Promise<FamilyMessageResult> {
   const { data, error } = await supabase.functions.invoke<FamilyMessageResult>(
     "family-message",
     {
       body: {
         baby_id: babyId,
-        message: message.trim(),
       },
     },
   );

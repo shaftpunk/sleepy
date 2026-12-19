@@ -2,6 +2,25 @@
 // of truth: en.ts is written `satisfies Translations` against `typeof
 // noTranslations`, so a missing/extra key there is a compile error.
 const no = {
+  privacyOperations: {
+    guardianTitle: "Fullmakt til ? legge til et barn",
+    adult: "Jeg bekrefter at jeg er voksen",
+    authority: "Fullmakt for dette barnet",
+    choose: "Velg",
+    guardian: "Jeg har foreldreansvar",
+    authorized: "En foresatt har gitt meg fullmakt til ? legge til barnet",
+    requests: "Personvernforesp?rsler",
+    requestHelp: "Vi bruker den bekreftede kontaktkanalen din for ? bekrefte foresp?rselen. Ikke send legitimasjon eller opplysninger om barn f?r vi kontakter deg.",
+    requestType: "Type foresp?rsel",
+    access: "Innsyn i opplysninger",
+    correction: "Rette opplysninger",
+    portability: "Dataportabilitet",
+    restriction: "Begrense behandling",
+    objection: "Protestere mot behandling",
+    child_erasure: "Be om sletting av opplysninger om barn",
+    submit: "Send foresp?rsel",
+    received: "Foresp?rselen er mottatt. Vi kontakter deg for ? bekrefte omfanget.",
+  },
   settling: {
     minutes: "{{value}} min",
     denied: "Leggingen ble ikke lagret. Sjekk tilgangen din til barnet.",
@@ -75,6 +94,7 @@ const no = {
     question: "Når våknet babyen?", now: "Nå", custom: "Antall minutter siden",
   },
   sound: {
+    localOnly: "Lyd m?les p? denne enheten. M?leren vises lokalt. Nye hendelser lagres eller sendes ikke, og lydm?ling utl?ser ikke varsler.",
     title: "Lydovervåking", privacy: "Lyd analyseres på denne enheten og tas ikke opp. Bare tidspunkter og lydnivå lagres.",
     sensitivity: "Følsomhet", low: "Lav", medium: "Middels", high: "Høy",
     limitation: "Lytter bare på hjemskjermen under aktiv søvn. Overvåking stopper når du bytter side, appen går i bakgrunnen eller skjermen låses. Start igjen på hjemskjermen.",
@@ -246,6 +266,12 @@ const no = {
     exportNote: "JSON-filen inneholder synkroniserte sovetider, vurderinger og notater for dette barnet. Oppbevar filen privat.",
     exportError: "Kunne ikke laste ned loggen. Sjekk tilkoblingen og prøv igjen.",
     deleteRequest: "Be om sletting av konto",
+    erasureWarning: "Etter identitetskontroll er slettingen permanent. Profilen din, medlemskapene dine og data for barn som bare tilhører husstander der du er eneste medlem, slettes. Delt historikk beholdes av familien. En delt husstand kan trenge en ny eier først. Eksporter søvnhistorikken før du fortsetter. Avslutt eventuelle Apple-abonnementer separat.",
+    erasureConfirm: "Send forespørsel om sletting",
+    erasureCancel: "Avbryt",
+    erasureSent: "Forespørselen er mottatt. Kontoen er fortsatt aktiv. Vi kontakter deg på kontoens e-postadresse for å bekrefte identiteten din, hvilke data som berøres og hvor lang tid det tar.",
+    erasureFailed: "Kunne ikke bekrefte mottak. Du kan trygt prøve igjen.",
+    erasureAppleDevice: "Åpne Sleepy på iPhone for å bekrefte sletting med Logg på med Apple.",
     logged: "Registrert søvn i dag · {{time}}",
     returns: "Bekreftede innsovninger etter avbrudd · {{count}}",
     planned: "Omtrent {{time}} søvn i de anslåtte lurene som vises. Det kan bli flere lurer.",
@@ -388,6 +414,8 @@ const no = {
   },
 
   familyMessage: {
+    sendAlert: "Send varsel",
+    genericNotice: "Familien f?r et generelt varsel som ?pner familieinnstillingene.",
     eyebrow: "Familie",
     title: "Send melding",
     description: "Send en kort melding til familien din.",

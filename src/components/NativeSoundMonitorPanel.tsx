@@ -1,3 +1,4 @@
+import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -31,7 +32,7 @@ export default function NativeSoundMonitorPanel({ sleep, inline, showControls = 
       : eligible && user && babyId && sleep && <button className="secondary-button" onClick={() => void startNativeSound({ userId: user.id, babyId, sleepId: sleep.id, sensitivity }).catch(() => {})}>{t("sound.restart")}</button>}
     {state.active && <small>{t("sound.backgroundActive")}</small>}
     {!state.active && state.stopReason?.startsWith("remote-") && <small role="status">{t("sound.remoteStopped")}</small>}
-    {state.syncFailed && <div role="status"><p>{t("sound.nativeSaveError")}</p><button className="secondary-button" onClick={() => void synchronizeNativeSoundEvents().catch(() => {})}>{t("sound.retrySave")}</button></div>}
-    <small>{t("sound.privacy")}</small>
+    {SOUND_CLOUD_EVENTS && state.syncFailed && <div role="status"><p>{t("sound.nativeSaveError")}</p><button className="secondary-button" onClick={() => void synchronizeNativeSoundEvents().catch(() => {})}>{t("sound.retrySave")}</button></div>}
+    <small>{t("sound.localOnly")}</small>
   </aside></Container>;
 }

@@ -1,3 +1,4 @@
+import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { Capacitor } from "@capacitor/core";
 import { nativeSoundMeter, type NativeSoundStatus } from "./nativeSoundInput";
 import { THRESHOLDS, type Sensitivity } from "../sound/detector";
@@ -98,7 +99,7 @@ export async function startNativeSound(options: { userId: string; babyId: string
       }
       if (captured !== generation || !isSessionGenerationCurrent(authGeneration) || userId !== options.userId) return;
       await nativeSoundMeter.start({ runId: crypto.randomUUID(), userId: options.userId, babyId: options.babyId,
-        sleepId: options.sleepId, threshold: THRESHOLDS[options.sensitivity], lease });
+        sleepId: options.sleepId, threshold: THRESHOLDS[options.sensitivity], captureEvents: SOUND_CLOUD_EVENTS, lease });
       if (captured !== generation || !isSessionGenerationCurrent(authGeneration) || userId !== options.userId) { await stopNativeSound("cancelled-start"); return; }
       acceptStatus(await nativeSoundMeter.getState());
     } catch (error) {
@@ -142,7 +143,7 @@ export async function synchronizeNativeSoundEvents(): Promise<void> {
         if (!events.length) break;
         for (const event of events) {
           if (event.created_by_user_id !== owner || userId !== owner || !isSessionGenerationCurrent(authGeneration)) return;
-          await createSoundEvent({ id: event.id, baby_id: event.baby_id, sleep_id: event.sleep_id, created_by_user_id: owner,
+          if (SOUND_CLOUD_EVENTS) await createSoundEvent({ id: event.id, baby_id: event.baby_id, sleep_id: event.sleep_id, created_by_user_id: owner,
             event_type: "sound", started_at: new Date(event.startMs).toISOString(), ended_at: new Date(event.endMs).toISOString(),
             avg_level: event.avg_level, max_level: event.max_level });
           await nativeSoundMeter.acknowledge({ userId: owner, ids: [event.id] });

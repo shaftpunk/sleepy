@@ -153,19 +153,24 @@ final class SleepLiveActivityCoordinator {
         }
         guard attempted.count < 64 else { log.info("Live Activity presentation history limit reached"); return }
         let expires = Date().addingTimeInterval(SleepActivityPolicy.maximumLifetime)
-        let attributes = SleepActivityAttributes(sleepId: sleep.sleepId, babyId: sleep.babyId, babyName: sleep.babyName,
+        let attributes = SleepActivityAttributes(sleepId: sleep.sleepId, babyId: sleep.babyId, babyName: "Sleepy",
                                                 startedAt: sleep.startedAt, presentationEndsAt: expires)
         do {
             let content = ActivityContent(state: SleepActivityAttributes.ContentState(soundMonitoringActive: sound[sleep.sleepId] ?? false,
                 estimatedWakeTime: sleep.estimatedWakeTime, classification: sleep.classification), staleDate: expires)
             let activity: Activity<SleepActivityAttributes>
             let requested: Bool
-            do {
-                activity = try Activity.request(attributes: attributes, content: content, pushType: .token)
-                requested = true
-            } catch {
-                // Keep local presentation available if push-enabled creation fails.
-                log.notice("ActivityKit token request failed; trying local presentation")
+            if Bundle.main.bundleIdentifier == "no.strandeconsulting.sleepy" {
+                do {
+                    activity = try Activity.request(attributes: attributes, content: content, pushType: .token)
+                    requested = true
+                } catch {
+                    log.notice("ActivityKit token request failed; trying local presentation")
+                    activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
+                    requested = false
+                }
+            } else {
+                // The test project has no remote Live Activity provider.
                 activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
                 requested = false
             }

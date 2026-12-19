@@ -38,3 +38,20 @@ export function testConfig({ url, key }: {url: string; key: string}) {
     },
   };
 }
+
+export function verifyNativeTarget(test: boolean, config: {appId:string;appName:string;webDir:string;server?:unknown}, env:Env) {
+  const expected = 'no.strandeconsulting.sleepy' + (test ? '.test' : '')
+  if (config.appId !== expected || config.server || config.appName !== (test?'Sleepy TEST':'Sleepy') ||
+      config.webDir !== (test?'dist-ios-test':'dist-ios')) throw Error('Native app and backend identities must match')
+  if (test) {
+    if (env.SLEEPY_TEST_REF !== 'eegkbjvnxhiovislzcbo') throw Error('Unexpected native test project')
+    return
+  }
+  const ref = /^https:\/\/([a-z]{20})\.supabase\.co\/?$/.exec(env.VITE_SUPABASE_URL ?? '')?.[1]
+  if (!ref || createHash('sha256').update(ref).digest('hex') !== '168074141fcde6e54fc3d2cb5c361870fbdb72a914ba21d8800b4545c1dd6e0c') throw Error('Production backend required')
+  const key = env.VITE_SUPABASE_ANON_KEY ?? ''
+  if (key.startsWith('eyJ')) {
+    const claims = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString())
+    if (claims.ref !== ref || claims.role !== 'anon') throw Error('Unexpected Supabase key')
+  } else if (!key.startsWith('sb_publishable_')) throw Error('Public client key required')
+}

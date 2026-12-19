@@ -1,3 +1,4 @@
+import { GuardianAuthority, type GuardianStatement } from "../components/GuardianAuthority";
 import {
   useState,
   type FormEvent,
@@ -11,6 +12,8 @@ import JoinHousehold
   from "../components/JoinHousehold";
 
 import { useTranslation } from "../i18n";
+import { AccountErasure } from "../components/SleepExport";
+import { useAuth } from "../auth/AuthProvider";
 
 
 interface OnboardingProps {
@@ -26,6 +29,8 @@ export default function Onboarding({
   onComplete,
 }: OnboardingProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const [guardian, setGuardian] = useState<GuardianStatement>({ adult: false, authority: "" });
 
   const [
     mode,
@@ -72,6 +77,7 @@ export default function Onboarding({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+    if (!guardian.adult || !guardian.authority) return;
 
     setLoading(true);
     setErrorMessage(null);
@@ -81,6 +87,7 @@ export default function Onboarding({
         householdName,
         babyName,
         birthDate || null,
+        guardian,
       );
 
       await onComplete();
@@ -249,6 +256,7 @@ export default function Onboarding({
             )}
 
 
+            <GuardianAuthority value={guardian} onChange={setGuardian} />
             <button
               type="submit"
               className="primary-button auth-submit"
@@ -271,6 +279,8 @@ export default function Onboarding({
 
         )}
 
+        {user && <AccountErasure key={user.id} userId={user.id}
+          appleLinked={user.identities?.some(identity => identity.provider === "apple")} />}
       </section>
 
     </main>

@@ -64,3 +64,8 @@ enabled = true
 # RevenueCat's configured Authorization secret is checked before parsing payloads.
 verify_jwt = false
 entrypoint = "./functions/revenuecat-webhook/index.ts"
+[functions.apple-account-erasure]
+enabled = true
+# The handler validates the caller against Supabase Auth.
+verify_jwt = false
+entrypoint = "./functions/apple-account-erasure/index.ts"

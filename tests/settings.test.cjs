@@ -26,28 +26,75 @@ function load(file, globals = {}, imports = {}) {
 }
 
 const translate = { useTranslation: () => ({ lang:'en', t:key=>key }) };
+test('account erasure works without a baby, requires confirmation, retries safely and never claims immediate deletion', async () => {
+  let state = 'idle';
+  const calls = [];
+  const Screen = load('src/components/SleepExport.tsx', {}, {
+    '../i18n': translate,
+    '../stores/appStore': { useAppStore: () => undefined },
+    react: { useState: () => [state, next => { state = next; }] },
+    '../lib/supabase': { supabase: { rpc: async (name, args) => {
+      calls.push([name, args.p_expected_user]);
+      if (calls.length === 1) throw Error('offline');
+      return { data: 'ticket' };
+    } } },
+  }).default;
+  const child = Screen({userId:'current'}).props.children[1];
+  const render = () => child.type(child.props);
+  render().props.onClick();
+  assert.equal(state, 'confirm');
+  render().props.children[2].props.onClick();
+  assert.equal(state, 'idle');
+  assert.equal(calls.length, 0);
+  render().props.onClick();
+  for (const expected of ['error', 'sent']) {
+    render().props.children[3].props.onClick();
+    assert.equal(state, 'busy');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state, expected);
+  }
+  assert.deepEqual(calls, Array(2).fill(['request_account_erasure', 'current']));
+  assert.equal(render().props.children, 'sleepInsights.erasureSent');
+});
 const link = { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
 
-test('Settings index has exactly six destinations and no inline controls or diagnostics', () => {
-  const Settings = load('src/pages/Settings.tsx', {}, { '../i18n':translate, 'react-router-dom':link, '../components/LiveActivityDiagnostics':{__esModule:true,default:()=>null} }).default;
+test('Settings index has six app sections and three public links without inline controls or diagnostics', () => {
+  const legal = load('src/components/LegalLinks.tsx', {}, {
+    '../i18n': translate,
+    '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
+  });
+  const Settings = load('src/pages/Settings.tsx', {}, { '../i18n':translate, 'react-router-dom':link, '../components/LegalLinks':legal, '../components/LiveActivityDiagnostics':{__esModule:true,default:()=>null} }).default;
   const html = renderToStaticMarkup(React.createElement(Settings));
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
-    ['family','notifications','appearance','plus','account','about']);
+    ['family','notifications','appearance','plus','account','about','/privacy#en','/terms#en','/support#en']);
   assert.doesNotMatch(html, /RevenueCat|sandbox|Analysis|input|select|plus-test-panel|role="tab"/i);
 });
 
-test('about shows the version and only configured HTTPS destinations', () => {
+test('legal links fall back to public routes and accept only valid HTTPS overrides', () => {
   const mocks = {
-    '../i18n': translate,
-    './Settings': { SettingsScreen: ({ children }) => React.createElement('main', null, children) },
+    '../i18n': { useTranslation: () => ({ lang:'no', t:key=>key }) },
+    '@capacitor/core': { Capacitor: { isNativePlatform: () => true } },
   };
-  const render = env => renderToStaticMarkup(React.createElement(load('src/pages/About.tsx', {__env:env}, mocks).default));
-  assert.match(render({}), /AppVersion/);
-  assert.doesNotMatch(render({}), /href=|Analysis/);
+  const render = env => renderToStaticMarkup(React.createElement(load('src/components/LegalLinks.tsx', {__env:env}, mocks).LegalLinks));
+  assert.match(render({}), /href="https:\/\/sleepy-vert-ten\.vercel\.app\/privacy#nb"/);
   const html = render({ VITE_SLEEPY_PRIVACY_URL:'https://example.test/privacy', VITE_SLEEPY_TERMS_URL:'javascript:alert(1)',
     VITE_SLEEPY_SUPPORT_URL:'http://example.test/insecure' });
   assert.match(html, /href="https:\/\/example.test\/privacy"/);
-  assert.doesNotMatch(html, /alert\(1\)|insecure|settings.terms|settings.support/);
+  assert.doesNotMatch(html, /alert\(1\)|insecure/);
+  assert.match(html, /\/terms#nb/);
+  assert.match(html, /\/support#nb/);
+});
+
+test('public legal rewrites serve standalone bilingual pages without app or auth scripts', () => {
+  const {rewrites} = JSON.parse(read('vercel.json'));
+  for (const source of ['/privacy','/terms','/support']) {
+    const { destination } = rewrites.find(rule => rule.source === source);
+    const html = read('public'+destination);
+    assert.match(html, /<section id="en" lang="en"/);
+    assert.match(html, /<section id="nb" lang="nb"/);
+    assert.match(html, /name="robots" content="noindex"/);
+    assert.doesNotMatch(html, /<script\b|supabase|authorization/i);
+  }
 });
 
 test('production entitlement status and internal tools are separate', () => {
@@ -58,12 +105,18 @@ test('production entitlement status and internal tools are separate', () => {
         '../households/HouseholdContextProvider':{useHouseholdContext:()=>({})},
         '../entitlements/EntitlementProvider':{useEntitlements:()=>({verificationState,isPlus})},
         '../services/revenueCatService':{revenueCatAvailable:()=>true},
+        './LegalLinks': load('src/components/LegalLinks.tsx', {}, {
+          '../i18n':translate, '@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},
+        }),
       };
       const Plus = load('src/components/SleepyPlusSettings.tsx', {__env:{VITE_ENABLE_PURCHASE_TEST_PANEL:flag}}, mocks).default;
       const html = renderToStaticMarkup(React.createElement(Plus));
       assert.ok(html.includes('settings.' + key));
       assert.equal(html.includes("sleepInsights.plusHeading"), verificationState==="verified");
       assert.equal(html.includes('settings.internalPurchases'),flag === 'true');
+      assert.match(html, /href="\/privacy#en"/);
+      assert.match(html, /href="\/terms#en"/);
+      assert.doesNotMatch(html, /href="\/support/);
       assert.doesNotMatch(html,/RevenueCat|sandbox|evidence|plus-test-panel/);
     }
   }

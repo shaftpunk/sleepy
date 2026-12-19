@@ -18,6 +18,8 @@ import { ReminderSetting } from "../components/PredictionReminderLifecycle";
 import LiveActivityDiagnostics from "../components/LiveActivityDiagnostics";
 import LiveActivitySettings from "../components/LiveActivitySettings";
 import SleepyPlusSettings from "../components/SleepyPlusSettings";
+import { LegalLinks } from "../components/LegalLinks";
+import PrivacyRightsRequest from "../components/PrivacyRightsRequest";
 import { useTranslation, type Language, type TranslationKey } from "../i18n";
 import { isValidBirthDateInput } from "../analytics/localDate";
 import { getHouseholdMemberRoles, getMyBabies, updateBabyBirthDate } from "../services/householdService";
@@ -59,6 +61,7 @@ export default function Settings({ section }: { section?: Section }) {
         </Link>
       </li>)}
     </ul>
+    <LegalLinks />
     <LiveActivityDiagnostics />
   </main>;
   if (section === "sound") return <SettingsScreen title={t("sound.title")} back="/settings/notifications">
@@ -216,10 +219,10 @@ function NotificationsSection() {
   const baby = useAppStore(state => state.babies.find(item => item.id === state.currentBabyId));
   const legacyBabyId = useAppStore(state => state.currentBbyId);
   return <>
-    <NotificationSettings bbyid={legacyBabyId}>
+    {user && baby && <NotificationSettings key={user.id + baby.id} userId={user.id} babyId={baby.id} bbyid={legacyBabyId}>
       {user && baby && <ReminderSetting key={user.id + baby.id} user={user.id} baby={baby.id} />}
       {baby && <SleepEventNotificationSettings key={baby.id} babyId={baby.id} babyName={baby.name} />}
-    </NotificationSettings>
+    </NotificationSettings>}
     <LiveActivitySettings />
     <Link className="settings-index-row settings-inline-link" to="/settings/notifications/sound">
       <span>{t("sound.title")}</span><span aria-hidden="true">&rsaquo;</span>
@@ -280,7 +283,9 @@ function AccountSection() {
       <strong>{name || user?.email || t("settings.accountUnknownUser")}</strong>
       {name && user?.email && name !== user.email && <p className="muted">{user.email}</p>}
     </div>
-    {user && <SleepExport key={user.id} />}
+    {user && <SleepExport key={user.id} userId={user.id}
+      appleLinked={user.identities?.some(identity => identity.provider === "apple")} />}
+    {user && <PrivacyRightsRequest key={user.id} userId={user.id} />}
     <button type="button" className="secondary-button" disabled={loggingOut} onClick={() => void logout()}>
       {t(loggingOut ? "settings.loggingOut" : "settings.logoutButton")}
     </button>

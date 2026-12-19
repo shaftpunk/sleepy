@@ -1,9 +1,14 @@
+import { privateNotification } from "../_shared/privateNotification.ts";
+import { reminderAuthorized, allowedPushEndpoint } from "../_shared/reminderAuth.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 export default {
-  async fetch(): Promise<Response> {
+  async fetch(req: Request): Promise<Response> {
+    if (!await reminderAuthorized(req, Deno.env.get("FEEDING_REMINDER_KEY"))) {
+      return new Response(null, {status: 401});
+    }
     try {
       const supabaseUrl = Deno.env.get("SUPABASE_URL");
       const serviceRoleKey =
@@ -82,13 +87,16 @@ export default {
          * Safety check.
          */
         if (!setting.baby_id || !setting.user_id) {
-          console.warn(
-            "Skipping notification setting without baby_id/user_id:",
-            setting.id,
-          );
+          console.warn("Skipping notification setting without baby_id/user_id");
 
           continue;
         }
+
+        const {data: member, error: membershipError} = await supabase.rpc(
+          "feeding_reminder_member", {p_user: setting.user_id, p_baby: setting.baby_id}
+        );
+        if (membershipError) throw membershipError;
+        if (member !== true) continue;
 
         /*
          * Find latest feed for this baby.
@@ -102,7 +110,7 @@ export default {
         } = await supabase
           .from("feed")
           .select(
-            "id, baby_id, starttime, endtime, feedtype, amountml",
+            "id, starttime, endtime",
           )
           .eq("baby_id", setting.baby_id)
           .is("deleted_at", null)
@@ -112,11 +120,7 @@ export default {
           .limit(1);
 
         if (feedError) {
-          console.error(
-            "Could not load feed for baby:",
-            setting.baby_id,
-            feedError,
-          );
+          console.error("Could not load feed for baby");
 
           continue;
         }
@@ -124,10 +128,7 @@ export default {
         const latestFeed = feeds?.[0];
 
         if (!latestFeed) {
-          console.log(
-            "No feed found for baby:",
-            setting.baby_id,
-          );
+          console.log("No feed found for baby");
 
           continue;
         }
@@ -151,10 +152,7 @@ export default {
           latestFeed.starttime;
 
         if (!feedTimeValue) {
-          console.warn(
-            "Feed has no usable timestamp:",
-            latestFeed.id,
-          );
+          console.warn("Feed has no usable timestamp");
 
           continue;
         }
@@ -168,11 +166,7 @@ export default {
             feedTime.getTime(),
           )
         ) {
-          console.warn(
-            "Invalid feed timestamp:",
-            latestFeed.id,
-            feedTimeValue,
-          );
+          console.warn("Invalid feed timestamp");
 
           continue;
         }
@@ -209,51 +203,15 @@ export default {
           .eq("user_id", setting.user_id);
 
         if (subscriptionError) {
-          console.error(
-            "Could not load subscriptions for user:",
-            setting.user_id,
-            subscriptionError,
-          );
+          console.error("Could not load subscriptions for user");
 
           continue;
         }
 
-        const hours = Math.floor(
-          elapsedMinutes / 60,
-        );
-
-        const minutes = Math.floor(
-          elapsedMinutes % 60,
-        );
-
-        const elapsedText =
-          hours > 0
-            ? `${hours}h ${minutes}m`
-            : `${minutes}m`;
-
-        /*
-         * baby_id is used in the tag so that
-         * reminders for different babies
-         * remain separate.
-         */
+        const notice = privateNotification("feeding");
         const payload = JSON.stringify({
-          title: "Feeding reminder 🍼",
-
-          body:
-            `It has been ${elapsedText} since the last feeding.`,
-
-          url: "/",
-
-          icon:
-            "/icons/icon-192.png",
-
-          badge:
-            "/icons/icon-192.png",
-
-          tag:
-            `sleepy-feeding-${setting.baby_id}`,
+          ...notice, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
         });
-
         let sentForSetting = 0;
 
         for (
@@ -261,6 +219,7 @@ export default {
           subscriptions ?? []
         ) {
           try {
+            if (!allowedPushEndpoint(subscription.endpoint)) continue;
             await webpush.sendNotification(
               {
                 endpoint:
@@ -286,23 +245,7 @@ export default {
                 ? (error as { statusCode?: number }).statusCode
                 : undefined;
 
-            console.error(
-              "Push failed:",
-              {
-                subscriptionId:
-                  subscription.id,
-
-                userId:
-                  setting.user_id,
-
-                babyId:
-                  setting.baby_id,
-
-                statusCode,
-
-                error,
-              },
-            );
+            console.error("Push failed");
 
             /*
              * Remove expired subscriptions.
@@ -327,11 +270,7 @@ export default {
               if (
                 deleteSubscriptionError
               ) {
-                console.error(
-                  "Could not remove expired push subscription:",
-                  subscription.id,
-                  deleteSubscriptionError,
-                );
+                console.error("Could not remove expired push subscription");
               }
             }
           }
@@ -341,9 +280,7 @@ export default {
          * Only mark the feeding as notified
          * if at least one push was successfully sent.
          */
-        const native = await sendNativeNotifications(supabase, [setting.user_id], {
-          title: "Feeding reminder", body: `It has been ${elapsedText} since the last feeding.`, url: "/",
-        });
+        const native = await sendNativeNotifications(supabase, [setting.user_id], notice);
         sentForSetting += native.sent;
         notificationsSent += native.sent;
         if (sentForSetting > 0) {
@@ -366,15 +303,7 @@ export default {
             );
 
           if (updateError) {
-            console.error(
-              "Could not update notification state:",
-              {
-                settingId:
-                  setting.id,
-
-                updateError,
-              },
-            );
+            console.error("Could not update notification state");
           }
         }
       }
@@ -402,20 +331,14 @@ export default {
           },
         },
       );
-    } catch (error) {
-      console.error(
-        "Feeding reminder check failed:",
-        error,
-      );
+    } catch {
+      console.error("Feeding reminder check failed");
 
       return new Response(
         JSON.stringify({
           success: false,
 
-          error:
-            error instanceof Error
-              ? error.message
-              : "Unknown error",
+          error: "Reminder processing failed",
         }),
         {
           status: 500,

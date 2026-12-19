@@ -4,6 +4,9 @@ import { supabase } from "../lib/supabase";
 import { isSessionGenerationCurrent, registerBeforeSignOut, sessionGeneration } from "../auth/sessionLifecycle";
 
 export type NativePushState = "not-requested" | "registering" | "enabled" | "denied" | "failed";
+// Test APNs delivery requires its own provider. Never register against the live-topic RPC.
+declare const __SLEEPY_TEST_NATIVE__: boolean;
+const localOnly = typeof __SLEEPY_TEST_NATIVE__ !== 'undefined' && __SLEEPY_TEST_NATIVE__;
 let state: NativePushState = "not-requested";
 let userId: string | null = null;
 let epoch = 0;
@@ -170,7 +173,7 @@ async function initialize() {
     });
     await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
       const path: unknown = notification.data?.url;
-      if (typeof path === "string" && ["/", "/log", "/history", "/settings", "/analysis"].includes(path)) {
+      if (typeof path === "string" && ["/", "/log", "/history", "/settings", "/settings/family", "/analysis"].includes(path)) {
         pendingPath = path;
         observers.forEach(listener => listener());
       }
@@ -183,6 +186,7 @@ export function consumeNativePushPath(): string | undefined {
 }
 
 export async function enableNativePush(): Promise<void> {
+  if (localOnly) throw new Error("Remote push is disabled in Sleepy TEST.");
   if (loggingOut) throw new Error("Sign-out is in progress.");
   if (registration) return registration;
   registration = (async () => {
@@ -254,7 +258,7 @@ export async function disableNativePush(): Promise<void> {
 }
 
 export async function setNativePushUser(nextUserId: string | null, refresh = false): Promise<void> {
-  if (!isNativeIOS() || (userId === nextUserId && (!refresh || registration))) return;
+  if (localOnly || !isNativeIOS() || (userId === nextUserId && (!refresh || registration))) return;
   epoch++; context = undefined;
   pending?.reject(new Error("Notification session changed.")); pending = undefined;
   userId = nextUserId;

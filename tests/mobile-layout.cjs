@@ -131,7 +131,7 @@ export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();f
     if(url.endsWith('/revenueCatService.ts')) return params+ `export const revenueCatAvailable=()=>true;export const getRevenueCatOffering=async()=>{if(p.has('missing-offering'))throw Error('internal code');return {availablePackages:[{identifier:'$rc_monthly',product:{priceString:'49 kr'}},{identifier:'$rc_annual',product:{priceString:'399 kr'}}]};};export const refreshRevenueCatState=async()=>{},reconcileRevenueCatState=async()=>({state:'verified'}),getRevenueCatDiagnostics=async()=>null,purchaseRevenueCatPackage=async()=>({status:'cancelled',issue:null}),restoreRevenueCatPurchases=async()=>{window.__restored=true;return {status:'restored',issue:null,reconciliation:{state:'sandboxVerified'}};};`;
   }
   if (url.endsWith('/notificationSettingsService.ts')) return params + failure + `export const getNotificationSettings=async()=>{if(p.has('error'))throw Error('duplicate key value violates unique constraint synthetic_settings_test');return {feeding_reminder_enabled:true,feeding_reminder_minutes:180}},getSleepEventNotificationSettings=async()=>({notify_sleep_started:true,notify_sleep_ended:true});export {blocked as updateFeedingReminder,blocked as updateFeedingReminderMinutes,blocked as updateSleepEventNotificationSettings};`;
-  if (url.endsWith('/appleAuthService.ts')) return params + failure + `export const appleSignInSupported=()=>!p.has('web');export {blocked as signInWithApple};`;
+  if (url.endsWith('/appleAuthService.ts')) return params + failure + `export const appleSignInSupported=()=>!p.has('web');export {blocked as signInWithApple, blocked as requestAppleAccountErasure};`;
   if (url.endsWith('/nativeSoundMonitoring.ts')) return `${params}const state={active:p.get('sound')==='listening',running:p.get('sound')==='listening',status:p.get('sound')||'off',queueCount:0,level:.6,rms:.1,syncFailed:false};export const nativeSoundSupported=()=>true,nativeSoundSnapshot=()=>state,subscribeNativeSound=()=>()=>{},startNativeSound=async()=>{},stopNativeSound=async()=>{},synchronizeNativeSoundEvents=async()=>{},validateNativeSoundSleep=async()=>{};`;
   if (url.endsWith('/soundEventService.ts')) return params + `export async function getSoundEventsForSleep(id){await new Promise(r=>setTimeout(r,80));if(p.has('error'))throw Error('Synthetic read error');if(p.has('empty'))return [];const end=Date.now()-2*3600000;return Array.from({length:6},(_,i)=>({id:'event-'+i,sleep_id:id,baby_id:'baby',started_at:new Date(end-(i+1)*3600000).toISOString(),ended_at:new Date(end-(i+1)*3600000+64000).toISOString(),avg_level:.04,max_level:i%2?.3:.06}));};export const createSoundEvent=async()=>{};`;
   if (url.endsWith('/familyMessageService.ts')) return failure + `export {blocked as sendFamilyMessage};`;
@@ -870,7 +870,7 @@ async function main() {
         assert.equal(await page.evaluate(()=>window.__signedOut),true);
         await visit('/settings/about');
         await page.waitForFunction(()=>document.querySelector('.settings-about')?.textContent.includes('14'));
-        assert.equal(await page.locator('.settings-about-content a').count(),0);
+        assert.equal(await page.locator('.settings-about-content .settings-legal-links a').count(),3);
         for (const section of [...sections,'notifications/sound']) {
           await visit('/settings/'+section);
           await page.reload();

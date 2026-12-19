@@ -1,3 +1,4 @@
+import { GuardianAuthority, type GuardianStatement } from "./GuardianAuthority";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { isValidBirthDateInput } from "../analytics/localDate";
@@ -30,6 +31,7 @@ export default function AddChildSettings() {
   const [householdChoice, setHouseholdId] = useState("");
   const householdId = chooseHouseholdId(households, householdChoice || activeHouseholdId) ?? "";
   const [name, setName] = useState("");
+  const [guardian, setGuardian] = useState<GuardianStatement>({ adult: false, authority: "" });
   const [birthDate, setBirthDate] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [loadingHouseholds, setLoadingHouseholds] = useState(true);
@@ -68,7 +70,7 @@ export default function AddChildSettings() {
     setError(null);
     setMessage(null);
 
-    if (!householdId || !name.trim()) {
+    if (!householdId || !name.trim() || !guardian.adult || !guardian.authority) {
       setError(t("settings.addChildRequired"));
       return;
     }
@@ -84,6 +86,7 @@ export default function AddChildSettings() {
         householdId,
         name,
         birthDate || null,
+        guardian,
       );
 
       setBabies([...babies.filter((item) => item.id !== baby.id), baby]);
@@ -173,6 +176,7 @@ export default function AddChildSettings() {
           </label>
 
 
+          <GuardianAuthority value={guardian} onChange={setGuardian} />
           <button type="submit" className="primary-button" disabled={saving}>
             {saving ? t("settings.addingChild") : t("settings.addChildSubmit")}
           </button>

@@ -12,6 +12,27 @@ export function isAppleSignInCancellation(error: unknown): boolean {
     error.code === ErrorCode.SignInCanceled;
 }
 
+export async function requestAppleAccountErasure(expectedUser: string): Promise<boolean> {
+  if (!appleSignInSupported()) throw new Error("Apple reauthentication requires iOS.");
+  const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const nonce = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const hash = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce))));
+  let code: string;
+  try {
+    const credential = await AppleSignIn.signIn({ scopes: [], nonce: hash });
+    code = credential.authorizationCode;
+  } catch (error) {
+    if (isAppleSignInCancellation(error)) return false;
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error("Apple authorization failed");
+  }
+  const { data, error } = await supabase.functions.invoke("apple-account-erasure", {
+    body: { expectedUser, code, nonce },
+  });
+  if (error || typeof data?.ticket !== "string") throw new Error("Apple erasure request failed");
+  return true;
+}
+
 export async function signInWithApple() {
   if (!appleSignInSupported()) throw new Error("Apple sign-in is unavailable.");
   const bytes = crypto.getRandomValues(new Uint8Array(32));

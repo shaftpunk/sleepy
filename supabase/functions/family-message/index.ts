@@ -1,3 +1,4 @@
+import { privateNotification } from "../_shared/privateNotification.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
@@ -15,23 +16,6 @@ type DeliverySummary = {
   pushStatuses: number[];
   reason?: string;
 };
-
-function senderNameFromUser(user: {
-  email?: string | null;
-  user_metadata?: Record<string, unknown>;
-}): string {
-  const metadata = user.user_metadata ?? {};
-
-  for (const key of ["display_name", "full_name", "name"]) {
-    const value = metadata[key];
-
-    if (typeof value === "string" && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return user.email ?? "Family";
-}
 
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -91,12 +75,7 @@ export default {
       }
 
       const supabase = createClient(supabaseUrl, serviceRoleKey);
-      const { babyId, message } = payload;
-
-      console.log("family-message request:", {
-        senderUserId: sender.id,
-        babyId,
-      });
+      const { babyId } = payload;
 
       const { data: householdRows, error: householdError } = await supabase
         .from("baby_households")
@@ -108,12 +87,6 @@ export default {
       const householdIds = (householdRows ?? []).map(
         (row) => row.household_id as string,
       );
-
-      console.log("family-message households:", {
-        babyId,
-        householdIds,
-        count: householdIds.length,
-      });
 
       if (householdIds.length === 0) {
         return json({ error: "Not found" }, 404);
@@ -137,12 +110,6 @@ export default {
       const recipientIds = [...memberIds].filter(
         (userId) => userId !== sender.id,
       );
-
-      console.log("family-message recipients:", {
-        senderUserId: sender.id,
-        recipientIds,
-        count: recipientIds.length,
-      });
 
       if (recipientIds.length === 0) {
         return json({
@@ -173,39 +140,12 @@ export default {
         pushStatuses: [],
       };
 
-      console.log("family-message subscriptions:", {
-        recipientIds,
-        subscriptions: summary.subscriptions,
-      });
-
-      let senderName = senderNameFromUser(sender);
-
-      // Profiles are the preferred display-name source. Auth metadata remains
-      // a safe fallback for older accounts that do not yet have a profile.
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", sender.id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.warn("Could not load sender profile:", profileError.message);
-      } else if (
-        typeof profile?.display_name === "string" &&
-        profile.display_name.trim()
-      ) {
-        senderName = profile.display_name.trim();
-      }
-
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
       const pushPayload = JSON.stringify({
-        title: "Sleepy",
-        body: `${senderName}: ${message}`,
-        url: "/",
+        ...privateNotification("family"),
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        tag: `sleepy-family-message-${babyId}`,
       });
 
       for (const subscription of subscriptions ?? []) {
@@ -228,7 +168,6 @@ export default {
           summary.pushStatuses.push(statusCode);
 
           console.log("family-message push accepted:", {
-            subscriptionId: subscription.id,
             statusCode,
           });
         } catch (error) {
@@ -244,12 +183,7 @@ export default {
           }
 
           console.error("family-message push failed:", {
-            subscriptionId: subscription.id,
             statusCode,
-            body: error && typeof error === "object" && "body" in error
-              ? (error as { body?: unknown }).body
-              : undefined,
-            error,
           });
 
           if (statusCode === 404 || statusCode === 410) {
@@ -259,26 +193,18 @@ export default {
               .eq("id", subscription.id);
 
             if (deleteError) {
-              console.error(
-                "family-message: could not remove expired subscription:",
-                subscription.id,
-                deleteError,
-              );
+              console.error("family-message: could not remove expired subscription");
             }
           }
         }
       }
 
-      const native = await sendNativeNotifications(supabase, recipientIds, {
-        title: "Sleepy", body: `${senderName}: ${message}`, url: "/",
-      });
+      const native = await sendNativeNotifications(supabase, recipientIds, privateNotification("family"));
       summary.attempted += native.attempted;
       summary.delivered += native.sent;
       summary.failed += native.failed;
 
       console.log("family-message complete:", {
-        senderUserId: sender.id,
-        babyId,
         ...summary,
       });
 
@@ -291,12 +217,12 @@ export default {
           ? "no_push_delivery_accepted"
           : undefined,
       });
-    } catch (error) {
-      console.error("family-message failed:", error);
+    } catch {
+      console.error("family-message failed");
 
       return json(
         {
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: "Family message delivery failed",
         },
         500,
       );

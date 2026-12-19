@@ -15,7 +15,8 @@ try {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Use Node 22+ (Node 24 LTS recommended).');
   if (process.platform !== 'darwin') throw new Error('Run this iOS preparation step on macOS with Xcode 26+. See IOS_START_HERE.md.');
   const config = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
-  if (config.webDir !== 'dist-ios' || config.server?.url) throw new Error('Expected local dist-ios assets, without server.url.');
+  const isTest = process.env.SLEEPY_TARGET === 'test';
+  if (config.webDir !== (isTest ? 'dist-ios-test' : 'dist-ios') || config.server) throw new Error('Expected local dist-ios assets, without server.url.');
   for (const packageName of ['@capacitor/core', '@capacitor/cli', '@capacitor/ios']) {
     const packagePath = path.join('node_modules', packageName, 'package.json');
     if (!existsSync(packagePath)) throw new Error(`Install ${packageName}@8 first; see IOS_START_HERE.md.`);
@@ -26,10 +27,11 @@ try {
   run('swift', ['test', '--package-path', 'ios/NativeSoundCore']);
   run('swift', ['test', '--package-path', 'ios/LiveActivityCore']);
   run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'native']);
-  if (!existsSync('dist-ios/index.html')) throw new Error('Native web build is missing.');
+  if (!existsSync(path.join(config.webDir, 'index.html'))) throw new Error('Native web build is missing.');
   const cap = 'node_modules/@capacitor/cli/bin/capacitor';
   if (!existsSync('ios')) run(process.execPath, [cap, 'add', 'ios']);
   run(process.execPath, [cap, 'sync', 'ios']);
+  run(process.execPath,['scripts/verify-ios.mjs',config.appId,'ios/App/App']);
   console.log('Ready to open in Xcode: npx cap open ios');
   console.log('Set your signing team and verify the bundle identifier before running.');
 } catch (error) {
