@@ -46,6 +46,7 @@ message:React.createElement(Message,{babyId:'baby',babyName:baby.name,onClose:do
 function Probe(){const h=useHouseholdContext(),e=useEntitlements();window.__probe={h,e};window.__setBaby=id=>useAppStore.setState({currentBabyId:id});return React.createElement('main',null,React.createElement(HouseholdContextSelector),React.createElement('output',{id:'probe'},JSON.stringify({user:h.userId,baby:h.babyId,household:h.householdId,loading:e.loading,tier:e.tier,isPlus:e.isPlus,verification:e.verificationState,canUse:e.canUse('family'),wouldAllow:e.wouldAllow('family')})));}
 const wrapped=child=>React.createElement(HouseholdContextProvider,null,React.createElement(EntitlementProvider,null,child));
 if(view==='sleep'||view==='newSleep')views[view]=wrapped(views[view]);
+if(view==='compatibility')views.compatibility=React.createElement((await import('/src/components/CompatibilityGate.tsx')).default,null,React.createElement('main',{id:'supported'},'Ready'));
 if(view==='analysis')views.analysis=wrapped(React.createElement((await import('/src/pages/Analysis.tsx')).default));
 DOM.createRoot(document.getElementById('root')).render(view==='entitlements'?wrapped(React.createElement(Probe)):view?React.createElement('div',{'data-theme':theme},views[view]):wrapped(React.createElement(App)));`;
 const params = `const p=new URLSearchParams(location.search);`;
@@ -123,7 +124,7 @@ export async function updateFeed(id,row){if(!p.has("log-fixture"))return blocked
 export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();feeds.splice(feeds.findIndex(row=>row.id===id),1);}`;
   if (url.endsWith('/sleepRealtime.ts')) return `export const subscribeToSleepChanges=()=>()=>{};`;
   if (url.endsWith('/feedRealtime.ts')) return `export const subscribeToFeedChanges=(_id,refresh)=>{window.__feedRefresh=refresh;return ()=>{};};`;
-  if (url.endsWith('/householdService.ts')) return params + failure + `export async function getMyHouseholds(){if(p.has('error'))throw Error('Synthetic long failure message. '+ 'x'.repeat(70));return [{id:'household',name:'Strande Engevik – familie med et langt navn',role:'owner'}]};export const getMyBabies=async()=>[];export const getHouseholdMemberRoles=async()=>['owner','parent','viewer'];export {blocked as updateBabyBirthDate,blocked as createBabyForHousehold,blocked as createHouseholdWithBaby};`;
+  if (url.endsWith('/householdService.ts')) return params + failure + `export async function getMyHouseholds(){if(p.has('error'))throw Error('Synthetic long failure message. '+ 'x'.repeat(70));return [{id:'household',name:'Strande Engevik – familie med et langt navn',role:'owner'}]};export const getMyBabies=async()=>p.get('view')==='compatibility'?[{id:'baby',name:'Alex'},{id:'baby-2',name:'Sam'}]:[];export const getHouseholdMemberRoles=async()=>['owner','parent','viewer'];export {blocked as updateBabyBirthDate,blocked as createBabyForHousehold,blocked as createHouseholdWithBaby};`;
   if (url.endsWith('/invitationService.ts')) return `export const createHouseholdInvitation=async()=>({token:'synthetic-layout-only-'+ 'A'.repeat(65),expires_at:new Date().toISOString()}),acceptHouseholdInvitation=async()=>({household_name:'Synthetic family'});`;
   if (url.endsWith('/pushService.ts')) return `export const hasPushSubscription=async()=>true,attributePushSubscription=async()=>{},enablePushNotifications=async()=>{},disablePushNotifications=async()=>{},sendTestNotification=async()=>{};`;
   if (url.endsWith('/nativePushService.ts')) return params+`export const isNativeIOS=()=>true,nativePushState=()=>p.has('denied')?'denied':'enabled',subscribeNativePush=()=>()=>{},nativePushInstallationProof=()=>({p_installation_id:"fixture",p_installation_key:"fixture"}),nativePushInstallationPresence=()=>({installationPresent:true,proofPresent:true});`;
@@ -163,7 +164,7 @@ async function main() {
     if(process.argv.includes('--today-summary'))await page.clock.setFixedTime(new Date('2026-11-21T12:00:00Z'));
     if(process.argv.includes('--last-slept-only'))await page.clock.setFixedTime(new Date('2026-11-16T11:08:00Z'));
     const errors = [], failures = [], screens = [];
-    page.on('pageerror', e => { errors.push(e.message); if(process.argv.includes('--entitlements-only')||process.argv.includes('--home-only'))console.error(e.message); });
+    page.on('pageerror', e => { errors.push(e.message); if(process.argv.includes('--entitlements-only')||process.argv.includes('--compatibility-only')||process.argv.includes('--home-only'))console.error(e.message); });
     await page.route('**/*', async route => {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
@@ -180,6 +181,13 @@ async function main() {
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("episode-fixture")){const r=sleeps[1],start=Date.parse(r.starttime);const second={...r,id:"continued",starttime:iso(start+38*60000),durationminutes:22};r.endtime=iso(start+30*60000);r.durationminutes=30;sleeps.push(second);window.__episode=[{baby_id:r.baby_id,sleep_id:second.id,previous_id:r.id,continued:true,began:r.starttime,wake:r.endtime,onset:second.starttime,endtime:second.endtime}]}';
       if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('async limit(){return {data:[],error:null};}', 'async limit(){return {data:table==="short_wakes"?window.__episode||[]:[],error:null};}');
+      if(process.argv.includes('--compatibility-only') && u.pathname.includes('@capacitor_core')){
+        body=body.replace("getPlatform:()=>'ios'", "getPlatform:()=>location.search.includes('web')?'web':'ios'");
+      }
+      if(process.argv.includes('--compatibility-only') && u.pathname==='/src/lib/supabase.ts')body+=`
+        supabase.rpc=(name)=>{if(name!=='sleepy_compatibility')throw Error('Unexpected operation');
+          return {abortSignal:async()=>{if(window.offlinePolicy)throw Error('offline');return {data:{min_web:window.minimum??2,min_ios:window.minimum??15,app_id:'1234567890'}}}}};
+      `;
       if(clockOnly) body=require('./helpers/home-clock.cjs').mockClock(u.pathname,body);
       if((settlingOnly || process.argv.includes('--restoration')) && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
@@ -289,6 +297,25 @@ async function main() {
         await page.evaluate(()=>window.scrollTo(0,0));
         await page.screenshot({path:path.join(output,`${context}-${name}-viewport.png`)});
       }
+    }
+    if(process.argv.includes('--compatibility-only')){
+      for(const lang of ['no','en']) for(const web of [false,true]){
+        await page.setViewportSize({width:320,height:568});
+        await page.goto(base+'/?view=compatibility&lang='+lang+(web?'&web':''));
+        await page.locator('.auth-card .settings-account button').first().waitFor({timeout:3500});
+        assert.equal(await page.locator('a[href="https://apps.apple.com/app/id1234567890"]').count(),web?0:1);
+        assert.equal(await page.locator('h1').textContent(),lang==='no'?'Oppdater Sleepy':'Update Sleepy');
+        assert.equal(await page.locator('form select').count(),1);
+        assert.ok(await page.locator('a[href*="/support"]').count());
+        assert.equal(await page.locator('#supported').count(),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.evaluate(()=>{window.offlinePolicy=true;document.dispatchEvent(new Event('resume'))});
+        await page.waitForTimeout(150);
+        assert.equal(await page.locator('#supported').count(),0);
+        await page.evaluate(()=>{window.minimum=1;window.offlinePolicy=false;window.dispatchEvent(new Event('online'))});
+        await page.locator('#supported').waitFor({timeout:3000});
+      }
+      assert.deepEqual(errors,[]);console.log('Update screen, account access, offline hold and rollback passed');return;
     }
     if(process.argv.includes('--entitlements-only')){
       const state=()=>page.locator('#probe').textContent().then(JSON.parse);

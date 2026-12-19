@@ -266,7 +266,7 @@ function AppearanceSection() {
   </div>;
 }
 
-function AccountSection() {
+export function AccountSection() {
   const { t } = useTranslation();
   const { signOut, user } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);

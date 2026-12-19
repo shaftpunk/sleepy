@@ -182,3 +182,55 @@ test('paid gate protects new shares, redemption, linked sound and server scopes 
   assert.equal(await sound(),1)
  } finally {await db.close()}
 })
+
+test('independent client minima deny legacy protected operations without granting Plus or blocking rights', {skip:!engine}, async()=>{
+ const db=await householdDatabase()
+ try {
+  await fixture(db)
+  await db.exec(`create table sleep_sound_events(baby_id uuid,ended_at timestamptz);
+    create table prediction_observations(captured_at timestamptz);
+    alter table sleep_sound_events enable row level security;
+    create policy fixture on sleep_sound_events for select to authenticated using(true);
+    grant select on sleep_sound_events to authenticated;
+    insert into sleep_sound_events values('${baby}',now())`)
+  for(const name of ['20261218120000_privacy_launch_safeguards','20261219100000_plus_gate','20261219110000_client_compatibility']){
+   await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'))
+  }
+  const invite=()=>db.query("select create_household_invitation($1,'viewer',24)",[household])
+  const sound=async()=> (await db.query('select * from sleep_sound_events')).rows.length
+  const scope=async client=>(await db.query('select supported_plus_scopes($1,$2,$3) s',[owner,baby,client])).rows[0].s
+  const headers=client=>db.query("select set_config('request.headers',$1,false)",[JSON.stringify({'x-client-info':client})])
+  await asUser(db,null,'anon')
+  assert.deepEqual((await db.query('select sleepy_compatibility() p')).rows[0].p,{min_ios:0,min_web:0,app_id:null})
+  await asUser(db,owner)
+  await invite()
+  assert.equal(await sound(),1)
+  await assert.rejects(db.exec('update private.client_compatibility set min_web=1'),{code:'42501'})
+  await assert.rejects(scope('sleepy-web/1'),{code:'42501'})
+  await asUser(db,null,'postgres')
+  await assert.rejects(db.exec('update private.client_compatibility set min_ios=51'),{code:'23514'})
+  await db.exec("update private.client_compatibility set min_web=2,min_ios=51,app_id='1234567890'; update private.plus_gate set enabled=true")
+  await headers('sleepy-ios/999')
+  await asUser(db,owner)
+  await assert.rejects(invite(),{code:'42501'})
+  assert.equal(await sound(),0)
+  await grant(db)
+  for(const [client,allow] of [['',false],['supabase-js/2',false],['sleepy-ios/50',false],['sleepy-web/1',false],['sleepy-web/2',true],['sleepy-ios/51',true],['sleepy-ios/52',true],['sleepy-ios/52x',false]]){
+    await asUser(db,null,'service_role')
+    assert.deepEqual(await scope(client),allow?[household]:[])
+    assert.deepEqual((await db.query('select plus_child_scopes($1,$2) s',[owner,baby])).rows[0].s,[])
+    await headers(client)
+    await asUser(db,owner)
+    if(allow) await invite()
+    else await assert.rejects(invite(),{code:'42501'})
+    assert.equal(await sound(),Number(allow))
+    await db.query("select submit_privacy_request($1,'access')",[owner])
+    await db.query('select * from sleep')
+  }
+  await asUser(db,null,'postgres')
+  await db.exec('update private.client_compatibility set min_ios=0,min_web=0')
+  await asUser(db,owner)
+  await invite()
+  assert.equal(await sound(),1)
+ } finally {await db.close()}
+})

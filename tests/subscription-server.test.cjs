@@ -89,6 +89,7 @@ test('webhook rejects malformed/app/environment mismatch; transfer parses both U
 function handlers(options={}){
   const env={snapshot:[],...options},calls=[],events=new Map();let revision=0;
   const rpc=async(name,args)=>{calls.push([name,args]);
+    if(name==='sleepy_client_supported')return !env.outdated;
     if(name==='revenuecat_begin')return {revision:++revision,subscription_ids:[]};
     if(name==='revenuecat_apply')return {state:env.assignment?'assignmentRequired':'verified',householdId:env.assignment?null:H};
     if(name==='revenuecat_prepare')return {intentId:B,expiresAt:new Date(Date.now()+7200000).toISOString()};
@@ -106,7 +107,7 @@ function handlers(options={}){
 test('authenticated endpoint derives user from JWT, rejects claimed identity and unauthorized household',async()=>{
   const f=handlers();assert.equal((await f.api.authenticated(f.request({action:'reconcile'},'Bearer attacker'))).status,401);
   assert.equal((await f.api.authenticated(f.request({action:'reconcile',userId:B}))).status,400);
-  assert.equal((await f.api.authenticated(f.request({action:'prepare',householdId:B,babyId:A,plan:'monthly',attemptId:B}))).status,503);assert.equal(f.calls.length,0);
+  assert.equal((await f.api.authenticated(f.request({action:'prepare',householdId:B,babyId:A,plan:'monthly',attemptId:B}))).status,503);assert.deepEqual(f.calls.map(([name])=>name),['sleepy_client_supported']);
   const r=await f.api.authenticated(f.request({action:'prepare',householdId:H,babyId:A,plan:'monthly',attemptId:B}));assert.equal(r.status,200);
   assert.ok(f.calls.filter(([n])=>n.startsWith('revenuecat_')).every(([,args])=>args.p_user===A));
 });
@@ -137,3 +138,13 @@ test('maintenance requires a different server credential and redrives inbox/curr
   assert.equal((await f.api.maintenance(f.request({},cfg.webhookAuthorization))).status,401);assert.equal(f.calls.length,0);
   const r=await f.api.maintenance(f.request({},cfg.maintenanceAuthorization));assert.equal(r.status,200);const body=await r.json();assert.deepEqual(body,{refreshed:2,failed:0});assert.equal(f.events.get('retry'),'processed');
 });
+
+test('unsupported clients cannot prepare a purchase or transfer, but can restore',async()=>{
+ const f=handlers({outdated:true})
+ for(const action of ['prepare','transfer']){
+  const response=await f.api.authenticated(f.request({action,householdId:H,babyId:A,plan:'monthly',attemptId:B}))
+  assert.equal(response.status,426)
+ }
+ assert.deepEqual(f.calls.map(([name])=>name),['sleepy_client_supported','sleepy_client_supported'])
+ assert.equal((await f.api.authenticated(f.request({action:'restore'}))).status,200)
+})

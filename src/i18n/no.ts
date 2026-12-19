@@ -2,24 +2,31 @@
 // of truth: en.ts is written `satisfies Translations` against `typeof
 // noTranslations`, so a missing/extra key there is a compile error.
 const no = {
+  compatibility: {
+    title: "Oppdater Sleepy",
+    message: "Denne versjonen støttes ikke lenger. Oppdater for å fortsette. Registreringene dine er bevart, og du kan fortsatt administrere kontoen nedenfor.",
+    store: "Oppdater i App Store",
+    reload: "Se etter oppdateringer og last inn på nytt",
+    signIn: "Logg inn for konto og personvern",
+  },
   privacyOperations: {
-    guardianTitle: "Fullmakt til ? legge til et barn",
+    guardianTitle: "Fullmakt til å legge til et barn",
     adult: "Jeg bekrefter at jeg er voksen",
     authority: "Fullmakt for dette barnet",
     choose: "Velg",
     guardian: "Jeg har foreldreansvar",
-    authorized: "En foresatt har gitt meg fullmakt til ? legge til barnet",
-    requests: "Personvernforesp?rsler",
-    requestHelp: "Vi bruker den bekreftede kontaktkanalen din for ? bekrefte foresp?rselen. Ikke send legitimasjon eller opplysninger om barn f?r vi kontakter deg.",
-    requestType: "Type foresp?rsel",
+    authorized: "En foresatt har gitt meg fullmakt til å legge til barnet",
+    requests: "Personvernforespørsler",
+    requestHelp: "Vi bruker den bekreftede kontaktkanalen din for å bekrefte forespørselen. Ikke send legitimasjon eller opplysninger om barn før vi kontakter deg.",
+    requestType: "Type forespørsel",
     access: "Innsyn i opplysninger",
     correction: "Rette opplysninger",
     portability: "Dataportabilitet",
     restriction: "Begrense behandling",
     objection: "Protestere mot behandling",
     child_erasure: "Be om sletting av opplysninger om barn",
-    submit: "Send foresp?rsel",
-    received: "Foresp?rselen er mottatt. Vi kontakter deg for ? bekrefte omfanget.",
+    submit: "Send forespørsel",
+    received: "Forespørselen er mottatt. Vi kontakter deg for å bekrefte omfanget.",
   },
   settling: {
     minutes: "{{value}} min",
@@ -94,7 +101,7 @@ const no = {
     question: "Når våknet babyen?", now: "Nå", custom: "Antall minutter siden",
   },
   sound: {
-    localOnly: "Lyd m?les p? denne enheten. M?leren vises lokalt. Nye hendelser lagres eller sendes ikke, og lydm?ling utl?ser ikke varsler.",
+    localOnly: "Lyd måles på denne enheten. Måleren vises lokalt. Nye hendelser lagres eller sendes ikke, og lydmåling utløser ikke varsler.",
     title: "Lydovervåking", privacy: "Lyd analyseres på denne enheten og tas ikke opp. Bare tidspunkter og lydnivå lagres.",
     sensitivity: "Følsomhet", low: "Lav", medium: "Middels", high: "Høy",
     limitation: "Lytter bare på hjemskjermen under aktiv søvn. Overvåking stopper når du bytter side, appen går i bakgrunnen eller skjermen låses. Start igjen på hjemskjermen.",
@@ -415,7 +422,7 @@ const no = {
 
   familyMessage: {
     sendAlert: "Send varsel",
-    genericNotice: "Familien f?r et generelt varsel som ?pner familieinnstillingene.",
+    genericNotice: "Familien får et generelt varsel som åpner familieinnstillingene.",
     eyebrow: "Familie",
     title: "Send melding",
     description: "Send en kort melding til familien din.",

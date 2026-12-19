@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import CompatibilityGate from "./components/CompatibilityGate";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import AuthGate from "./components/AuthGate";
@@ -61,6 +62,7 @@ export default function Root() {
   return (
     <div data-theme={theme} lang={language === "no" ? "nb" : "en"}>
       <AuthProvider>
+        <CompatibilityGate>
         <RevenueCatSession>
         <AuthGate>
           <BabyLoader>
@@ -71,6 +73,7 @@ export default function Root() {
           </BabyLoader>
         </AuthGate>
         </RevenueCatSession>
+        </CompatibilityGate>
       </AuthProvider>
 
       {showSplash && <SplashScreen duration={SPLASH_DURATION_MS} />}

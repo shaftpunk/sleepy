@@ -3,6 +3,13 @@ import type { Translations } from "./types";
 // English — mirrors no.ts's shape exactly. `satisfies Translations` makes a
 // missing or extra key here a compile error.
 const en = {
+  compatibility: {
+    title: "Update Sleepy",
+    message: "This version is no longer supported. Update to continue. Your records are kept and you can still manage your account below.",
+    store: "Update in the App Store",
+    reload: "Check for updates and reload",
+    signIn: "Sign in for account and privacy options",
+  },
   privacyOperations: {
     guardianTitle: "Authority to add a child",
     adult: "I confirm I am an adult",

@@ -65,6 +65,9 @@ export function createSubscriptionHandlers(deps: Dependencies) {
         await deps.rpc("revenuecat_cancel_intent",{p_user:user,p_project:config.project,p_app:config.app,p_intent:body.intentId});
         return response({cancelled:true});
       }
+      if ((body.action==="prepare" || body.action==="transfer") &&
+          await deps.rpc("sleepy_client_supported",{p_client:req.headers.get("x-client-info") ?? ""}) !== true)
+        return response({error:"update_required"},426);
       if(body.action==="prepare") {
         if(!uuid(body.householdId)||!uuid(body.babyId)||!uuid(body.attemptId)||!["monthly","annual"].includes(String(body.plan)))throw new SubscriptionError(400,"invalid_purchase_context");
         // Check membership before any expensive provider call, and again atomically

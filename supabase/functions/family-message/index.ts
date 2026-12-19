@@ -85,7 +85,8 @@ export default {
 
       if (householdError) throw householdError;
 
-      const { data: eligible, error: scopeError } = await supabase.rpc("plus_child_scopes", {
+      const { data: eligible, error: scopeError } = await supabase.rpc("supported_plus_scopes", {
+        p_client: req.headers.get("x-client-info") ?? "",
         p_user: sender.id, p_baby: babyId,
       });
       if (scopeError || !Array.isArray(eligible)) return json({ error: "Unavailable" }, 503);

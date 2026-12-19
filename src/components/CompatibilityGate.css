@@ -1,0 +1,13 @@
+.auth-page.compatibility-page {
+  align-items: start;
+  overflow-y: auto;
+  padding-block: max(1rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-bottom));
+}
+.compatibility-page .auth-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compatibility-page .auth-card > * { min-width: 0; }
+.compatibility-page .primary-button { text-align: center; text-decoration: none; }

@@ -20,10 +20,11 @@ export default {
         // Issuance uses the caller's existing RLS, never a client-supplied owner.
         const { data: sleep, error: sleepError } = await caller.from("sleep").select("id,baby_id,endtime,deleted_at").eq("id", input.sleepId).single();
         if (sleepError || !sleep || sleep.endtime || sleep.deleted_at) return respond({ error: "Active sleep unavailable" }, 403);
+        const client = (req.headers.get("x-client-info") ?? "").slice(0, 64);
         const { data: scopes, error: scopeError } = await createClient(url, secret)
-          .rpc("plus_child_scopes", { p_user: user.id, p_baby: sleep.baby_id });
+          .rpc("supported_plus_scopes", { p_client: client, p_user: user.id, p_baby: sleep.baby_id });
         if (scopeError || !Array.isArray(scopes) || !scopes.length) return respond({ error: "Unavailable" }, 403);
-        const lease = await issueLease(user.id, sleep.baby_id, sleep.id, secret);
+        const lease = await issueLease(user.id, sleep.baby_id, sleep.id, secret, Date.now(), client);
         return respond({ ...lease, url: `${url}/functions/v1/sound-monitor-status` });
       }
       if (input.action !== "validate") return respond({ error: "Invalid request" }, 400);
@@ -45,7 +46,7 @@ export default {
         .eq("user_id", lease.userId).in("household_id", links.map(row => row.household_id)).limit(1);
       if (membershipError) return respond({ active: false }, 503);
       if (!memberships?.length) return respond({ active: false });
-      const { data: scopes, error: scopeError } = await db.rpc("plus_child_scopes", { p_user: lease.userId, p_baby: lease.babyId });
+      const { data: scopes, error: scopeError } = await db.rpc("supported_plus_scopes", { p_client: lease.client ?? "", p_user: lease.userId, p_baby: lease.babyId });
       return respond({ active: !scopeError && Array.isArray(scopes) && scopes.length > 0 });
     } catch { return respond({ active: false, error: "Validity unavailable" }, 503); }
   },
