@@ -83,8 +83,8 @@ Expected: overrides 1, sandbox 1, gate false.
 **Removal (after the app is approved, or on rejection when no resubmission follows):**
 
 ```sql
-delete from private.sandbox_test_households where household_id = (select id from public.households where name = 'Demo family');
-delete from private.plus_enforcement_overrides where household_id = (select id from public.households where name = 'Demo family');
+delete from private.sandbox_test_households where household_id = (select id from public.households where name = 'Demo');
+delete from private.plus_enforcement_overrides where household_id = (select id from public.households where name = 'Demo');
 ```
 
 ## D. Release day (after Apple approval; each step needs approval)

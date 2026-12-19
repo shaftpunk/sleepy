@@ -140,7 +140,7 @@ Submit both subscriptions with the app version (first subscriptions must be subm
 
 > Sleepy is a baby sleep, feeding and diaper log for adults.
 >
-> 1. Sign in with the demo account (email and password). The household "Demo family" has a fictional child with two weeks of sample entries.
+> 1. Sign in with the demo account (email and password). The household "Demo" has a fictional child (Emma) with two weeks of sample entries.
 > 2. Home: tap Sleep to start the timer and Wake up to stop it. Diaper and Feed add entries. Log lists all entries; tap one to edit.
 > 3. Log → Sleep insights shows the weekly rhythm.
 > 4. Sleepy Plus: Settings → Sleepy Plus. Choose Monthly or Annual and complete the sandbox purchase. Plus features unlock for this household (sleep plan on Home, insights, family sharing in Settings → Baby & family, sound monitoring in Settings → Notifications). Restore purchases is on the same screen. The auto-renewal terms and the Terms and Privacy links are under the buttons.
