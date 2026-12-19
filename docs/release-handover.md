@@ -118,10 +118,15 @@ The Apple sandbox purchase completed and RevenueCat delivered it at 14:37 UTC as
   - Sleepy has no revenue reporting. RevenueCat keeps sandbox transactions out of its production revenue charts.
 
 ### Evidence (local)
-- 558/558 tests passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed.
+- 558/558 tests passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed. The browser entitlement lifecycle passed in both modes, and the mobile layout matrix passed 2,214 checks.
 - New database scenarios (`tests/sandbox-testing-db.test.cjs`): off by default; refused without enforcement, reason, reference or expiry, or beyond 30 days; no client or service_role access; approved household gets Plus bounded by the approval; members share it; non-members are refused; evidence stays sandbox; ordinary households and production purchases are unaffected; mixed production plus sandbox is never labelled sandbox; renewal is capped; restore keeps access; subscription expiry and revocation end it; approval expiry and removal end it; override removal or expiry ends it; another member's chain is refused as an ownership conflict; webhook conflict is terminal, audited and deduplicated; failures stay retryable.
 - Edge handler tests: confirmed conflict is terminal; timeouts and mixed failures stay retryable; maintenance classifies the same way.
 - Client tests: typed answers after purchase and restore; network then success (one Apple purchase); timeout after about 112 s; ownership during retries; Apple approval pending, household choice and disposal stop the checks; refresh after timeout; sandbox messages; offline cache bounded by the approval.
+
+- **Isolated rehearsal (sleepy-v2-test):** clean export of 839dcf9. The dry run listed only 20261221100000. Applied; ledger 26/26. On real Postgres, in a transaction that was rolled back:
+  - The documented enable/disable SQL worked. Approval was refused without an override and beyond 30 days. One enable and one disable audit row were written, and the access window became null after removal.
+  - The inbox accepts `conflict`. Neither service_role nor authenticated can read the allowlist, and RLS is on. Only service_role can execute `revenuecat_conflict_event`.
+  - No rows persisted.
 
 ### Deployment order (requires approval)
 1. Migration `20261221100000` from a clean export (dry run shows only it). It must come first, because the new Edge code calls `revenuecat_conflict_event`.
