@@ -53,7 +53,7 @@ Read this file first. It supersedes the status lines in the [launch report](laun
 |---|---|---|
 | Core Free app (functional) | 85 | 558 automated tests, layout matrix, owner-confirmed core flows on device |
 | Subscription backend and purchase flow | 80 | Sandbox purchase, activation, restore, rollback and conflict handling proven; renewal and refund paths only in automated tests |
-| Physical device acceptance | 40 | About 6 of 17 checklist rows confirmed, some partly |
+| Physical device acceptance | 40 | 3 of 17 checklist rows fully and 2 partly owner-confirmed |
 | Security | 80 | RLS and admin-only controls verified, functions refuse unauthenticated calls, ownership checks unchanged; the gate change-control gap is open |
 | Privacy and GDPR | 40 | Technical controls exist; legal decisions, DPIA and notices are unsigned |
 | App Store submission | 45 | Signed builds valid and compliance answered; labels, metadata and review account open |
