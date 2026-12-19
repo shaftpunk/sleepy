@@ -1,0 +1,14 @@
+"sleep_session_active" = "Sömnpass";
+"sleep_started" = "Startade";
+"sleep_elapsed" = "Sovtid hittills";
+"sleep_activity" = "Sleepy sömnaktivitet";
+"sleep_check_app" = "Öppna Sleepy för att se sömnstatus";
+"sound_active" = "Ljudövervakning på";
+"sound_off" = "Ljudövervakning av";
+"wake_sleep" = "Vakna";
+"likely_night_sleep" = "Trolig nattsömn";
+"estimated_progress" = "Tuppluren hittills (uppskattat)";
+"estimated_wake" = "Uppskattat uppvaknande:";
+"estimated_time_left" = "Ca tid kvar:";
+"wake_auth" = "Kunde inte avsluta sömnen. Öppna Sleepy och kontrollera åtkomsten.";
+"wake_unconfirmed" = "Sömnslut inte bekräftat. Försök igen.";

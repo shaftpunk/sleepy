@@ -160,6 +160,7 @@ test('account reset clears baby data and selection without removing shared recor
   let state;
   const store = load('src/stores/appStore.ts', {
     zustand: { create: init => { state = init(update => { state = { ...state, ...update }; }); return {}; } },
+    '../i18n/detect': { initialLanguage: () => 'en' },
   }, { localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) } });
   assert.ok(store.useAppStore);
   state.clearAccountState();

@@ -1,0 +1,14 @@
+"sleep_session_active" = "Søvn i gang";
+"sleep_started" = "Startede";
+"sleep_elapsed" = "Søvntid";
+"sleep_activity" = "Søvnaktivitet i Sleepy";
+"sleep_check_app" = "Åbn Sleepy for at se søvnstatus";
+"sound_active" = "Lydovervågning aktiv";
+"sound_off" = "Lydovervågning slået fra";
+"wake_sleep" = "Vågnet";
+"likely_night_sleep" = "Sandsynligvis nattesøvn";
+"estimated_progress" = "Anslået forløb af lur";
+"estimated_wake" = "Anslået opvågning:";
+"estimated_time_left" = "Ca. tid tilbage:";
+"wake_auth" = "Søvnen kunne ikke afsluttes. Åbn Sleepy for at tjekke adgang.";
+"wake_unconfirmed" = "Søvnens afslutning er ikke bekræftet. Prøv igen.";

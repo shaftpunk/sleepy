@@ -1,0 +1,14 @@
+"sleep_session_active" = "Sommeil en cours";
+"sleep_started" = "Début";
+"sleep_elapsed" = "Durée du sommeil";
+"sleep_activity" = "Activité de sommeil Sleepy";
+"sleep_check_app" = "Ouvrez Sleepy pour voir le sommeil";
+"sound_active" = "Surveillance sonore active";
+"sound_off" = "Surveillance sonore désactivée";
+"wake_sleep" = "Réveil";
+"likely_night_sleep" = "Sommeil de nuit probable";
+"estimated_progress" = "Progression estimée de la sieste";
+"estimated_wake" = "Réveil estimé :";
+"estimated_time_left" = "Temps restant estimé :";
+"wake_auth" = "Impossible de terminer le sommeil. Ouvrez Sleepy pour vérifier l’accès.";
+"wake_unconfirmed" = "Fin du sommeil non confirmée. Réessayez.";

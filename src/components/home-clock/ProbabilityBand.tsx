@@ -31,7 +31,6 @@ export default function ProbabilityBand({
   settling,
 }: Props) {
   const { lang, t } = useTranslation(),
-    en = lang === "en",
     id = useId();
   const [past, setPast] = useState<Residual[]>([]);
   const [host, open] = useState<Element | null>(null);
@@ -104,9 +103,9 @@ export default function ProbabilityBand({
   const clock = (n: number) => formatClock(n, lang);
   const range = (a: number, b: number) => clock(a) + "–" + clock(b);
   const lines = [
-    [en ? "Expected sleep onset" : "Forventet innsovning", clock(target)],
-    [en ? "Most likely" : "Mest sannsynlig", range(lo, hi)],
-    [en ? "Wider sleep window" : "Mulig tidsrom", range(left, right)],
+    [t("probabilityBand.expectedOnset"), clock(target)],
+    [t("probabilityBand.mostLikely"), range(lo, hi)],
+    [t("probabilityBand.widerWindow"), range(left, right)],
   ];
   const marker = point(
     dial.angle(target),
@@ -198,9 +197,7 @@ export default function ProbabilityBand({
               ))}
             </dl>
             <p>
-              {en
-                ? "These estimates use your baby’s previous sleep patterns and can vary from day to day. The windows show when sleep may begin, not how long it will last."
-                : "Anslagene bygger på barnets tidligere søvnmønster og kan variere fra dag til dag. Tidsrommene viser når barnet kan sovne, ikke hvor lenge det vil sove."}
+              {t("probabilityBand.note")}
             </p>
           </CareSheet>,
           host,

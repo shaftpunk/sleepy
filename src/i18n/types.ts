@@ -1,10 +1,13 @@
 import type no from "./no";
 
 // no.ts is the source of truth for structure; en.ts is checked against this
-// (via `satisfies`) so a missing/extra key is a compile error.
+// and every other language is checked against this (via `satisfies`), so a
+// missing or extra key is a compile error.
 export type Translations = typeof no;
 
-export type Language = "no" | "en";
+export const LANGUAGES = ["no", "en", "da", "sv", "fi", "de", "es", "fr", "it", "pl"] as const;
+
+export type Language = typeof LANGUAGES[number];
 
 type Join<K extends string, Rest> = Rest extends string ? `${K}.${Rest}` : K;
 

@@ -1,0 +1,14 @@
+"sleep_session_active" = "Sen";
+"sleep_started" = "Początek";
+"sleep_elapsed" = "Czas snu";
+"sleep_activity" = "Sen w Sleepy";
+"sleep_check_app" = "Otwórz Sleepy, aby sprawdzić sen";
+"sound_active" = "Monitorowanie dźwięku włączone";
+"sound_off" = "Monitorowanie dźwięku wyłączone";
+"wake_sleep" = "Pobudka";
+"likely_night_sleep" = "Prawdopodobnie sen nocny";
+"estimated_progress" = "Szacowany postęp drzemki";
+"estimated_wake" = "Szacowana pobudka:";
+"estimated_time_left" = "Szac. pozostało:";
+"wake_auth" = "Nie udało się zakończyć snu. Otwórz Sleepy, aby sprawdzić dostęp.";
+"wake_unconfirmed" = "Nie potwierdzono końca snu. Spróbuj ponownie.";

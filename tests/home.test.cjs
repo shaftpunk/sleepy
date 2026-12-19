@@ -133,7 +133,7 @@ test('haptic plugin is registered as an app-only source', () => {
 });
 test('Home durations are calm, localized and minute based without changing calculator values', () => {
   const resources = { en: load('src/i18n/en.ts').default, no: load('src/i18n/no.ts').default };
-  const { formatHomeDuration } = load('src/lib/homePresentation.ts', { '../i18n': { translate: (lang, key, values) =>
+  const { formatHomeDuration } = load('src/lib/homePresentation.ts', { '../i18n': { LOCALES: { en: 'en-GB', no: 'nb-NO' }, translate: (lang, key, values) =>
     key.split('.').reduce((value, field) => value[field], resources[lang]).replace(/\{\{(\w+)\}\}/g, (_, field) => values[field]) } });
   assert.equal(formatHomeDuration(18, 'en'), '18 min');
   assert.equal(formatHomeDuration(72, 'en'), '1 h 12 min');

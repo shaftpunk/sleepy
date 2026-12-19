@@ -14,24 +14,11 @@ export function QuestionSheet({
   save: (q: Question, a: boolean) => void;
   close: () => void;
 }) {
-  const en = useTranslation().lang === "en";
+  const { t } = useTranslation();
   const m = Math.floor((Date.parse(q.onset) - Date.parse(q.wake)) / 60000);
   return (
-    <CareSheet title={en ? "Back to sleep?" : "Sovnet igjen?"} onClose={close}>
-      <p>
-        {en
-          ? name +
-            " woke up " +
-            m +
-            (m === 1 ? " minute" : " minutes") +
-            " ago."
-          : "Det er bare " +
-            m +
-            (m === 1 ? " minutt" : " minutter") +
-            " siden " +
-            name +
-            " våknet."}
-      </p>
+    <CareSheet title={t("breaks.title")} onClose={close}>
+      <p>{t("breaks.wokeAgo", { name, count: m })}</p>
       {[true, false].map((a) => (
         <button
           key={String(a)}
@@ -41,13 +28,7 @@ export function QuestionSheet({
             save(q, a);
           }}
         >
-          {a
-            ? en
-              ? "Continue previous sleep"
-              : "Fortsett forrige lur"
-            : en
-              ? "Start new sleep"
-              : "Start ny lur"}
+          {a ? t("breaks.continuePrevious") : t("breaks.startNew")}
         </button>
       ))}
     </CareSheet>
@@ -58,8 +39,7 @@ export function Summary({
 }: {
   item: NonNullable<ReturnType<typeof episode>>;
 }) {
-  const { lang } = useTranslation(),
-    en = lang === "en",
+  const { lang, t } = useTranslation(),
     n = item.chain.length;
   return (
     <span
@@ -71,11 +51,11 @@ export function Summary({
     >
       {formatClock(item.start, lang)}–{formatClock(item.end, lang)} ·{" "}
       {formatDuration(Math.round(item.sleep / 60000), lang)}{" "}
-      {en ? "asleep" : "søvn"}
+      {t("breaks.asleep")}
       <br />
-      {n} {en ? (n === 1 ? "interruption" : "interruptions") : "avbrudd"} ·{" "}
+      {t("breaks.interruptions", { count: n })} ·{" "}
       {formatDuration(Math.round(item.awake / 60000), lang)}{" "}
-      {en ? "awake" : "våken"}
+      {t("breaks.awake")}
     </span>
   );
 }

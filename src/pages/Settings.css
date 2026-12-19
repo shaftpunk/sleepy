@@ -274,6 +274,8 @@
   outline-offset: 2px;
 }
 .settings-detail summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.settings-detail .privacy-request-form { display: grid; gap: 12px; justify-items: start; }
+.settings-detail .privacy-request-form > .settings-field { width: 100%; }
 .settings-detail .notification-settings > div > label:has(> input[type="checkbox"]) {
   display: flex;
   align-items: center;

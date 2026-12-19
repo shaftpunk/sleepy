@@ -1,0 +1,14 @@
+"sleep_session_active" = "Schlafphase";
+"sleep_started" = "Begonnen";
+"sleep_elapsed" = "Schlafdauer bisher";
+"sleep_activity" = "Sleepy Schlafaktivität";
+"sleep_check_app" = "Öffne Sleepy, um den Schlafstatus zu prüfen";
+"sound_active" = "Geräuschüberwachung aktiv";
+"sound_off" = "Geräuschüberwachung aus";
+"wake_sleep" = "Aufwachen";
+"likely_night_sleep" = "Wohl Nachtschlaf";
+"estimated_progress" = "Geschätzter Fortschritt";
+"estimated_wake" = "Aufwachen ca.:";
+"estimated_time_left" = "Noch ca.:";
+"wake_auth" = "Schlaf konnte nicht beendet werden. Öffne Sleepy, um den Zugriff zu prüfen.";
+"wake_unconfirmed" = "Schlafende nicht bestätigt. Versuche es erneut.";

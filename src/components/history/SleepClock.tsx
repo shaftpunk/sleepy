@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { formatClock, formatDuration } from "../../lib/format";
 import { sleepClockDetails } from "./sleepClockDetails";
 import "./SleepClock.css";
-import { useTranslation } from "../../i18n";
+import { useTranslation, LOCALES } from "../../i18n";
 import type { ActiveSleep, SleepSession } from "../../analytics/types";
 
 type Props = {
@@ -80,7 +80,7 @@ export default function SleepClock({ sessions, active, now }: Props) {
     ? t("history.sleepClockSleepingFor", { duration: formatDuration(detail.durationMinutes, lang) })
     : formatDuration(detail.durationMinutes, lang);
   const dateRange = (detail: typeof details[number]) => {
-    const format = (ms: number) => new Intl.DateTimeFormat(lang === "no" ? "nb-NO" : "en-GB", {
+    const format = (ms: number) => new Intl.DateTimeFormat(LOCALES[lang], {
       day: "numeric", month: "short",
     }).format(ms);
     return new Date(detail.startMs).toDateString() === new Date(detail.endMs).toDateString()
