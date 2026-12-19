@@ -156,6 +156,16 @@ Run the two statements separately; the editor shows the last result.
 4. **Replay:** apply deletions, member removals and erasures recorded after the backup time; confirm the deleted rows are gone and erased users cannot sign in.
 5. **Record** the timings (restore duration, total time to usable) and evidence in the release handover, then **delete the drill project**.
 
+## 9. Breach and incident procedure
+
+1. **Responsible:** the owner (Strande Consulting). Processors notify the owner under their DPAs.
+2. **Contain** at once: revoke or rotate keys and tokens, disable the affected function or feature, preserve evidence (no deletion of logs).
+3. **Assess within 24 hours:** which data, how many households, whether people can be identified, likely consequences.
+4. **Record every incident** in the private incident log (date found, description, data and households affected, consequences, actions, notification decision and reason), even if not reported.
+5. **Notify Datatilsynet within 72 hours** of awareness (Altinn form) unless the breach is unlikely to result in a risk; if the risk is high, inform the affected families without undue delay in clear language.
+
+**Incident 1 (for the private log):** 19 Dec 2026, 15:53 UTC: `private.plus_gate.enabled` found true (global Plus enforcement for all households) without a recorded change or approval; it was false at 13:51 UTC. Reset at 16:03:53 UTC on owner decision. Effect: households may have seen Free restrictions for up to about 2 hours 12 minutes; no data was exposed, changed or deleted. To do: identify the actor (dashboard team members, access tokens, SQL Editor history), review and rotate access if unexplained, and record the outcome. Not a personal data breach on current evidence; no notification expected.
+
 ## Decision log
 
 | # | Decision | Date | Status |
@@ -168,4 +178,7 @@ Run the two statements separately; the editor shows the last result.
 | 6 | Rights handling: **owner is the sole operator** (no backup; owner accepts the absence risk against the one-month deadline). Identity: in-app requests come from the signed-in account; email requests are answered only at the account's registered address; no ID documents by default. Delivery: password-protected file via an expiring link (7 days), password by a separate channel, never as an attachment. Internal target 21 days. Before launch: one synthetic access and one synthetic erasure drill on the isolated project. The open erasure request of 19 Dec 12:59 UTC is the **owner's own test**; complete or withdraw it later. | 19 Dec 2026 | Decided; drill pending |
 | 7 | Processors: **option A**. Keep Supabase, Vercel and RevenueCat; owner accepts and saves each DPA and chooses an EU-hosted mailbox provider with a DPA (decision 1). Apple and browser push services are named in the notice (not processors under a Sleepy DPA). The lawyer confirms the US transfer basis (briefing question 5). Register: section 7. | 19 Dec 2026 | Decided; DPAs not yet accepted |
 | 8 | Backups: **option A**. Keep managed daily backups (about 7 days; the notice says "up to 7 days"); no PITR for now (revisit at launch). Restore drill before public launch: section 8. | 19 Dec 2026 | Decided; drill pending |
-| 9 | Breach and incident procedure | — | Next |
+| 9 | Breaches: **procedure in section 9 adopted**, the owner is responsible; the incident log is kept privately outside the repository. The unexplained global gate change of 19 Dec is logged as **incident 1** for investigation. | 19 Dec 2026 | Decided; incident 1 open |
+| 10 | Legal basis register and consent design | — | Waits for legal review (decision 3) |
+| 11 | DPIA sign-off | — | Waits for legal review |
+| 12 | Public texts, App Privacy labels and publication | — | Waits for decisions 10–11 and the mailbox (decision 1) |
