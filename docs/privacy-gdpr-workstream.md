@@ -12,8 +12,8 @@
 | Child data | Name and **birth date** (10 of 11 children have one), sleep, feeds, diapers, settling attempts, short wakes, free-text **notes** (3 notes in production) | Yes. Drafts already flag birth date and notes for minimisation |
 | Guardian authority | A statement is recorded at child creation (2 records). **9 children created before the safeguard have no statement** | **Gap:** transition for existing children is undecided |
 | Notifications | Push text is fixed and generic ("Ny søvnoppdatering / New sleep update"); no names, notes or identifiers cross the push boundary (`_shared/privateNotification.ts`) | Yes |
-| Sound | Audio analysed on the device. Cloud sound-event writes are blocked by a restrictive policy since 19 Dec 12:19 UTC. **10 older sound events (latest 10 Nov) remain** | **Partly:** pre-block data has no approved basis |
-| Research pilot | Writes blocked since 19 Dec 12:19 UTC (all 36 observations predate the block, latest 19 Dec 06:50). **The pilot flag is still on for 1 household**, and the client still attempts writes (refused) | **Partly:** the drafts say "disabled"; it is blocked, not switched off, and old data remains |
+| Sound | Audio analysed on the device. Cloud sound-event writes are blocked by a restrictive policy since 19 Dec 12:19 UTC. The 10 pre-block events were deleted on 19 Dec (decision 2) | Yes |
+| Research pilot | Writes blocked since 19 Dec 12:19 UTC; switched off for the last household and the 36 pre-block observations deleted on 19 Dec (decision 2) | Yes |
 | Rights requests | In-app request for access, correction, portability, restriction, objection and child erasure (category only, no free text). Account deletion with Apple revocation flow. 0 privacy requests, 1 erasure request so far | Yes. A manual fulfilment procedure is required |
 | Export | In-app JSON export covers **sleep records of the selected child only** (start, end, type, rating, note, duration) | Yes ("partial export"); feeds, diapers and account data need the manual route |
 | Retention | Purge functions exist for 9 categories but have **never run and are not scheduled**. A dry run today would remove: 55 soft-deleted sleeps and 3 feeds (>30 days), 7 old invitations, 1 sound event, 3 stale web-push and 1 expired Live Activity record | **Gap:** the proposed periods are not yet in effect |
@@ -142,4 +142,5 @@ Run the two statements separately; the editor shows the last result.
 | # | Decision | Date | Status |
 |---|---|---|---|
 | 1 | Controller identity and privacy contact: a **dedicated privacy and support mailbox on a domain Strande Consulting owns**, with MFA and a backup operator; the controller section shows the **registered business address** of Strande Consulting (833831682), which the owner fills in at text approval. Follow-ups: register or choose the domain, create the mailbox, and decide whether the legal pages move to that domain (App Store URLs). | 19 Dec 2026 | Decided by owner; mailbox not yet created |
-| 2 | Pre-safeguard optional data (pilot and sound) and switching the pilot off | — | Next |
+| 2 | Pre-safeguard optional data: **option A**. Pilot switched off for the 1 household; 36 pilot observations and 10 sound events deleted in one guarded transaction at 18:16:24 UTC (audit run in private.privacy_retention_audit). Fingerprints of households, members, children, sleep, feeds, diapers and funding are unchanged. The collection blocks stay in place. | 19 Dec 2026 | Done |
+| 3 | Engage professional review (scope: section 4) | — | Next |
