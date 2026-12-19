@@ -234,3 +234,72 @@ test('independent client minima deny legacy protected operations without grantin
   assert.equal(await sound(),1)
  } finally {await db.close()}
 })
+
+test('household-scoped enforcement restricts only that household, honours admin grants and rolls back independently', {skip:!engine}, async()=>{
+ const db=await householdDatabase()
+ try {
+  await fixture(db)
+  await db.exec(`create table sleep_sound_events(baby_id uuid,ended_at timestamptz);
+    create table prediction_observations(captured_at timestamptz);
+    alter table sleep_sound_events enable row level security;
+    create policy fixture on sleep_sound_events for select to authenticated using(true);
+    grant select on sleep_sound_events to authenticated;
+    insert into sleep_sound_events values('${baby}',now()),('${otherBaby}',now())`)
+  for(const name of ['20261218120000_privacy_launch_safeguards','20261219100000_plus_gate','20261219110000_client_compatibility','20261220100000_household_plus_enforcement'])
+   await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'))
+  const invite=()=>db.query("select create_household_invitation($1,'viewer',24)",[household])
+  const sound=async()=> (await db.query('select * from sleep_sound_events')).rows.length
+  const as=async(user,role)=>asUser(db,user,role)
+  const admin=sql=>as(null,'postgres').then(()=>db.exec(sql))
+  const scopes=async()=>{await as(null,'service_role');return (await db.query('select supported_plus_scopes($1,$2,$3) s',[owner,baby,'sleepy-web/1'])).rows[0].s}
+  // 1. Global off, no override: unchanged unrestricted compatibility.
+  await as(owner);let r=await resolve(db)
+  assert.equal(r.enforced,false);assert.equal(r.tier,'free');assert.equal(r.policy_version,1)
+  assert.deepEqual(Object.keys(r).sort(),['household_id','tier','is_plus','features','verification_state','verified_at','valid_until','recheck_at','policy_version','enforced'].sort())
+  await invite();assert.equal(await sound(),1);assert.deepEqual(await scopes(),[household])
+  // Ordinary users can neither see nor write overrides, nor evaluate another household.
+  for(const user of [owner,outsider]){
+   await as(user)
+   for(const sql of ['select * from private.plus_enforcement_overrides',"insert into private.plus_enforcement_overrides(household_id,reason) values('"+household+"','x')",'delete from private.plus_enforcement_overrides',"select private.plus_enforced('"+household+"')"])
+    await assert.rejects(db.query(sql),{code:'42501'})
+  }
+  await as(null,'service_role');await assert.rejects(db.query('select * from private.plus_enforcement_overrides'),{code:'42501'})
+  // 2. Global off, household enforced: Free restrictions for that household only.
+  await admin(`insert into private.plus_enforcement_overrides(household_id,reason,expires_at) values('${household}','acceptance test',now()+interval '2 hours')`)
+  await as(viewer);r=await resolve(db);assert.equal(r.enforced,true);assert.equal(r.tier,'free')
+  assert.ok(Date.parse(r.recheck_at)<=Date.parse(r.verified_at)+300000)
+  await as(owner);await assert.rejects(invite(),{code:'42501'});assert.equal(await sound(),0);assert.deepEqual(await scopes(),[])
+  await as(outsider);r=await resolve(db,otherHousehold);assert.equal(r.enforced,false,'other households unaffected');assert.equal(await sound(),1)
+  await db.query('select * from sleep');await db.query("select submit_privacy_request($1,'access')",[outsider])
+  await as(owner);await db.query('select * from sleep');await db.query("select submit_privacy_request($1,'access')",[owner])
+  // 3. Enforced household with a temporary admin grant: Plus available; sandbox never counts.
+  await funding(db,{environment:'sandbox'});await grant(db,{environment:'sandbox'})
+  await as(owner);assert.equal((await resolve(db)).tier,'free');await assert.rejects(invite(),{code:'42501'})
+  const id=await grant(db,{source:'admin',from:'-1 minute',until:'1 hour'})
+  await as(viewer);r=await resolve(db);assert.equal(r.tier,'plus');assert.equal(r.enforced,true);assert.ok(r.valid_until)
+  await as(owner);await invite();assert.equal(await sound(),1);assert.deepEqual(await scopes(),[household])
+  // Revocation and expiry return the household to Free without deleting data.
+  await admin(`update private.household_access_grants set status='revoked' where id='${id}'`)
+  await as(owner);assert.equal((await resolve(db)).tier,'free');assert.equal(await sound(),0)
+  await grant(db,{source:'admin',from:'-2 hours',until:'-1 hour'})
+  await as(owner);assert.equal((await resolve(db)).tier,'free');await assert.rejects(invite(),{code:'42501'})
+  await as(null,'postgres');assert.equal(await sound(),2)
+  // 4. Independent rollback: global on keeps everyone enforced; removing the override does not lift the gate.
+  await admin('update private.plus_gate set enabled=true')
+  await as(outsider);assert.equal((await resolve(db,otherHousehold)).enforced,true);assert.equal(await sound(),0)
+  await admin(`delete from private.plus_enforcement_overrides where household_id='${household}'`)
+  await as(owner);assert.equal((await resolve(db)).enforced,true,'override cannot bypass global enforcement');assert.equal(await sound(),0)
+  await admin(`insert into private.plus_enforcement_overrides(household_id,reason) values('${household}','re-added')`)
+  await admin('update private.plus_gate set enabled=false')
+  await as(owner);assert.equal((await resolve(db)).enforced,true,'global rollback keeps the scoped override');
+  await as(outsider);assert.equal((await resolve(db,otherHousehold)).enforced,false)
+  // Expired override and deleted override both return to compatibility.
+  await admin(`update private.plus_enforcement_overrides set created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour' where household_id='${household}'`)
+  await as(owner);assert.equal((await resolve(db)).enforced,false);await invite();assert.equal(await sound(),1)
+  await admin('delete from private.plus_enforcement_overrides')
+  await as(owner);assert.equal((await resolve(db)).enforced,false)
+  // A missing gate row fails closed for everyone.
+  await admin('delete from private.plus_gate')
+  await as(outsider);assert.equal((await resolve(db,otherHousehold)).enforced,true)
+ } finally {await db.close()}
+})

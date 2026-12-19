@@ -168,7 +168,7 @@ test('authenticated restore detects Plus and refreshes; ownership failure stays 
 test('evidence is separate from server authority; compatibility and native scope remain intact',()=>{
   const provider=fs.readFileSync('src/entitlements/EntitlementProvider.tsx','utf8');assert.match(provider,/resolveHouseholdEntitlements/);assert.match(provider,/purchaseEvidence/);
   const model=fs.readFileSync('src/entitlements/model.ts','utf8');assert.doesNotMatch(model,/revenueCat|customerInfo/i);
-  assert.match(fs.readFileSync('src/entitlements/features.ts','utf8'),/ENTITLEMENT_ENFORCEMENT_ENABLED = false/);
+  assert.doesNotMatch(fs.readFileSync('src/entitlements/features.ts','utf8'),/ENTITLEMENT_ENFORCEMENT_ENABLED/);assert.match(provider,/effectiveEnforcement\(verified/);
   const service=fs.readFileSync('src/services/revenueCatService.ts','utf8');assert.match(service,/supabase.auth.getUser/);assert.doesNotMatch(service,/\.from\(|\.insert\(|\.upsert\(/);
   assert.deepEqual(Object.keys(require('../package.json').dependencies).filter(n=>n.startsWith('@revenuecat/')),['@revenuecat/purchases-capacitor']);
 });

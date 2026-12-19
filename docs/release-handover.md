@@ -15,6 +15,54 @@ Read this file first. It supersedes the status lines in the [launch report](laun
 - **Regression on 625f72c:** 537/537 passed, 0 skipped. ESLint, web and native builds passed. Live Activity and native push migration suites passed on 10f2e7d.
 - **Not verified with real sessions:** authenticated RLS, household and entitlement checks against production or the isolated project. No synthetic passwords are stored locally. These are covered by owner actions 3 and 5.
 
+## Remote Plus enforcement (local, not deployed)
+
+This supersedes the client-constant activation step 3 in [plus-launch-gate.md](plus-launch-gate.md). The hardcoded `ENTITLEMENT_ENFORCEMENT_ENABLED` is removed. Enforcement is now server-resolved per household.
+
+- **Database:** migration `20261220100000_household_plus_enforcement.sql` adds `private.plus_enforcement_overrides` (household_id primary key, reason, created_at, optional expires_at). There is no client or service_role access and RLS is on. `private.plus_enforced(h)` = global gate on (or gate row missing), **or** an unexpired override row for h. An override can only add enforcement and never bypasses the global gate. `private.plus_available(h)` uses it, which covers invitations, redemption, sound timeline reads, `supported_plus_scopes` (family-message and sound-monitor-status) and native monitoring leases. No Edge Function redeploy is needed. `resolve_household_entitlements` adds `enforced`, and recheck happens at least every 5 minutes and at override expiry. The commercial registry is unchanged.
+- **Client:** `enforced` from the resolver drives `canUse`. The last verified decision is cached per user and household (`sleepy.plusPolicy.v1`) and cleared on sign-out. No verified policy (fresh install offline, sign-out, failed first request) means **enforced**, so a failure never unlocks. Household switching uses only that household's policy. Foreground, resume and grant boundaries refresh. Purchase reconciliation parses tier only and never sets policy. Rights, deletion and raw JSON export stay Free.
+- **Compatibility:** build 51 and web 625f72c ignore the new field. With an override they keep their unrestricted UI, but the server restrictions apply. **Deploy order is mandatory: migration first, then web and iOS.** The new client treats a resolver without `enforced` as unknown, which means enforced.
+- **Evidence:** 540/540 tests passed, 0 skipped, including the new DB scenario (global off/on, scoped override, admin grant, revoke, expiry, sandbox ignored, isolation, independent rollback, missing gate fails closed) and client policy and cache tests. ESLint, web and native builds passed. Browser entitlement lifecycle passed in both modes, including household-scoped enforce, failed refresh and release. Rehearsed on sleepy-v2-test (ledger 25/25).
+- **Limits:** a cached decision applies while offline. A modified client can still compute locally from authorized raw records. All server-protected operations are enforced independently.
+
+### Dashboard instructions (SQL Editor, production, after the migration and the new build are live)
+
+Use a **dedicated test household** with no real purchase. A household with its own active verified funding stays Plus. Replace `<HID>` with its id. The app picks up changes within 5 minutes, or immediately when brought to the foreground.
+
+```sql
+-- 0. Record the original state (keep the output)
+select * from private.plus_enforcement_overrides where household_id='<HID>';
+select id,source,status,valid_from,valid_until from private.household_access_grants where household_id='<HID>';
+select enabled from private.plus_gate;                       -- must be false
+
+-- 1. Enforce for this household only (Free restrictions), auto-expiring
+insert into private.plus_enforcement_overrides(household_id,reason,expires_at)
+values ('<HID>','iPhone acceptance test',now()+interval '1 day') returning *;
+
+-- 2a. Temporary Plus (admin test grant, never a RevenueCat record)
+insert into private.household_access_grants(household_id,source,environment,status,valid_from,valid_until,issued_by,provenance)
+values ('<HID>','admin','production','active',now(),now()+interval '2 hours','owner','{"reason":"acceptance test"}')
+returning id;
+-- 2b. Back to Free: revoke that grant (keep the row for audit)
+update private.household_access_grants set status='revoked' where id='<GRANT_ID>' returning status;
+
+-- 3. Restore the original state
+delete from private.plus_enforcement_overrides where household_id='<HID>' returning household_id;
+update private.household_access_grants set status='revoked'
+ where household_id='<HID>' and source='admin' and status='active' and provenance->>'reason'='acceptance test' returning id;
+
+-- 4. Global enforcement: ONLY after explicit paid-activation approval
+begin; update private.plus_gate set enabled=true where singleton and not enabled returning enabled; commit;
+-- Global rollback (independent of household overrides)
+update private.plus_gate set enabled=false where singleton returning enabled;
+```
+
+Never edit `private.entitlement_funding_sources`. Sandbox rows never grant production Plus.
+
+### Deployment of this change (not authorised yet)
+
+From a clean `git archive` export linked to production: `migration list` must show exactly 20261220100000 pending, then `db push --dry-run`, then `db push`. Then push main (Vercel production), then ios-release on main with upload. Next build number **52**. The commit to release is the implementation commit or later.
+
 ## Owner actions in order
 
 1. **Export compliance for build 51:** App Store Connect → Sleepy → TestFlight → build 1.0 (51) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.

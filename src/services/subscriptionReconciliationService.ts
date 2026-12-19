@@ -35,7 +35,7 @@ export async function reconcileSubscription(intentId?:string,restore=false,trans
   let entitlement: ServerReconciliation["entitlement"] = null;
   if(data.householdId!==null){
     if(typeof data.householdId!=="string")throw new PurchaseFailure("unknown");
-    const parsed = parseEntitlementResolution(data.entitlement,data.householdId);
+    const parsed = parseEntitlementResolution(data.entitlement,data.householdId,false);
     entitlement = { householdId: parsed.householdId, tier: parsed.tier, isPlus: parsed.isPlus,
       verificationState: parsed.verificationState, validUntil: parsed.validUntil };
     listeners.forEach(listener=>listener({userId,householdId:data.householdId}));

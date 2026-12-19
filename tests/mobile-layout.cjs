@@ -55,7 +55,7 @@ const failure = `const blocked=async()=>{throw Error('duplicate key value violat
 function mock(url) {
   if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,loading:false}};`;
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
-  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1}};`;
+  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
   if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
@@ -168,14 +168,7 @@ async function main() {
     await page.route('**/*', async route => {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
-      // Change only the synthetic browser's intercepted module, never a project setting.
-      if(paidGate && u.pathname==='/src/entitlements/features.ts'){
-        const response=await route.fetch();
-        const code=await response.text();
-        const enforced=code.replace(/ENTITLEMENT_ENFORCEMENT_ENABLED\s*=\s*false/,'ENTITLEMENT_ENFORCEMENT_ENABLED = true');
-        assert.notEqual(code,enforced);
-        return route.fulfill({response,body:enforced});
-      }
+      // Paid-gate mode is a server policy: the synthetic resolver returns enforced=true.
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
@@ -323,6 +316,13 @@ async function main() {
       await page.goto(base+'/?view=entitlements');
       await wait(()=>window.__probe?.e.verificationState==='verified');
       assert.deepEqual(await state(),{user:'user',baby:'baby',household:'household',loading:false,tier:'free',isPlus:false,verification:'verified',canUse:!paidGate,wouldAllow:false});
+      // Household-scoped server policy: enforce, survive a failed refresh from cache, then release.
+      await page.evaluate(()=>{window.__enforced=true;document.dispatchEvent(new Event('resume'))});
+      await wait(()=>window.__probe.e.enforcementEnabled===true);assert.equal((await state()).canUse,false);
+      await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('resume'))});
+      await wait(()=>window.__probe.e.verificationState==='unknown');assert.equal((await state()).canUse,false,'failed refresh keeps the verified enforcement');
+      await page.evaluate(()=>{window.__resolutionFailure=false;window.__enforced=undefined;document.dispatchEvent(new Event('resume'))});
+      await wait(()=>window.__probe.e.verificationState==='verified');assert.equal((await state()).canUse,!paidGate);
       await page.evaluate(()=>{window.__tier='plus';document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.isPlus);assert.equal((await state()).wouldAllow,true);
       await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('resume'))});
@@ -353,7 +353,7 @@ async function main() {
       await wait(()=>window.__probe.h.userId==='other');assert.equal((await state()).household,null,'account switch fences previous context immediately');
       await wait(()=>window.__probe.h.candidates.length===2);assert.equal((await state()).household,null,'another user cannot inherit stored household');
       await page.evaluate(()=>window.__setUser(null));await wait(()=>window.__probe.h.userId===null);
-      assert.equal((await state()).tier,null);assert.equal((await state()).canUse,!paidGate);
+      assert.equal((await state()).tier,null);assert.equal((await state()).canUse,false,'signed out: no verified policy, so enforcement applies');
       for(const lang of ['no','en']) for(const plus of [false,true]){
         const allowed=!paidGate||plus;
         const visitPaid=async(path,extra='')=>{

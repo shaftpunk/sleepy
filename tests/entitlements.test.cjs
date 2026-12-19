@@ -25,19 +25,19 @@ const load=loader(), features=load('src/entitlements/features.ts'),model=load('s
 function payload(tier='free',household='A') {
   return {household_id:household,tier,is_plus:tier==='plus',features:Object.keys(features.FEATURES).filter(key=>features.wouldAllowFeature(key,tier)),
     verification_state:'verified',verified_at:'2026-11-11T12:00:00Z',valid_until:tier==='plus'?'2026-11-12T12:00:00Z':null,
-    recheck_at:'2026-11-11T12:05:00Z',policy_version:1};
+    recheck_at:'2026-11-11T12:05:00Z',policy_version:1,enforced:false};
 }
 test('central registry exposes real Free/Plus decisions while explicit Phase 1 compatibility unlocks all known features',()=>{
-  assert.equal(features.ENTITLEMENT_ENFORCEMENT_ENABLED,false);
+  assert.equal('ENTITLEMENT_ENFORCEMENT_ENABLED' in features,false,'enforcement is a server-resolved household policy');
   for(const [key,definition] of Object.entries(features.FEATURES)){
-    assert.equal(features.canUseFeature(key,'free'),true);
-    assert.equal(features.canUseFeature(key,null),true);
+    assert.equal(features.canUseFeature(key,'free',false),true);
+    assert.equal(features.canUseFeature(key,null,false),true);
     assert.equal(features.canUseFeature(key,'free',true),definition.requiredTier==='free');
     assert.equal(features.canUseFeature(key,'plus',true),true);
   }
-  assert.equal(features.canUseFeature('invented',null),false);
-  assert.equal(model.entitlementAccess(null).tier,null);assert.equal(model.entitlementAccess(null).isPlus,false);
-  assert.equal(model.entitlementAccess(null).wouldAllow('family'),false);
+  assert.equal(features.canUseFeature('invented',null,false),false);
+  assert.equal(model.entitlementAccess(null,false).tier,null);assert.equal(model.entitlementAccess(null,false).isPlus,false);
+  assert.equal(model.entitlementAccess(null,false).wouldAllow('family'),false);
 });
 test('Free/Plus resolution parsing rejects a different household, forged/inconsistent features and unsupported policy',()=>{
   for(const tier of ['free','plus']){
@@ -45,7 +45,7 @@ test('Free/Plus resolution parsing rejects a different household, forged/inconsi
     assert.equal(resolution.tier,tier);assert.equal(resolution.isPlus,tier==='plus');
   }
   assert.throws(()=>model.parseEntitlementResolution(payload('plus','B'),'A'));
-  for(const delta of [{features:['family']},{is_plus:true},{verification_state:'unknown'},{policy_version:2},{verified_at:'bad'},{valid_until:'bad'}]){
+  for(const delta of [{features:['family']},{is_plus:true},{verification_state:'unknown'},{policy_version:2},{verified_at:'bad'},{valid_until:'bad'},{enforced:undefined},{enforced:'false'},{enforced:null}]){
     assert.throws(()=>model.parseEntitlementResolution({...payload(),...delta},'A'));
   }
   assert.equal(model.sameHouseholdContext({userId:'u',babyId:'b',householdId:'A'},{userId:'u',babyId:'b',householdId:'B'}),false);
@@ -84,15 +84,21 @@ test('entitlement service uses only the authenticated resolver and propagates un
   }
   assert.ok(requests.every(([name,h])=>name==='resolve_household_entitlements'&&h==='A'));
 });
-test('real React provider starts loading without fabricating Plus and keeps compatibility capabilities available',()=>{
+test('real React provider starts loading without fabricating Plus and applies only a verified cached policy',()=>{
+  const storage=new Map();
   const app=loader({'../households/HouseholdContextProvider':{useHouseholdContext:()=>({userId:'u',babyId:'b',householdId:'A',loading:false})},
     '../services/subscriptionReconciliationService':{subscribeEntitlementReconciliation:()=>()=>{}},
     '../auth/sessionLifecycle':{sessionGeneration:()=>0,isSessionGenerationCurrent:()=>true,registerBeforeSignOut:()=>()=>{}},
-    '../services/entitlementService':{resolveHouseholdEntitlements:async()=>{throw Error('not called by server render');}}});
+    '../services/entitlementService':{resolveHouseholdEntitlements:async()=>{throw Error('not called by server render');}}},
+    {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   const {EntitlementProvider,useEntitlements}=app('src/entitlements/EntitlementProvider.tsx');
   function Probe(){const state=useEntitlements();return React.createElement('output',null,JSON.stringify({loading:state.loading,tier:state.tier,isPlus:state.isPlus,verification:state.verificationState,family:state.canUse('family')}));}
-  const html=renderToStaticMarkup(React.createElement(EntitlementProvider,null,React.createElement(Probe)));
-  assert.match(html,/&quot;loading&quot;:true/);assert.match(html,/&quot;tier&quot;:null/);assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:true/);
+  const render=()=>renderToStaticMarkup(React.createElement(EntitlementProvider,null,React.createElement(Probe)));
+  let html=render();
+  assert.match(html,/&quot;loading&quot;:true/);assert.match(html,/&quot;tier&quot;:null/);assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:false/);
+  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':false}));html=render();
+  assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:true/,'last verified compatibility policy');
+  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:B':false}));assert.match(render(),/&quot;family&quot;:false/,'another household policy is ignored');
 });
 test('core screens and lifecycle stay ungated, Home gates only sound and personalized estimates',()=>{
   const home=fs.readFileSync('src/pages/Home.tsx','utf8');
@@ -144,3 +150,31 @@ test('every feature across compatibility, Free, unknown and Plus tiers',()=>{
  assert.equal(accessDeadline({...r,validUntil:iso(9000)},1000),9000)
  assert.equal(accessDeadline({...r,recheckAt:iso(2000)},3000),2000)
 })
+test('effective enforcement follows the household policy, keeps the last verified decision and never unlocks an unknown policy',()=>{
+  const free=model.parseEntitlementResolution(payload('free'),'A'),plus=model.parseEntitlementResolution(payload('plus'),'A');
+  const enforcedFree=model.parseEntitlementResolution({...payload('free'),enforced:true},'A');
+  const enforcedPlus=model.parseEntitlementResolution({...payload('plus'),enforced:true},'A');
+  assert.equal(model.effectiveEnforcement(free,true),false,'live resolution wins over cache');
+  assert.equal(model.effectiveEnforcement(enforcedFree,false),true);
+  assert.equal(model.effectiveEnforcement(null,false),false);assert.equal(model.effectiveEnforcement(null,true),true);
+  assert.equal(model.effectiveEnforcement(null,null),true,'unknown policy is enforced');
+  const reconcile={...payload('plus')};delete reconcile.enforced;
+  assert.throws(()=>model.parseEntitlementResolution(reconcile,'A'));
+  assert.equal(model.parseEntitlementResolution(reconcile,'A',false).enforced,true,'tier-only reconciliation never implies an unenforced policy');
+  assert.equal(model.entitlementAccess(free,false).canUse('advanced_analysis'),true,'compatibility unrestricted');
+  assert.equal(model.entitlementAccess(enforcedFree,true).canUse('advanced_analysis'),false);
+  assert.equal(model.entitlementAccess(enforcedFree,true).canUse('core_tracking'),true);
+  assert.equal(model.entitlementAccess(enforcedPlus,true).canUse('advanced_analysis'),true);
+  assert.equal(model.entitlementAccess(plus,false).canUse('family'),true);
+  assert.equal(model.entitlementAccess(null,true).canUse('family'),false);assert.equal(model.entitlementAccess(null,true).canUse('export'),false);
+});
+test('policy cache is scoped to user and household, typed, and cleared on sign-out',()=>{
+  const storage=new Map(),api=loader({}, {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})('src/entitlements/policyCache.ts');
+  assert.equal(api.cachedEnforcement('u','A'),null);
+  api.rememberEnforcement('u','A',false);api.rememberEnforcement('u','B',true);
+  assert.equal(api.cachedEnforcement('u','A'),false);assert.equal(api.cachedEnforcement('u','B'),true);
+  assert.equal(api.cachedEnforcement('v','A'),null,'another account never inherits a policy');
+  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':'false'}));assert.equal(api.cachedEnforcement('u','A'),null);
+  storage.set('sleepy.plusPolicy.v1','not json');assert.equal(api.cachedEnforcement('u','A'),null);
+  api.rememberEnforcement('u','A',false);api.forgetEnforcement();assert.equal(api.cachedEnforcement('u','A'),null);
+});

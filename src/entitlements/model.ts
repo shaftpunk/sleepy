@@ -2,13 +2,17 @@ import { FEATURES, isFeature, wouldAllowFeature, canUseFeature, type Feature, ty
 import type { HouseholdContext } from "../households/context";
 
 export type EntitlementResolution = { householdId: string; tier: Tier; isPlus: boolean; features: Feature[];
-  verificationState: "verified"; verifiedAt: string; validUntil: string | null; recheckAt: string; policyVersion: 1 };
-export function parseEntitlementResolution(value: unknown, householdId: string): EntitlementResolution {
+  verificationState: "verified"; verifiedAt: string; validUntil: string | null; recheckAt: string; policyVersion: 1;
+  enforced: boolean };
+// Purchase reconciliation reports tier only (its server allowlist omits the policy):
+// pass requirePolicy=false there. Its result is never used as the enforcement decision.
+export function parseEntitlementResolution(value: unknown, householdId: string, requirePolicy = true): EntitlementResolution {
   if (!value || typeof value !== "object") throw new Error("Invalid entitlement resolution");
   const row = value as Record<string, unknown>;
   const date = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
   if (row.household_id !== householdId || !["free", "plus"].includes(String(row.tier)) ||
     row.is_plus !== (row.tier === "plus") || row.verification_state !== "verified" || row.policy_version !== 1 ||
+    (requirePolicy && typeof row.enforced !== "boolean") ||
     !date(row.verified_at) || !date(row.recheck_at) || (row.valid_until !== null && !date(row.valid_until)) ||
     !Array.isArray(row.features) || row.features.some(feature => typeof feature !== "string" || !isFeature(feature))) {
     throw new Error("Invalid entitlement scope or policy");
@@ -17,7 +21,7 @@ export function parseEntitlementResolution(value: unknown, householdId: string):
   if (JSON.stringify([...row.features].sort()) !== JSON.stringify(expected)) throw new Error("Entitlement feature policy mismatch");
   return { householdId, tier: row.tier as Tier, isPlus: row.is_plus as boolean, features: row.features as Feature[],
     verificationState: "verified", verifiedAt: row.verified_at, validUntil: row.valid_until as string | null,
-    recheckAt: row.recheck_at, policyVersion: 1 };
+    recheckAt: row.recheck_at, policyVersion: 1, enforced: row.enforced === false ? false : true };
 }
 export function sameHouseholdContext(a: HouseholdContext | null, b: HouseholdContext | null): boolean {
   return Boolean(a && b && a.userId === b.userId && a.babyId === b.babyId && a.householdId === b.householdId);
@@ -30,9 +34,14 @@ export function accessDeadline(row: EntitlementResolution, received: number) {
   return Math.min(boundary, received + Math.min(300_000, boundary - server));
 }
 
-export function entitlementAccess(resolution: EntitlementResolution | null) {
+// Without a current verified resolution the household's last verified policy applies,
+// and an unknown policy is enforced: a failed request never unlocks Plus features.
+export function effectiveEnforcement(resolution: EntitlementResolution | null, lastVerified: boolean | null) {
+  return resolution ? resolution.enforced : lastVerified ?? true;
+}
+export function entitlementAccess(resolution: EntitlementResolution | null, enforced: boolean) {
   const tier = resolution?.tier ?? null;
   return { tier, isPlus: resolution?.isPlus ?? false,
-    canUse: (feature: Feature) => canUseFeature(feature, tier),
+    canUse: (feature: Feature) => canUseFeature(feature, tier, enforced),
     wouldAllow: (feature: Feature) => wouldAllowFeature(feature, tier) };
 }
