@@ -31,6 +31,7 @@ Not in the release: research pilot (off; its data was deleted), Live Activity di
 | Support URL | https://sleepy-vert-ten.vercel.app/support#nb | https://sleepy-vert-ten.vercel.app/support#en |
 | Marketing URL | (optional, leave empty) | |
 | Copyright | 2026 Strande Consulting | |
+| Contact email (Support URL page) | sleepyapp@outlook.com | |
 | Price | Free with in-app subscriptions | |
 | Availability | Norway only | |
 | Content rights | Does not use third-party content | |
@@ -133,7 +134,7 @@ Submit both subscriptions with the app version (first subscriptions must be subm
 
 **Sign-in required:** yes. **Demo account:** a dedicated synthetic account, created before submission (below). Enter its email and password in App Review Information, not in notes.
 
-**Contact:** owner name, phone and email (App Store Connect fields; not published).
+**Contact:** first and last name, phone number, email **sleepyapp@outlook.com** (App Store Connect fields; not published).
 
 **Notes for review (EN):**
 
@@ -195,7 +196,7 @@ All content descriptors (violence, sexual content, profanity, horror, alcohol/to
 
 Drafts in `docs/legal-pages-v1/` (privacy.html, terms.html, support.html). They are not served. On approval, Claude:
 
-1. fills `{{CONTACT_EMAIL}}`, `{{POSTAL_ADDRESS}}` and `{{EFFECTIVE_DATE}}`;
+1. (company details filled 19 December 2026);
 2. copies the files to `public/legal/`;
 3. pushes `main`, which deploys to Vercel production;
 4. checks `/privacy`, `/terms` and `/support` in both languages.
