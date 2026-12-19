@@ -106,7 +106,7 @@ function useBreaks(baby?: string | null) {
 export function useQuestion(baby: string | null, name: string) {
   const [q, ask] = useState<Question>();
   const { save, rows, conflict } = useBreaks(baby);
-  const en = useTranslation().lang === "en";
+  const { t } = useTranslation();
   function offer(
     previous: { id: string; endtime: string | null; baby_id: string } | null,
     id: string,
@@ -135,9 +135,7 @@ export function useQuestion(baby: string | null, name: string) {
       <>
         {conflict && (
           <p role="status">
-            {en
-              ? "Couldn’t save this choice. Check History."
-              : "Kunne ikke lagre valget. Sjekk historikken."}
+            {t("breaks.saveFailed")}
           </p>
         )}
         {q && q.baby_id === baby && (

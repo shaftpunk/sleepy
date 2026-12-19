@@ -25,7 +25,8 @@ function load(file, globals = {}, imports = {}) {
   return exports;
 }
 
-const translate = { useTranslation: () => ({ lang:'en', t:key=>key }) };
+const translate = { useTranslation: () => ({ lang:'en', t:key=>key }), htmlLang: lang => lang === 'no' ? 'nb' : lang,
+  LANGUAGES: ['no', 'en'], LANGUAGE_NAMES: { no: 'Norsk', en: 'English' } };
 test('account erasure works without a baby, requires confirmation, retries safely and never claims immediate deletion', async () => {
   let state = 'idle';
   const calls = [];

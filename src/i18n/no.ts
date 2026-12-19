@@ -2,6 +2,22 @@
 // of truth: en.ts is written `satisfies Translations` against `typeof
 // noTranslations`, so a missing/extra key there is a compile error.
 const no = {
+  breaks: {
+    title: "Sovnet igjen?",
+    wokeAgo: "Det er bare {count, plural, one {# minutt} other {# minutter}} siden {{name}} våknet.",
+    continuePrevious: "Fortsett forrige lur",
+    startNew: "Start ny lur",
+    asleep: "søvn",
+    interruptions: "{count, plural, one {# avbrudd} other {# avbrudd}}",
+    awake: "våken",
+    saveFailed: "Kunne ikke lagre valget. Sjekk historikken.",
+  },
+  probabilityBand: {
+    expectedOnset: "Forventet innsovning",
+    mostLikely: "Mest sannsynlig",
+    widerWindow: "Mulig tidsrom",
+    note: "Anslagene bygger på barnets tidligere søvnmønster og kan variere fra dag til dag. Tidsrommene viser når barnet kan sovne, ikke hvor lenge det vil sove.",
+  },
   compatibility: {
     title: "Oppdater Sleepy",
     message: "Denne versjonen støttes ikke lenger. Oppdater for å fortsette. Registreringene dine er bevart, og du kan fortsatt administrere kontoen nedenfor.",
@@ -712,6 +728,7 @@ const no = {
     plusUnknown: "Abonnementsstatus er ikke tilgjengelig",
     plusMonthly: "Månedlig · {{price}}",
     plusAnnual: "Årlig · {{price}}",
+    plusAnnualSavings: "Årsabonnementet koster {{percent}} mindre enn 12 månedlige betalinger.",
     plusRenewal: "Sleepy Plus fornyes automatisk til prisen som vises, til du sier opp senest 24 timer før perioden utløper. Administrer eller si opp i innstillingene for Apple-kontoen.",
     plusRestore: "Gjenopprett kjøp",
     plusRefresh: "Oppdater abonnementsstatus",

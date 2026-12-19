@@ -7,6 +7,7 @@ import { useHouseholdContext } from "../households/HouseholdContextProvider";
 import { useTranslation } from "../i18n";
 import { usePurchaseEvidence } from "../purchases/PurchaseEvidenceContext";
 import { purchaseMessageKey } from "../purchases/purchaseMessages";
+import { annualSavingsPercent, storePrice, type StorePrice } from "../purchases/pricing";
 import { createPurchaseTestController } from "../purchases/purchaseTestController";
 import { REVENUECAT, type PurchaseContext } from "../purchases/revenueCatModel";
 import { getRevenueCatOffering, purchaseRevenueCatPackage, reconcileRevenueCatState,
@@ -53,11 +54,11 @@ export default function SleepyPlusSettings() {
   </>;
 }
 
-type Prices = { monthly: string; annual: string };
+type Prices = { monthly: StorePrice; annual: StorePrice };
 function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
   userId: string; context: PurchaseContext | null; canUpgrade: boolean; isPlus: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const evidence = usePurchaseEvidence();
   const babyId = context?.babyId;
   const householdId = context?.householdId;
@@ -82,8 +83,9 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     const generation = sessionGeneration();
     void getRevenueCatOffering().then(result => {
       if (!current || !isSessionGenerationCurrent(generation)) return;
-      const monthly = result.availablePackages.find(pack => pack.identifier === REVENUECAT.packages.monthly)?.product.priceString;
-      const annual = result.availablePackages.find(pack => pack.identifier === REVENUECAT.packages.annual)?.product.priceString;
+      // Prices and currency come from the customer's App Store storefront, never the app language.
+      const monthly = storePrice(result.availablePackages.find(pack => pack.identifier === REVENUECAT.packages.monthly)?.product);
+      const annual = storePrice(result.availablePackages.find(pack => pack.identifier === REVENUECAT.packages.annual)?.product);
       setOffering(monthly && annual ? { monthly, annual } : "unavailable");
     }).catch(() => {
       if (current && isSessionGenerationCurrent(generation)) setOffering("unavailable");
@@ -91,6 +93,7 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     return () => { current = false; };
   }, [upgrade, attempt, evidence.refreshedAt]);
 
+  const saving = offering && offering !== "unavailable" ? annualSavingsPercent(offering.monthly, offering.annual) : null;
   const resultKey = state.result ? purchaseMessageKey(state.result) : null;
   // Final states: verified, sandbox verified, ownership or sign-in problem, or (after about
   // two minutes of checks) "may have completed" with Refresh and Restore.
@@ -102,10 +105,12 @@ function PurchaseActions({ userId, context, canUpgrade, isPlus }: {
     {upgrade && offering && offering !== "unavailable" && <>
       <div className="settings-detail-actions">
         <button type="button" className="primary-button" disabled={state.busy}
-          onClick={() => void controller.run("monthly")}>{t("settings.plusMonthly", { price: offering.monthly })}</button>
+          onClick={() => void controller.run("monthly")}>{t("settings.plusMonthly", { price: offering.monthly.priceString })}</button>
         <button type="button" className="secondary-button" disabled={state.busy}
-          onClick={() => void controller.run("annual")}>{t("settings.plusAnnual", { price: offering.annual })}</button>
+          onClick={() => void controller.run("annual")}>{t("settings.plusAnnual", { price: offering.annual.priceString })}</button>
       </div>
+      {saving !== null && <p className="muted">{t("settings.plusAnnualSavings", {
+        percent: new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(saving / 100) })}</p>}
       <p className="muted">{t("settings.plusRenewal")}</p>
     </>}
     {upgrade && !offering && <p className="muted" role="status">{t("common.loading")}</p>}

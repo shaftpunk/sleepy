@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { Language } from "../i18n/types";
+import { initialLanguage } from "../i18n/detect";
 
 export type BabyId = "Hamar" | "Drammen";
 export type ThemeMode = "dark" | "light";
@@ -52,9 +53,9 @@ const savedTheme =
 const savedBabyId =
   localStorage.getItem("sleepy_current_baby_id");
 
-// Default to English until a language is chosen in Settings.
-const savedLanguage =
-  (localStorage.getItem("sleepy_language") as Language) || "en";
+// A saved choice wins; fresh installs start in the device language when supported.
+const savedLanguage: Language = initialLanguage(localStorage,
+  typeof navigator === "undefined" ? undefined : navigator.languages ?? [navigator.language]);
 
 // Sleepy Premium ("default") is the look for fresh installs and anyone who has
 // never picked a skin. The key is written only by setVisualTheme (an explicit

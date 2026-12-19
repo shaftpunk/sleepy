@@ -12,6 +12,7 @@ import { useLoadOutrunStyles } from "./themes/outrun/useLoadOutrunStyles";
 import { HouseholdContextProvider } from "./households/HouseholdContextProvider";
 import { EntitlementProvider } from "./entitlements/EntitlementProvider";
 import { RevenueCatSession, RevenueCatHouseholdContext } from "./purchases/RevenueCatSession";
+import { htmlLang } from "./i18n";
 
 // Load auth and data underneath the brief startup overlay.
 const SPLASH_DURATION_MS = 1200;
@@ -60,7 +61,7 @@ export default function Root() {
   useLoadAliveStyles(visualTheme === "alive");
 
   return (
-    <div data-theme={theme} lang={language === "no" ? "nb" : "en"}>
+    <div data-theme={theme} lang={htmlLang(language)}>
       <AuthProvider>
         <CompatibilityGate>
         <RevenueCatSession>

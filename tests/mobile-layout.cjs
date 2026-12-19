@@ -4,6 +4,8 @@
    SLEEPY_CHROMIUM_PATH can select an already installed Chromium executable. */
 const assert = require('node:assert/strict');
 const paidGate=process.argv.includes('--paid-gate');
+const allLanguages=process.argv.includes('--all-languages');
+const LANGS=allLanguages?(process.argv.find(v=>v.startsWith('--langs='))?.split('=')[1].split(',')??['no','en','da','sv','fi','de','es','fr','it','pl']):['no','en'];
 const bandsReview=process.argv.includes('--bands');
 const settlingOnly = process.argv.includes('--settling');
 const clockOnly = settlingOnly || process.argv.includes('--clock');
@@ -30,7 +32,7 @@ import '/src/index.css';import '/src/themes/alive/alive.css';import '/src/themes
 const p=new URLSearchParams(location.search),view=p.get('view'),theme=p.get('theme')||'dark';
 document.documentElement.dataset.visualTheme=p.get('skin')||'default';
 document.documentElement.dataset.appearance=theme;
-const baby={id:'baby',name:p.has('long')?'Amalie Alexandra Strande Engevik':'Amalie',birth_date:'2026-08-03'};
+const baby={id:'baby',name:p.has('long')?'Emma Sofie Nordli Andersen':'Amalie',birth_date:'2026-08-03'};
 useAppStore.setState({language:p.get('lang')||'no',theme,visualTheme:p.get('skin')||'default',currentBabyId:'baby',currentBbyId:'fixture-baby',babies:[baby,{...baby,id:'baby-2',name:'Alexander'}]});
 useSoundStore.setState({enabled:!!p.get('sound'),sensitivity:'medium'});
 if(p.has('wave-fixture')||p.has('log-fixture'))window.__waveStore=useAppStore;
@@ -56,7 +58,7 @@ function mock(url) {
   if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,session:id?{user:{id}}:null,loading:false}};`;
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
   if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionDenied)throw Error('Household entitlements unavailable',{cause:{code:'42501'}});if(window.__resolutionFailure||new URLSearchParams(location.search).has('offline-entitlement')&&!window.__online)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
-  if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
+  if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Emma Sofie Andersen'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
   if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
     export async function countDiaperChangesBetween(...args){window.__diaperCountQuery=args;return new URLSearchParams(location.search).has("empty")?0:5;}
@@ -124,7 +126,7 @@ export async function updateFeed(id,row){if(!p.has("log-fixture"))return blocked
 export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();feeds.splice(feeds.findIndex(row=>row.id===id),1);}`;
   if (url.endsWith('/sleepRealtime.ts')) return `export const subscribeToSleepChanges=()=>()=>{};`;
   if (url.endsWith('/feedRealtime.ts')) return `export const subscribeToFeedChanges=(_id,refresh)=>{window.__feedRefresh=refresh;return ()=>{};};`;
-  if (url.endsWith('/householdService.ts')) return params + failure + `export async function getMyHouseholds(){if(p.has('error'))throw Error('Synthetic long failure message. '+ 'x'.repeat(70));return [{id:'household',name:'Strande Engevik – familie med et langt navn',role:'owner'}]};export const getMyBabies=async()=>p.get('view')==='compatibility'?[{id:'baby',name:'Alex'},{id:'baby-2',name:'Sam'}]:[];export const getHouseholdMemberRoles=async()=>['owner','parent','viewer'];export {blocked as updateBabyBirthDate,blocked as createBabyForHousehold,blocked as createHouseholdWithBaby};`;
+  if (url.endsWith('/householdService.ts')) return params + failure + `export async function getMyHouseholds(){if(p.has('error'))throw Error('Synthetic long failure message. '+ 'x'.repeat(70));return [{id:'household',name:'Nordli Andersen – familie med et langt navn',role:'owner'}]};export const getMyBabies=async()=>p.get('view')==='compatibility'?[{id:'baby',name:'Alex'},{id:'baby-2',name:'Sam'}]:[];export const getHouseholdMemberRoles=async()=>['owner','parent','viewer'];export {blocked as updateBabyBirthDate,blocked as createBabyForHousehold,blocked as createHouseholdWithBaby};`;
   if (url.endsWith('/invitationService.ts')) return `export const createHouseholdInvitation=async()=>({token:'synthetic-layout-only-'+ 'A'.repeat(65),expires_at:new Date().toISOString()}),acceptHouseholdInvitation=async()=>({household_name:'Synthetic family'});`;
   if (url.endsWith('/pushService.ts')) return `export const hasPushSubscription=async()=>true,attributePushSubscription=async()=>{},enablePushNotifications=async()=>{},disablePushNotifications=async()=>{},sendTestNotification=async()=>{};`;
   if (url.endsWith('/nativePushService.ts')) return params+`export const isNativeIOS=()=>true,nativePushState=()=>p.has('denied')?'denied':'enabled',subscribeNativePush=()=>()=>{},nativePushInstallationProof=()=>({p_installation_id:"fixture",p_installation_key:"fixture"}),nativePushInstallationPresence=()=>({installationPresent:true,proofPresent:true});`;
@@ -251,7 +253,8 @@ async function main() {
       await page.waitForTimeout(100);
     }
     async function check(name, screenshot = false) {
-      const findings = await page.evaluate(() => {
+      if (allLanguages && !String(context).startsWith('390x')) screenshot = false;
+      const findings = await page.evaluate((i18nChecks) => {
         const bad = [], vw = innerWidth;
         const luminance = rgb => {
           const c=rgb.slice(0,3).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
@@ -281,8 +284,23 @@ async function main() {
           if(a&&b&&a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1)bad.push('metric label/value overlap');
         }
         if(nav&&main){window.scrollTo(0,document.documentElement.scrollHeight);if(main.getBoundingClientRect().bottom>nav.getBoundingClientRect().top+1)bad.push('content under bottom nav');}
+        if (i18nChecks) {
+          const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+          for(let n=walker.nextNode();n;n=walker.nextNode()){
+            const text=n.textContent||'';
+            if(/\{\{\w+\}\}|\{\w+, plural,/.test(text))bad.push('unresolved placeholder: '+text.trim().slice(0,60));
+            if(/\b(common|settings|home|history|analysis|nav|purchases|privacyOperations|breaks|probabilityBand|onboarding|auth|family|sound|sleepInsights|feed|diaper)\.[a-z][a-zA-Z]+\b/.test(text))bad.push('raw translation key: '+text.trim().slice(0,60));
+          }
+          for(const e of document.querySelectorAll('h1,h2,h3,p,label,a,strong,small,dt,dd,span,button,legend,summary,th,td')){
+            const r=e.getBoundingClientRect();if(!r.width||!r.height||e.closest('details:not([open]),svg,.home-timeline-scroll,.sr-only,.visually-hidden'))continue;
+            const st=getComputedStyle(e);if(!e.textContent.trim())continue;
+            if(st.textOverflow==='ellipsis'&&e.scrollWidth>e.clientWidth+1)bad.push('truncated text: '+e.tagName+'.'+(e.className||'')+' '+e.textContent.trim().slice(0,40));
+            else if(/hidden|clip/.test(st.overflowX+st.overflow)&&e.scrollWidth>e.clientWidth+2&&e.children.length===0)bad.push('clipped text: '+e.tagName+'.'+(e.className||'')+' '+e.textContent.trim().slice(0,40));
+            if(r.right>vw+1&&!e.closest('.home-timeline-scroll'))bad.push('text outside viewport: '+e.tagName+'.'+(e.className||'')+' '+e.textContent.trim().slice(0,40));
+          }
+        }
         return [...new Set(bad)];
-      });
+      }, allLanguages);
       screens.push(context+'/'+name);
       if (findings.length) failures.push({ screen: context+'/'+name, findings });
       if (screenshot || findings.length) await page.screenshot({ path: path.join(output, `${context}-${name}.png`.replace(/[^\w.-]/g,'_')), fullPage: true });
@@ -469,7 +487,7 @@ async function main() {
       assert.equal(await page.evaluate(()=>location.pathname),'/');
       assert.deepEqual(errors,[]);console.log('Entitlement/provider browser lifecycle and route checks passed', {paidGate});return;
     }
-    for (const [width,height] of sizes) for (const theme of themes) for (const lang of ['no','en']) {
+    for (const [width,height] of sizes) for (const theme of themes) for (const lang of LANGS) {
       const skin=(process.argv.find(value=>value.startsWith('--skin='))||'--skin=default').split('=')[1];
       context=`${width}x${height}-${theme}-${lang}-${skin}`;query=`theme=${theme}&lang=${lang}&skin=${skin}&long`;
       await page.setViewportSize({width,height});

@@ -10,6 +10,8 @@ const destinations = [
 
 export function LegalLinks({ policyOnly = false }: { policyOnly?: boolean }) {
   const { t, lang } = useTranslation();
+  // The published legal pages are Norwegian and English only. Other languages link to
+  // English until owner-approved translations are published.
   const anchor = lang === "no" ? "nb" : "en";
   const native = Capacitor.isNativePlatform();
   return <nav className="settings-legal-links" aria-label={t("settings.aboutTitle")}>

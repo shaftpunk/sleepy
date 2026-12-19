@@ -21,7 +21,7 @@ import LiveActivitySettings from "../components/LiveActivitySettings";
 import SleepyPlusSettings from "../components/SleepyPlusSettings";
 import { LegalLinks } from "../components/LegalLinks";
 import PrivacyRightsRequest from "../components/PrivacyRightsRequest";
-import { useTranslation, type Language, type TranslationKey } from "../i18n";
+import { useTranslation, type Language, type TranslationKey, htmlLang, LANGUAGES, LANGUAGE_NAMES } from "../i18n";
 import { isValidBirthDateInput } from "../analytics/localDate";
 import { getHouseholdMemberRoles, getMyBabies, updateBabyBirthDate } from "../services/householdService";
 import { sessionGeneration, isSessionGenerationCurrent } from "../auth/sessionLifecycle";
@@ -40,7 +40,7 @@ type Section = "family" | "notifications" | "appearance" | "plus" | "account" | 
 
 export function SettingsScreen({ title, back = "/settings", children }: { title: string; back?: string; children: ReactNode }) {
   const { t, lang } = useTranslation();
-  return <main className="settings-page settings-detail" lang={lang === "no" ? "nb" : "en"}>
+  return <main className="settings-page settings-detail" lang={htmlLang(lang)}>
     <header className="settings-screen-header">
       <Link className="settings-back" to={back} aria-label={t(back === "/settings" ? "nav.settings" : "settings.tabNotifications")}>&lsaquo;</Link>
       <h1>{title}</h1>
@@ -51,7 +51,7 @@ export function SettingsScreen({ title, back = "/settings", children }: { title:
 
 export default function Settings({ section }: { section?: Section }) {
   const { t, lang } = useTranslation();
-  if (!section) return <main className="settings-page settings-index" lang={lang === "no" ? "nb" : "en"}>
+  if (!section) return <main className="settings-page settings-index" lang={htmlLang(lang)}>
     <h1>{t("settings.pageTitle")}</h1>
     <ul className="settings-index-list">
       {sections.map(([path, title, icon]) => <li key={path}>
@@ -255,7 +255,7 @@ function AppearanceSection() {
     <label className="settings-preference-row">
       <span>{t("settings.languageTitle")}</span>
       <select value={language} onChange={event => setLanguage(event.target.value as Language)}>
-        <option value="no" lang="nb">Norsk</option><option value="en" lang="en">English</option>
+        {LANGUAGES.map(code => <option key={code} value={code} lang={htmlLang(code)}>{LANGUAGE_NAMES[code]}</option>)}
       </select>
     </label>
     <label className="settings-preference-row">

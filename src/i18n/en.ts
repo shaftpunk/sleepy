@@ -3,6 +3,22 @@ import type { Translations } from "./types";
 // English — mirrors no.ts's shape exactly. `satisfies Translations` makes a
 // missing or extra key here a compile error.
 const en = {
+  breaks: {
+    title: "Back to sleep?",
+    wokeAgo: "{{name}} woke up {count, plural, one {# minute} other {# minutes}} ago.",
+    continuePrevious: "Continue previous sleep",
+    startNew: "Start new sleep",
+    asleep: "asleep",
+    interruptions: "{count, plural, one {# interruption} other {# interruptions}}",
+    awake: "awake",
+    saveFailed: "Couldn’t save this choice. Check History.",
+  },
+  probabilityBand: {
+    expectedOnset: "Expected sleep onset",
+    mostLikely: "Most likely",
+    widerWindow: "Wider sleep window",
+    note: "These estimates use your baby’s previous sleep patterns and can vary from day to day. The windows show when sleep may begin, not how long it will last.",
+  },
   compatibility: {
     title: "Update Sleepy",
     message: "This version is no longer supported. Update to continue. Your records are kept and you can still manage your account below.",
@@ -713,6 +729,7 @@ const en = {
     plusUnknown: "Subscription status unavailable",
     plusMonthly: "Monthly · {{price}}",
     plusAnnual: "Annual · {{price}}",
+    plusAnnualSavings: "The annual plan costs {{percent}} less than 12 monthly payments.",
     plusRenewal: "Sleepy Plus renews automatically at the price shown until you cancel at least 24 hours before the period ends. Manage or cancel in your Apple Account settings.",
     plusRestore: "Restore purchases",
     plusRefresh: "Refresh subscription status",

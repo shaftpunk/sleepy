@@ -1,0 +1,14 @@
+"sleep_session_active" = "Uni käynnissä";
+"sleep_started" = "Alkoi";
+"sleep_elapsed" = "Unta kulunut";
+"sleep_activity" = "Sleepy-uni";
+"sleep_check_app" = "Tarkista unen tila Sleepyssä";
+"sound_active" = "Äänenseuranta päällä";
+"sound_off" = "Äänenseuranta pois";
+"wake_sleep" = "Heräsi";
+"likely_night_sleep" = "Todennäköisesti yöuni";
+"estimated_progress" = "Päiväunien arvioitu kulku";
+"estimated_wake" = "Arvioitu herääminen:";
+"estimated_time_left" = "Arviolta jäljellä:";
+"wake_auth" = "Unta ei voitu lopettaa. Tarkista käyttöoikeus Sleepyssä.";
+"wake_unconfirmed" = "Unen loppua ei vahvistettu. Yritä uudelleen.";
