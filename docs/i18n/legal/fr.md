@@ -8,7 +8,7 @@ Source : `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · E
 
 ## Politique de confidentialité
 
-**Politique de confidentialité de Sleepy** · Version 1.0 · En vigueur à compter du 19 décembre 2026
+**Politique de confidentialité de Sleepy** · Version 1.1 · En vigueur à compter du 19 décembre 2026
 
 **Responsable du traitement.** Strande Consulting (numéro d’organisation 833 831 682), Ringgata 263B, 2316 Hamar, Norvège, est le responsable du traitement pour Sleepy. Contact : sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Source : `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · E
 - **Notifications** (si vous les activez) : un jeton d’appareil pour envoyer des rappels et des informations à la famille. Les notifications ne contiennent qu’un texte général, par exemple « Nouvelle mise à jour du sommeil », jamais de noms ni de détails. Base juridique : le contrat, à votre demande.
 - **Abonnements Sleepy Plus :** Apple gère le paiement. Nous recevons d’Apple et de RevenueCat un identifiant client pseudonyme, le produit, le statut et la période, afin de donner accès à votre foyer. Nous ne recevons jamais vos données de carte. Base juridique : le contrat ; les pièces comptables sont conservées parce que la loi l’exige.
 - **Sécurité :** des données techniques limitées pour protéger les comptes et les invitations. Base juridique : l’intérêt légitime.
-- **Surveillance sonore** (facultative) : le son est analysé sur votre appareil pendant la surveillance. Sleepy n’enregistre pas, ne téléverse pas et ne conserve pas d’audio. Seuls l’heure et le niveau sonore des sons détectés sont sauvegardés avec la saisie de sommeil, puis supprimés après 90 jours. Base juridique : le consentement, comme pour le journal de soins.
+- **Surveillance sonore** (facultative) : le son est analysé sur votre appareil pendant la surveillance. Sleepy n’enregistre pas, ne téléverse pas et ne conserve pas d’audio, et l’application actuelle ne sauvegarde aucun événement sonore. L’heure et le niveau sonore des sons sauvegardés par des versions antérieures de l’application sont conservés avec la saisie de sommeil, puis supprimés après 90 jours. Base juridique : le consentement, comme pour le journal de soins.
 
 Nous ne vendons pas de données, n’affichons pas de publicité, n’utilisons aucun outil d’analyse ou de suivi et ne prenons aucune décision automatisée produisant des effets juridiques.
 

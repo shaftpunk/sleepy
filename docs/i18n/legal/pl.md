@@ -6,7 +6,7 @@
 
 ## Polityka prywatności
 
-**Polityka prywatności Sleepy** · Wersja 1.0 · Obowiązuje od 19 grudnia 2026 r.
+**Polityka prywatności Sleepy** · Wersja 1.1 · Obowiązuje od 19 grudnia 2026 r.
 
 **Kto odpowiada za dane.** Administratorem danych w Sleepy jest Strande Consulting (numer organizacyjny 833 831 682), Ringgata 263B, 2316 Hamar, Norwegia. Kontakt: sleepyapp@outlook.com.
 
@@ -17,7 +17,7 @@
 - **Powiadomienia** (jeśli je włączysz): token urządzenia służący do wysyłania przypomnień i informacji dla rodziny. Powiadomienia zawierają wyłącznie ogólny tekst, np. „Nowa aktualizacja snu”, nigdy imiona ani szczegóły. Podstawa prawna: umowa, na twoje żądanie.
 - **Subskrypcje Sleepy Plus:** płatności obsługuje Apple. Od Apple i RevenueCat otrzymujemy pseudonimowy identyfikator klienta, produkt, status i okres, aby zapewnić dostęp twojemu gospodarstwu domowemu. Nigdy nie otrzymujemy danych karty. Podstawa prawna: umowa; dokumentację księgową przechowujemy, ponieważ wymaga tego prawo.
 - **Bezpieczeństwo:** ograniczone dane techniczne służące ochronie kont i zaproszeń. Podstawa prawna: prawnie uzasadniony interes.
-- **Monitorowanie dźwięku** (opcjonalne): dźwięk jest analizowany na twoim urządzeniu, dopóki trwa monitorowanie. Sleepy nie nagrywa, nie przesyła ani nie przechowuje dźwięku. Wraz z wpisem snu zapisywane są wyłącznie godzina i poziom głośności wykrytych dźwięków, które są usuwane po 90 dniach. Podstawa prawna: zgoda, tak jak w przypadku dziennika opieki.
+- **Monitorowanie dźwięku** (opcjonalne): dźwięk jest analizowany na twoim urządzeniu, dopóki trwa monitorowanie. Sleepy nie nagrywa, nie przesyła ani nie przechowuje dźwięku, a obecna wersja aplikacji nie zapisuje zdarzeń dźwiękowych. Godzina i poziom głośności dźwięków zapisanych przez wcześniejsze wersje aplikacji pozostają przy wpisie snu i są usuwane po 90 dniach. Podstawa prawna: zgoda, tak jak w przypadku dziennika opieki.
 
 Nie sprzedajemy danych, nie wyświetlamy reklam, nie używamy narzędzi analitycznych ani śledzących i nie podejmujemy zautomatyzowanych decyzji wywołujących skutki prawne.
 

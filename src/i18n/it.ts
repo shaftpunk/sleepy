@@ -740,6 +740,7 @@ const it = {
     privacy: "Privacy",
     terms: "Termini",
     support: "Feedback e supporto",
+    helpGuide: "Aiuto e guida all’uso",
     pageTitle: "Impostazioni",
     pageDescription:
       "Scegli il tuo bambino, gestisci la famiglia, le notifiche e l’aspetto di Sleepy su questo dispositivo.",

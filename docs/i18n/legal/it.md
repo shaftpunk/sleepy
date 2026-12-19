@@ -8,7 +8,7 @@ Fonte: `docs/legal-texts-v1.md` (sezioni "Privacy policy · English" e "Terms of
 
 ## Informativa sulla privacy
 
-**Informativa sulla privacy di Sleepy** · Versione 1.0 · In vigore dal 19 dicembre 2026
+**Informativa sulla privacy di Sleepy** · Versione 1.1 · In vigore dal 19 dicembre 2026
 
 **Titolare del trattamento.** Strande Consulting (numero di organizzazione 833 831 682), Ringgata 263B, 2316 Hamar, Norvegia, è il titolare del trattamento per Sleepy. Contatto: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Fonte: `docs/legal-texts-v1.md` (sezioni "Privacy policy · English" e "Terms of
 - **Notifiche** (se le attivi): un token del dispositivo per inviare promemoria e aggiornamenti alla famiglia. Le notifiche contengono solo un testo generico come «Nuovo aggiornamento sul sonno», mai nomi o dettagli. Base giuridica: contratto, su tua richiesta.
 - **Abbonamenti Sleepy Plus:** il pagamento è gestito da Apple. Riceviamo da Apple e RevenueCat un ID cliente pseudonimo, il prodotto, lo stato e il periodo, per dare accesso al tuo nucleo familiare. Non riceviamo mai i dati della carta. Base giuridica: contratto; i documenti contabili sono conservati perché la legge lo richiede.
 - **Sicurezza:** dati tecnici limitati per proteggere account e inviti. Base giuridica: legittimo interesse.
-- **Monitoraggio dei suoni** (facoltativo): il suono viene analizzato sul tuo dispositivo mentre il monitoraggio è attivo. Sleepy non registra, non carica e non conserva l’audio. Vengono salvati con la registrazione del sonno solo l’ora e il livello di intensità dei suoni rilevati, che vengono eliminati dopo 90 giorni. Base giuridica: consenso, come per il diario di cura.
+- **Monitoraggio dei suoni** (facoltativo): il suono viene analizzato sul tuo dispositivo mentre il monitoraggio è attivo. Sleepy non registra, non carica e non conserva l’audio, e l’app attuale non salva eventi sonori. L’ora e il livello di intensità dei suoni salvati da versioni precedenti dell’app restano con la registrazione del sonno e vengono eliminati dopo 90 giorni. Base giuridica: consenso, come per il diario di cura.
 
 Non vendiamo dati, non mostriamo pubblicità, non usiamo strumenti di analisi o di tracciamento e non prendiamo decisioni automatizzate che producono effetti giuridici.
 

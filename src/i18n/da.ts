@@ -740,6 +740,7 @@ const da = {
     privacy: "Privatliv",
     terms: "Vilkår",
     support: "Feedback og support",
+    helpGuide: "Hjælp og brugervejledning",
     pageTitle: "Indstillinger",
     pageDescription:
       "Vælg barn, administrer din familie og notifikationer, og bestem, hvordan Sleepy skal se ud på denne enhed.",

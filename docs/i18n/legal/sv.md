@@ -8,7 +8,7 @@ Källa: `docs/legal-texts-v1.md` (”Privacy policy · English” och ”Terms o
 
 ## Integritetspolicy
 
-**Sleepys integritetspolicy** · Version 1.0 · Gäller från 19 December 2026
+**Sleepys integritetspolicy** · Version 1.1 · Gäller från 19 december 2026
 
 **Vem som är ansvarig.** Strande Consulting (organisationsnummer 833 831 682), Ringgata 263B, 2316 Hamar, Norway, är personuppgiftsansvarig för Sleepy. Kontakt: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Källa: `docs/legal-texts-v1.md` (”Privacy policy · English” och ”Terms o
 - **Notiser** (om du slår på dem): en enhetstoken för att skicka påminnelser och familjeuppdateringar. Notiser innehåller bara allmän text som ”Ny sömnuppdatering”, aldrig namn eller detaljer. Rättslig grund: avtal, på din begäran.
 - **Prenumerationer på Sleepy Plus:** Apple hanterar betalningen. Vi får ett pseudonymt kund-ID, produkt, status och period från Apple och RevenueCat för att ge ditt hushåll åtkomst. Vi får aldrig kortuppgifter. Rättslig grund: avtal; bokföringsunderlag sparas eftersom lagen kräver det.
 - **Säkerhet:** begränsade tekniska uppgifter för att skydda konton och inbjudningar. Rättslig grund: berättigat intresse.
-- **Ljudövervakning** (valfri): ljud analyseras på din enhet medan övervakningen pågår. Sleepy spelar inte in, laddar inte upp och lagrar inte ljud. Bara tidpunkt och ljudnivå för upptäckta ljud sparas tillsammans med sömnregistreringen och raderas efter 90 dagar. Rättslig grund: samtycke, som för omsorgsloggen.
+- **Ljudövervakning** (valfri): ljud analyseras på din enhet medan övervakningen pågår. Sleepy spelar inte in, laddar inte upp och lagrar inte ljud, och den nuvarande appen sparar inga ljudhändelser. Tidpunkt och ljudnivå för ljud som tidigare versioner av appen har sparat finns kvar tillsammans med sömnregistreringen och raderas efter 90 dagar. Rättslig grund: samtycke, som för omsorgsloggen.
 
 Vi säljer inte uppgifter, visar inte annonser, använder inga analys- eller spårningsverktyg och fattar inga automatiserade beslut med rättsliga följder.
 
@@ -37,7 +37,7 @@ Vi säljer inte uppgifter, visar inte annonser, använder inga analys- eller sp�
 
 ## Användarvillkor
 
-**Sleepys användarvillkor** · Version 1.0 · Gäller från 19 December 2026
+**Sleepys användarvillkor** · Version 1.0 · Gäller från 19 december 2026
 
 1. **Leverantör.** Sleepy tillhandahålls av Strande Consulting (organisationsnummer 833 831 682), Ringgata 263B, 2316 Hamar, Norway. Kontakt: sleepyapp@outlook.com.
 2. **Vem som får använda Sleepy.** Du måste vara vuxen. Du får bara lägga till ett barn om du har föräldraansvar för barnet eller har fått behörighet av en vårdnadshavare.
@@ -83,7 +83,7 @@ Länkar: Integritet (`/privacy`) · Användarvillkor (`/terms`)
 
 ## Points for review
 
-- **Dates kept in English form** (”19 December 2026”) as instructed; in Swedish running text this would normally be ”19 december 2026”. Owner to decide.
+- **Dates kept in English form** (”19 december 2026”) as instructed; in Swedish running text this would normally be ”19 december 2026”. Owner to decide.
 - **”Norway” kept in the address** as instructed (Swedish would be ”Norge”).
 - **”health visitor”** rendered as ”barnhälsovården (till exempel BVC)”, the Swedish equivalent of the Norwegian helsestasjon. Check this is acceptable for a Norwegian service, or use a neutral ”sjuksköterska inom barnhälsovården”.
 - **”parental responsibility”** rendered as ”föräldraansvar”; Swedish law normally speaks of ”vårdnad”/”vårdnadshavare”. ”Guardian” is rendered ”vårdnadshavare”. Check that the two concepts stay distinct as intended.

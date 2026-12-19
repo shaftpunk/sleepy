@@ -8,7 +8,7 @@ Kilde: `docs/legal-texts-v1.md` (afsnittene "Privacy policy · English" og "Term
 
 ## Privatlivspolitik · Dansk
 
-**Privatlivspolitik for Sleepy** · Version 1.0 · Gælder fra 19. december 2026
+**Privatlivspolitik for Sleepy** · Version 1.1 · Gælder fra 19. december 2026
 
 **Hvem er ansvarlig.** Strande Consulting (organisationsnummer 833 831 682), Ringgata 263B, 2316 Hamar, Norge, er dataansvarlig for Sleepy. Kontakt: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Kilde: `docs/legal-texts-v1.md` (afsnittene "Privacy policy · English" og "Term
 - **Notifikationer** (hvis du slår dem til): et enheds-token til at sende påmindelser og familieopdateringer. Notifikationer indeholder kun generel tekst som »Ny søvnopdatering«, aldrig navne eller detaljer. Retsgrundlag: aftale, efter ønske fra dig.
 - **Sleepy Plus-abonnementer:** Apple håndterer betalingen. Vi modtager et pseudonymt kunde-id, produkt, status og periode fra Apple og RevenueCat for at give din husstand adgang. Vi modtager aldrig kortoplysninger. Retsgrundlag: aftale; regnskabsoplysninger opbevares, fordi loven kræver det.
 - **Sikkerhed:** begrænsede tekniske data for at beskytte konti og invitationer. Retsgrundlag: legitim interesse.
-- **Lydovervågning** (valgfri): lyd analyseres på din enhed, mens overvågningen kører. Sleepy optager, uploader og gemmer ikke lyd. Kun tidspunkt og lydniveau for registrerede lyde gemmes sammen med søvnregistreringen og slettes efter 90 dage. Retsgrundlag: samtykke, som for barnets log.
+- **Lydovervågning** (valgfri): lyd analyseres på din enhed, mens overvågningen kører. Sleepy optager, uploader og gemmer ikke lyd, og den nuværende app gemmer ikke lydhændelser. Tidspunkt og lydniveau for lyde, som tidligere versioner af appen har gemt, opbevares sammen med søvnregistreringen og slettes efter 90 dage. Retsgrundlag: samtykke, som for barnets log.
 
 Vi sælger ikke data, viser ikke reklamer, bruger ikke analyse- eller sporingsværktøjer og træffer ikke automatiske afgørelser med retsvirkning.
 

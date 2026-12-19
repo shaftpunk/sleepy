@@ -740,6 +740,7 @@ const sv = {
     privacy: "Integritet",
     terms: "Villkor",
     support: "Feedback och support",
+    helpGuide: "Hjälp och användarguide",
     pageTitle: "Inställningar",
     pageDescription:
       "Välj barn, hantera familj och notiser och bestäm hur Sleepy ska se ut på den här enheten.",

@@ -740,6 +740,7 @@ const fi = {
     privacy: "Tietosuoja",
     terms: "Ehdot",
     support: "Palaute ja tuki",
+    helpGuide: "Ohjeet ja käyttöopas",
     pageTitle: "Asetukset",
     pageDescription:
       "Valitse vauva, hallitse perhettä ja ilmoituksia sekä sitä, miltä Sleepy näyttää tällä laitteella.",

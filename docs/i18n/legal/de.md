@@ -8,7 +8,7 @@ Quelle: `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · Eng
 
 ## Datenschutzerklärung
 
-**Datenschutzerklärung von Sleepy** · Version 1.0 · Gültig ab 19. Dezember 2026
+**Datenschutzerklärung von Sleepy** · Version 1.1 · Gültig ab 19. Dezember 2026
 
 **Verantwortlicher.** Strande Consulting (Organisationsnummer 833 831 682), Ringgata 263B, 2316 Hamar, Norwegen, ist der Verantwortliche für Sleepy. Kontakt: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Quelle: `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · Eng
 - **Mitteilungen** (wenn du sie aktivierst): ein Gerätetoken, um Erinnerungen und Familien-Updates zu senden. Mitteilungen enthalten nur allgemeinen Text wie „Neues Schlaf-Update“, niemals Namen oder Details. Rechtsgrundlage: Vertrag, auf deinen Wunsch.
 - **Sleepy Plus-Abonnements:** Apple wickelt die Zahlung ab. Wir erhalten von Apple und RevenueCat eine pseudonyme Kunden-ID, Produkt, Status und Zeitraum, um deinem Haushalt Zugang zu gewähren. Kartendaten erhalten wir nie. Rechtsgrundlage: Vertrag; Buchhaltungsunterlagen werden aufbewahrt, weil das Gesetz es verlangt.
 - **Sicherheit:** begrenzte technische Daten zum Schutz von Konten und Einladungen. Rechtsgrundlage: berechtigtes Interesse.
-- **Geräuschüberwachung** (optional): Geräusche werden auf deinem Gerät analysiert, während die Überwachung läuft. Sleepy nimmt kein Audio auf, lädt es nicht hoch und speichert es nicht. Nur Zeitpunkt und Lautstärkepegel erkannter Geräusche werden mit dem Schlafeintrag gespeichert und nach 90 Tagen gelöscht. Rechtsgrundlage: Einwilligung, wie beim Pflegeprotokoll.
+- **Geräuschüberwachung** (optional): Geräusche werden auf deinem Gerät analysiert, während die Überwachung läuft. Sleepy nimmt kein Audio auf, lädt es nicht hoch und speichert es nicht, und die aktuelle App speichert keine Geräuschereignisse. Zeitpunkt und Lautstärkepegel von Geräuschen, die frühere Versionen der App gespeichert haben, bleiben beim Schlafeintrag und werden nach 90 Tagen gelöscht. Rechtsgrundlage: Einwilligung, wie beim Pflegeprotokoll.
 
 Wir verkaufen keine Daten, zeigen keine Werbung, nutzen keine Analyse- oder Tracking-Tools und treffen keine automatisierten Entscheidungen mit rechtlicher Wirkung.
 

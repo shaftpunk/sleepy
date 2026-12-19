@@ -8,7 +8,7 @@ Lähde: `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · Eng
 
 ## Tietosuojaseloste
 
-**Sleepyn tietosuojaseloste** · Versio 1.0 · Voimassa 19. joulukuuta 2026 alkaen
+**Sleepyn tietosuojaseloste** · Versio 1.1 · Voimassa 19. joulukuuta 2026 alkaen
 
 **Kuka vastaa tiedoista.** Sleepyn rekisterinpitäjä on Strande Consulting (organisaationumero 833 831 682), Ringgata 263B, 2316 Hamar, Norja. Yhteystiedot: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Lähde: `docs/legal-texts-v1.md` (Privacy policy · English, Terms of use · Eng
 - **Ilmoitukset** (jos otat ne käyttöön): laitetunniste muistutusten ja perheen päivitysten lähettämiseksi. Ilmoitukset sisältävät vain yleistä tekstiä, kuten ”Uusi unipäivitys”, eivät koskaan nimiä tai yksityiskohtia. Käsittelyperuste: sopimus, pyynnöstäsi.
 - **Sleepy Plus -tilaukset:** Apple hoitaa maksun. Saamme Applelta ja RevenueCatilta pseudonyymin asiakastunnisteen, tuotteen, tilan ja jakson, jotta voimme antaa kotitaloudellesi käyttöoikeuden. Emme koskaan saa korttitietoja. Käsittelyperuste: sopimus; kirjanpitoaineisto säilytetään, koska laki sitä edellyttää.
 - **Tietoturva:** rajallisesti teknisiä tietoja tilien ja kutsujen suojaamiseksi. Käsittelyperuste: oikeutettu etu.
-- **Äänenseuranta** (valinnainen): ääni analysoidaan laitteellasi seurannan ollessa käynnissä. Sleepy ei äänitä, lähetä eikä tallenna ääntä. Ainoastaan havaittujen äänten ajankohta ja voimakkuustaso tallennetaan unikirjauksen yhteyteen, ja ne poistetaan 90 päivän kuluttua. Käsittelyperuste: suostumus, kuten hoitolokissa.
+- **Äänenseuranta** (valinnainen): ääni analysoidaan laitteellasi seurannan ollessa käynnissä. Sleepy ei äänitä, lähetä eikä tallenna ääntä, eikä nykyinen sovellus tallenna äänitapahtumia. Sovelluksen aiempien versioiden tallentamien äänten ajankohta ja voimakkuustaso säilytetään unikirjauksen yhteydessä, ja ne poistetaan 90 päivän kuluttua. Käsittelyperuste: suostumus, kuten hoitolokissa.
 
 Emme myy tietoja, näytä mainoksia, käytä analytiikka- tai seurantatyökaluja emmekä tee automaattisia päätöksiä, joilla on oikeusvaikutuksia.
 

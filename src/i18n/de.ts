@@ -740,6 +740,7 @@ const de = {
     privacy: "Datenschutz",
     terms: "Nutzungsbedingungen",
     support: "Feedback & Support",
+    helpGuide: "Hilfe und Anleitung",
     pageTitle: "Einstellungen",
     pageDescription:
       "Wähle dein Baby, verwalte deine Familie, Mitteilungen und wie Sleepy auf diesem Gerät aussehen soll.",

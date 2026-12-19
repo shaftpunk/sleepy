@@ -740,6 +740,7 @@ const pl = {
     privacy: "Prywatność",
     terms: "Warunki",
     support: "Opinie i pomoc",
+    helpGuide: "Pomoc i przewodnik",
     pageTitle: "Ustawienia",
     pageDescription:
       "Wybierz dziecko, zarządzaj rodziną i powiadomieniami oraz wyglądem Sleepy na tym urządzeniu.",

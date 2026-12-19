@@ -8,7 +8,7 @@ Fuente: `docs/legal-texts-v1.md` (secciones «Privacy policy · English» y «Te
 
 ## Política de privacidad
 
-**Política de privacidad de Sleepy** · Versión 1.0 · En vigor desde el 19 de diciembre de 2026
+**Política de privacidad de Sleepy** · Versión 1.1 · En vigor desde el 19 de diciembre de 2026
 
 **Responsable.** Strande Consulting (número de organización 833 831 682), Ringgata 263B, 2316 Hamar, Noruega, es el responsable del tratamiento de Sleepy. Contacto: sleepyapp@outlook.com.
 
@@ -19,7 +19,7 @@ Fuente: `docs/legal-texts-v1.md` (secciones «Privacy policy · English» y «Te
 - **Notificaciones** (si las activas): un token del dispositivo para enviar recordatorios y novedades de la familia. Las notificaciones solo contienen un texto general, como «Nueva actualización de sueño», nunca nombres ni detalles. Base jurídica: contrato, a petición tuya.
 - **Suscripciones a Sleepy Plus:** Apple gestiona el pago. Recibimos de Apple y RevenueCat un ID de cliente seudonimizado, el producto, el estado y el periodo, para dar acceso a tu hogar. Nunca recibimos datos de tarjetas. Base jurídica: contrato; los registros contables se conservan porque lo exige la ley.
 - **Seguridad:** datos técnicos limitados para proteger las cuentas y las invitaciones. Base jurídica: interés legítimo.
-- **Monitorización de sonido** (opcional): el sonido se analiza en tu dispositivo mientras la monitorización está activa. Sleepy no graba, sube ni almacena audio. Solo se guardan, junto con el registro de sueño, la hora y el nivel de volumen de los sonidos detectados, que se eliminan a los 90 días. Base jurídica: consentimiento, igual que para el registro de cuidados.
+- **Monitorización de sonido** (opcional): el sonido se analiza en tu dispositivo mientras la monitorización está activa. Sleepy no graba, sube ni almacena audio, y la versión actual de la app no guarda eventos de sonido. La hora y el nivel de volumen de los sonidos que guardaron versiones anteriores de la app se conservan junto con el registro de sueño y se eliminan a los 90 días. Base jurídica: consentimiento, igual que para el registro de cuidados.
 
 No vendemos datos, no mostramos anuncios, no usamos herramientas de analítica ni de seguimiento, ni tomamos decisiones automatizadas con efectos jurídicos.
 

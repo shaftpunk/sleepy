@@ -740,6 +740,7 @@ const fr = {
     privacy: "Confidentialité",
     terms: "Conditions",
     support: "Avis et assistance",
+    helpGuide: "Aide et guide d’utilisation",
     pageTitle: "Réglages",
     pageDescription:
       "Choisissez votre bébé, gérez votre famille, les notifications et l’apparence de Sleepy sur cet appareil.",
