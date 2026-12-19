@@ -1,5 +1,7 @@
 # Sleepy launch report · 19 December 2026
 
+**Mandatory addendum — [Plus entitlement and paywall verification](plus-launch-gate.md).** Paid launch remains NO-GO. The addendum supersedes the original subscription implementation status, adds migration 20261219100000 after retention, and requires both compatibility and enforced verification before any activation. The candidate and test figures below describe the earlier baseline.
+
 **Public NO-GO. Paid NO-GO.** Local integration is ready for controlled verification. No production changes, Apple uploads, purchases, enforcement changes, retention runs or submissions were made. Lars Marius Strande owns the remaining release decisions for Strande Consulting, 833831682, larsmstrande@outlook.com.
 
 ## Candidate and recovery
