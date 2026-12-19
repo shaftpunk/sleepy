@@ -148,6 +148,14 @@ Run the two statements separately; the editor shows the last result.
 | Browser push services | Encrypted push payloads | Independent | Global | n/a | n/a | — |
 | Privacy mailbox | Requests, support | Processor | [EU provider to choose] | [pending] | [EU] | [date] |
 
+## 8. Restore drill (before public launch)
+
+1. **Prepare (read-only):** note the backup timestamp to restore and the production row counts per table (households, members, children, sleep, feeds, diapers, funding) at that time if possible; list deletions and erasures completed after it (audit tables).
+2. **Restore to a new project only** (Supabase dashboard → Database → Backups → restore to a new project; never restore over production). Keep it private: no app, web or webhook points to it; do not enable its cron jobs, or unschedule them immediately.
+3. **Verify:** the migration ledger matches production at that time; row counts are plausible; RLS policies and private schema revocations exist.
+4. **Replay:** apply deletions, member removals and erasures recorded after the backup time; confirm the deleted rows are gone and erased users cannot sign in.
+5. **Record** the timings (restore duration, total time to usable) and evidence in the release handover, then **delete the drill project**.
+
 ## Decision log
 
 | # | Decision | Date | Status |
@@ -159,4 +167,5 @@ Run the two statements separately; the editor shows the last result.
 | 5 | Existing children without a guardian statement (9 of 11): **option B**. One-time, non-blocking statement prompt for the household owner on next app open, using the same statement as for new children; no data locked or deleted. Implement only after the lawyer confirms the wording (briefing question 3); needs a new build and a web deploy, each approved separately. | 19 Dec 2026 | Decided; waits for legal review |
 | 6 | Rights handling: **owner is the sole operator** (no backup; owner accepts the absence risk against the one-month deadline). Identity: in-app requests come from the signed-in account; email requests are answered only at the account's registered address; no ID documents by default. Delivery: password-protected file via an expiring link (7 days), password by a separate channel, never as an attachment. Internal target 21 days. Before launch: one synthetic access and one synthetic erasure drill on the isolated project. The open erasure request of 19 Dec 12:59 UTC is the **owner's own test**; complete or withdraw it later. | 19 Dec 2026 | Decided; drill pending |
 | 7 | Processors: **option A**. Keep Supabase, Vercel and RevenueCat; owner accepts and saves each DPA and chooses an EU-hosted mailbox provider with a DPA (decision 1). Apple and browser push services are named in the notice (not processors under a Sleepy DPA). The lawyer confirms the US transfer basis (briefing question 5). Register: section 7. | 19 Dec 2026 | Decided; DPAs not yet accepted |
-| 8 | Backups: retention and restore drill | — | Next |
+| 8 | Backups: **option A**. Keep managed daily backups (about 7 days; the notice says "up to 7 days"); no PITR for now (revisit at launch). Restore drill before public launch: section 8. | 19 Dec 2026 | Decided; drill pending |
+| 9 | Breach and incident procedure | — | Next |
