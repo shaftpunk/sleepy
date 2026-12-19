@@ -3,6 +3,12 @@ import Foundation
 import Security
 import os
 
+// Isolated assets must never reuse a previous installation's production session.
+private let testHost: String? = {
+    guard let file = Bundle.main.url(forResource: "test-host", withExtension: "txt", subdirectory: "public") else { return nil }
+    return (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+}()
+
 // The widget does not link this file or have access to the app's Keychain.
 struct SleepWakeSession: Codable {
     let userId: UUID
@@ -12,6 +18,9 @@ struct SleepWakeSession: Codable {
     let anonKey: String
 
     var usable: Bool {
+        if Bundle.main.bundleIdentifier == "no.strandeconsulting.sleepy.test" {
+            guard let testHost, !testHost.isEmpty, url.host == testHost else { return false }
+        } else if testHost != nil { return false }
         guard expiresAt.isFinite, expiresAt > Date().timeIntervalSince1970,
               url.scheme == "https", url.host?.hasSuffix(".supabase.co") == true,
               url.port == nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
@@ -36,7 +45,7 @@ enum SleepWakeCredentials {
     static var requestRefresh: ((UUID, Bool) -> Void)?
     private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "no.strandeconsulting.sleepy.live-activity",
+        kSecAttrService as String: "no.strandeconsulting.sleepy.live-activity" + (testHost.map { "." + $0 } ?? ""),
         kSecAttrAccount as String: "supabase-access",
         kSecAttrSynchronizable as String: false
     ]

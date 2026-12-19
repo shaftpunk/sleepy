@@ -77,6 +77,7 @@ export async function createBabyForHousehold(
   householdId: string,
   babyName: string,
   birthDate: string | null,
+  statement: { adult: boolean; authority: string },
 ): Promise<Baby> {
   const { data, error } = await supabase.rpc(
     "create_baby_for_household",
@@ -84,6 +85,8 @@ export async function createBabyForHousehold(
       target_household_id: householdId,
       baby_name: babyName.trim(),
       baby_birth_date: birthDate || null,
+      adult_confirmed: statement.adult,
+      authority: statement.authority,
     },
   );
 
@@ -104,6 +107,7 @@ export async function createHouseholdWithBaby(
   householdName: string,
   babyName: string,
   birthDate: string | null,
+  statement: { adult: boolean; authority: string },
 ): Promise<{
   household_id: string;
   baby_id: string;
@@ -113,6 +117,8 @@ export async function createHouseholdWithBaby(
     {
       household_name: householdName.trim(),
       baby_name: babyName.trim(),
+      adult_confirmed: statement.adult,
+      authority: statement.authority,
       baby_birth_date:
         birthDate && birthDate.length > 0
           ? birthDate

@@ -6,6 +6,7 @@ export type NativeSoundLevel = {
   bufferCount: number; frameCount: number; sampleRate: number; channels: number; detected: boolean;
 };
 export type NativeSoundSession = { runId: string; userId: string; babyId: string; sleepId: string; threshold: number;
+  captureEvents: boolean;
   lease: { url: string; token: string; expiresAt: number } };
 export type NativeSoundStatus = {
   active: boolean; running: boolean; status: string; queueCount: number;

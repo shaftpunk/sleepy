@@ -126,14 +126,19 @@ public class SleepySoundMeterPlugin: CAPPlugin, CAPBridgedPlugin {
                   let expiresAt = lease["expiresAt"] as? Double, expiresAt > self.now() else { call.reject("Invalid monitoring session", "UNAVAILABLE"); return }
             guard self.session == nil else { call.reject("Monitoring already active", "START_FAILED"); return }
             guard UIApplication.shared.applicationState != .background else { call.reject("Start in foreground", "CANCELLED"); return }
-            guard let queue = self.eventQueue, queue.events.count < NativeSoundEventQueue.capacity - 1 else { call.reject("Sound event storage unavailable or full", "QUEUE_FULL"); return }
+            let captureEvents = call.getBool("captureEvents") == true
+            if captureEvents {
+                guard let queue = self.eventQueue, queue.events.count < NativeSoundEventQueue.capacity - 1 else { call.reject("Sound event storage unavailable or full", "QUEUE_FULL"); return }
+            }
             let context = SoundSession(runId: id, userId: user, babyId: baby, sleepId: sleep, threshold: threshold)
             self.session = context; self.stage = "starting"; self.lastSample = nil; self.stopReason = ""
             self.lease = (url, token, expiresAt); self.lastValidityCheck = 0; self.lastValiditySuccess = self.now()
             self.intent.begin()
             self.buffers = 0; self.visualPeak = 0; self.latestRms = 0
             self.lastRecoveryMs = 0
-            self.detector = NativeSoundDetector(threshold: threshold) { [weak self] observation in self?.enqueue(observation, context: context) }
+            self.detector = NativeSoundDetector(threshold: threshold) { [weak self] observation in
+                if captureEvents { self?.enqueue(observation, context: context) }
+            }
             self.startHealthChecks()
             let audio = AVAudioSession.sharedInstance()
             if audio.recordPermission == .granted { self.startEngine(call: call, id: id) }

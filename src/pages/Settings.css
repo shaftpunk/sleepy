@@ -232,6 +232,7 @@
 }
 .settings-index-row > :last-child { color: var(--settings-muted); font-size: 1.2rem; }
 .settings-inline-link { grid-template-columns: minmax(0, 1fr) auto; }
+.settings-legal-links { display: grid; gap: .5rem; margin-block: 1rem; }
 .settings-screen-header { display: flex; align-items: center; gap: 10px; }
 .settings-back {
   display: grid;

@@ -1,3 +1,4 @@
+import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../stores/appStore";
 import { getActiveSleep, type SleepRecord } from "../services/sleepService";
@@ -45,7 +46,7 @@ export default function SoundMonitoringSettings() {
       <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
       <span className="setting-title">{t("sound.title")}</span>
     </label>
-    <p className="muted">{t("sound.privacy")}</p>
+    <p className="muted">{t("sound.localOnly")}</p>
     <label className="sound-toggle">
       {t("sound.sensitivity")}
       <select className="settings-select" value={sensitivity} onChange={(event) => {
@@ -60,7 +61,7 @@ export default function SoundMonitoringSettings() {
     <p className="muted">{t(nativeSoundSupported() ? "sound.nativeLimitation" : "sound.limitation")}</p>
     <p className="muted">{t("sound.notAlarm")}</p>
     <SoundMonitorPanel sleep={activeSleep?.baby_id === babyId ? activeSleep : null} />
-    {failed && <div role="status"><p>{t("sound.saveError")}</p>
+    {SOUND_CLOUD_EVENTS && failed && <div role="status"><p>{t("sound.saveError")}</p>
       <button type="button" className="secondary-button" onClick={() => void retrySoundEvents()}>{t("sound.retrySave")}</button>
     </div>}
   </section>;

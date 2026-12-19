@@ -4,8 +4,6 @@ import { useTranslation } from "../i18n";
 import { sendFamilyMessage } from "../services/familyMessageService";
 import { useModalAccessibility } from "../hooks/useModalAccessibility";
 
-const MAX_MESSAGE_LENGTH = 200;
-
 type Props = {
   babyId: string;
   babyName: string;
@@ -18,7 +16,6 @@ export default function FamilyMessageModal({
   onClose,
 }: Props) {
   const { t } = useTranslation();
-  const [customMessage, setCustomMessage] = useState("");
   const [sending, setSending] = useState(false);
   const dialogRef = useModalAccessibility<HTMLElement>(onClose, !sending);
   const sendingRef = useRef(false);
@@ -26,20 +23,17 @@ export default function FamilyMessageModal({
     "sent" | "noRecipients" | "error" | null
   >(null);
 
-  async function send(message: string) {
-    const trimmed = message.trim();
-
-    if (!trimmed || sendingRef.current) return;
+  async function send() {
+    if (sendingRef.current) return;
 
     try {
       sendingRef.current = true;
       setSending(true);
       setResult(null);
 
-      const delivery = await sendFamilyMessage(babyId, trimmed);
+      const delivery = await sendFamilyMessage(babyId);
       setResult(delivery.sent > 0 ? "sent" : "noRecipients");
-    } catch (error) {
-      console.error("Could not send family message:", error);
+    } catch {
       setResult("error");
     } finally {
       sendingRef.current = false;
@@ -74,55 +68,10 @@ export default function FamilyMessageModal({
           </button>
         </div>
 
-        <div className="family-message-quick-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={sending}
-            onClick={() => void send(t("familyMessage.comeHome"))}
-          >
-            {t("familyMessage.comeHome")}
-          </button>
-
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={sending}
-            onClick={() => void send(t("familyMessage.onMyWay"))}
-          >
-            {t("familyMessage.onMyWay")}
-          </button>
-        </div>
-
-        <form
-          className="family-message-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(customMessage);
-          }}
-        >
-          <label className="form-field">
-            <span>{t("familyMessage.writeMessage")}</span>
-            <textarea
-              value={customMessage}
-              maxLength={MAX_MESSAGE_LENGTH}
-              disabled={sending}
-              placeholder={t("familyMessage.writeMessage")}
-              onChange={(event) => setCustomMessage(event.target.value)}
-            />
-          </label>
-
-          <div className="family-message-form-footer">
-            <span>{customMessage.length}/{MAX_MESSAGE_LENGTH}</span>
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={sending || !customMessage.trim()}
-            >
-              {sending ? t("familyMessage.sending") : t("familyMessage.send")}
-            </button>
-          </div>
-        </form>
+        <p>{t("familyMessage.genericNotice")}</p>
+        <button type="button" className="primary-button" disabled={sending} onClick={() => void send()}>
+          {sending ? t("familyMessage.sending") : t("familyMessage.sendAlert")}
+        </button>
 
         {result === "sent" && (
           <p className="settings-success" role="status">

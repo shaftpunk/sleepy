@@ -1,3 +1,4 @@
+import { privateNotification } from "../_shared/privateNotification.ts";
 import { endLiveActivities } from "./liveActivities.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
@@ -29,14 +30,7 @@ interface SleepEventPayload {
  * used in its own example. Structured as a small lookup so a future
  * per-user language column could plug in without reshaping the function.
  */
-export const TEXT: Record<
-  "started" | "ended",
-  (babyName: string) => { title: string; body: string }
-> = {
-  started: (babyName) => ({ title: `${babyName} sovnet 🌙`, body: "" }),
-  ended: (babyName) => ({ title: `${babyName} våknet ☀️`, body: "" }),
-};
-
+export 
 /*
  * True only when the caller presented the exact shared secret configured
  * for this deployment. Exported for testing; the deployment always has a
@@ -99,7 +93,7 @@ export default {
         event,
         actor_user_id: actorUserId,
       } = validated;
-      if (event === "ended") console.info("Live Activity webhook received", { sleepId, babyId });
+      if (event === "ended") console.info("Live Activity webhook received");
 
       const supabaseUrl = Deno.env.get("SUPABASE_URL");
       const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -127,7 +121,7 @@ export default {
       }
 
       if (!sleepRow || sleepRow.deleted_at || sleepRow.baby_id !== babyId) {
-        if (event === "ended") console.info("Live Activity end skipped: sleep missing, deleted, or wrong baby", { sleepId, babyId });
+        if (event === "ended") console.info("Live Activity end skipped: sleep missing, deleted, or wrong baby");
         return json({ sent: 0, reason: "Sleep session not found" });
       }
 
@@ -136,33 +130,21 @@ export default {
       }
 
       if (event === "ended" && sleepRow.endtime === null) {
-        console.info("Live Activity end skipped: sleep active", { sleepId, babyId });
+        console.info("Live Activity end skipped: sleep active");
         return json({ sent: 0, reason: "Session has no end time" });
       }
 
       if (event === "ended") {
         if (Deno.env.get("APNS_PRIVATE_KEY")) {
           activityDelivery = endLiveActivities(supabase, sleepId, babyId, sleepRow.endtime)
-            .catch(() => { console.error("Live Activity end dispatch failed", { sleepId, babyId }); });
+            .catch(() => { console.error("Live Activity end dispatch failed"); });
         } else {
-          console.warn("Live Activity end skipped: APNs key missing", { sleepId, babyId });
+          console.warn("Live Activity end skipped: APNs key missing");
         }
       }
 
       if (!vapidPublicKey || !vapidPrivateKey) throw new Error("Missing server configuration.");
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-
-      const { data: baby, error: babyError } = await supabase
-        .from("babies")
-        .select("id, name")
-        .eq("id", babyId)
-        .maybeSingle();
-
-      if (babyError) {
-        throw babyError;
-      }
-
-      const babyName = baby?.name ?? "Baby";
 
       /*
        * Recipients: every household member who can access this baby, has
@@ -239,20 +221,11 @@ export default {
         throw subscriptionError;
       }
 
-      const text = TEXT[event](babyName);
-
-      /*
-       * Tagging by sleep_id + event lets the browser's own notification
-       * stack de-duplicate/replace rather than stack up two bubbles if this
-       * ever got delivered more than once for the same transition.
-       */
+      const text = privateNotification("sleep");
       const payloadJson = JSON.stringify({
-        title: text.title,
-        body: text.body,
-        url: "/",
+        ...text,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        tag: `sleepy-sleep-${event}-${sleepId}`,
       });
 
       let sent = 0;
@@ -278,10 +251,7 @@ export default {
               : undefined;
 
           console.error("sleep-notify push failed:", {
-            subscriptionId: subscription.id,
-            userId: subscription.user_id,
             statusCode,
-            error,
           });
 
           if (statusCode === 404 || statusCode === 410) {
@@ -291,24 +261,16 @@ export default {
               .eq("id", subscription.id);
 
             if (deleteError) {
-              console.error(
-                "sleep-notify: could not remove expired subscription:",
-                subscription.id,
-                deleteError,
-              );
+              console.error("sleep-notify: could not remove expired subscription");
             }
           }
         }
       }
 
-      const native = await sendNativeNotifications(supabase, recipientIds, {
-        title: text.title, body: text.body, url: "/",
-      });
+      const native = await sendNativeNotifications(supabase, recipientIds, text);
       sent += native.sent;
 
       console.log("sleep-notify complete:", {
-        sleepId,
-        babyId,
         event,
         recipients: recipientIds.length,
         subscriptions: subscriptions?.length ?? 0,
@@ -320,12 +282,12 @@ export default {
         recipients: recipientIds.length,
         sent,
       });
-    } catch (error) {
-      console.error("sleep-notify failed:", error);
+    } catch {
+      console.error("sleep-notify failed");
 
       return json(
         {
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: "Sleep notification failed",
         },
         500,
       );

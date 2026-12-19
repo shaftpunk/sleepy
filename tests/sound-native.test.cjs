@@ -12,7 +12,7 @@ function load(file, imports, globals = {}) {
   vm.runInNewContext(output, { exports, require: name => imports[name], crypto: webcrypto, Date, Math, Number,
     console: { info() {} }, ...globals }); return exports;
 }
-function fixture({ failSave = false, writeGate, startGate, native = true, leaseFail = false } = {}) {
+function fixture({ failSave = false, writeGate, startGate, native = true, leaseFail = false, cloud = true } = {}) {
   const events = new Map(), queue = [], writes = [], acks = [];
   let authUser = 'A', now = 1700000000000, fail = failSave;
   const calls = { starts: 0, stops: 0 };
@@ -33,6 +33,7 @@ function fixture({ failSave = false, writeGate, startGate, native = true, leaseF
     './nativeSoundInput': { nativeSoundMeter: plugin },
     '../sound/detector': { THRESHOLDS: { low: .12, medium: .06, high: .025 } },
     '../sound/displayLevel': load('src/sound/displayLevel.ts', {}),
+    '../sound/cloudAvailability': { SOUND_CLOUD_EVENTS: cloud },
     '../lib/supabase': { supabase: { auth: { getUser: async () => ({ data: { user: authUser ? { id: authUser } : null }, error: null }) },
       functions: { invoke: async () => ({ data: leaseFail ? null : { url: 'https://example.supabase.co/functions/v1/sound-monitor-status', token: 'test-lease', expiresAt: now + 86400000 }, error: leaseFail ? {} : null }) },
       from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'sleep', baby_id: 'baby', endtime: calls.sleepEnded ? 'ended' : null }, error: null }) }) }) }) } },
@@ -51,6 +52,18 @@ function fixture({ failSave = false, writeGate, startGate, native = true, leaseF
   };
 }
 async function start(f) { await f.service.reconcileNativeSound('A', 'baby', true); await f.service.startNativeSound(f.options); }
+test('local mode starts detection without event capture and drains old metadata without upload', async () => {
+  const f = fixture({ cloud: false, failSave: true });
+  await start(f);
+  assert.equal(f.state().captureEvents, false);
+  f.level(.21);
+  assert.equal(f.service.nativeSoundSnapshot().running, true);
+  f.addEvent();
+  await f.service.synchronizeNativeSoundEvents();
+  assert.equal(f.writes.length, 0);
+  assert.equal(f.queue.length, 0);
+  assert.equal(f.service.nativeSoundSnapshot().syncFailed, false);
+});
 test('native start is explicit; raw detector threshold is unchanged and listeners are process scoped', async () => {
   const f = fixture(); await f.service.reconcileNativeSound('A', 'baby', true);
   assert.equal(f.calls.starts, 0); await f.service.startNativeSound(f.options);

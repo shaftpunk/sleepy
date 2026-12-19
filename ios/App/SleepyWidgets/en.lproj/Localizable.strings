@@ -1,4 +1,4 @@
-"baby_sleeping" = "%@ is sleeping";
+"sleep_session_active" = "Sleep session";
 "sleep_started" = "Started";
 "sleep_elapsed" = "Elapsed sleep time";
 "sleep_activity" = "Sleepy sleep activity";

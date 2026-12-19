@@ -3,6 +3,25 @@ import type { Translations } from "./types";
 // English — mirrors no.ts's shape exactly. `satisfies Translations` makes a
 // missing or extra key here a compile error.
 const en = {
+  privacyOperations: {
+    guardianTitle: "Authority to add a child",
+    adult: "I confirm I am an adult",
+    authority: "Authority for this child",
+    choose: "Choose",
+    guardian: "I have parental responsibility",
+    authorized: "A guardian authorized me to add this child",
+    requests: "Privacy requests",
+    requestHelp: "We will use your verified contact channel to confirm your request. Do not send identity documents or child records before we contact you.",
+    requestType: "Request type",
+    access: "Access my data",
+    correction: "Correct data",
+    portability: "Export portable data",
+    restriction: "Restrict processing",
+    objection: "Object to processing",
+    child_erasure: "Request removal of child data",
+    submit: "Send request",
+    received: "Request received. We will contact you to verify the scope.",
+  },
   settling: {
     minutes: "{{value}} min",
     denied: "Settling was not saved. Check your access to this child.",
@@ -76,6 +95,7 @@ const en = {
     question: "When did your baby wake up?", now: "Now", custom: "Minutes ago",
   },
   sound: {
+    localOnly: "Sound is detected on this device. The live meter is local and new events are not saved or sent. Sound detection does not send notifications.",
     title: "Sound monitoring", privacy: "Audio is analyzed on this device and is not recorded. Only timestamps and sound levels are stored.",
     sensitivity: "Sensitivity", low: "Low", medium: "Medium", high: "High",
     limitation: "Listens only on Home during active sleep. Monitoring stops on navigation, backgrounding or screen lock. Restart on Home.",
@@ -395,6 +415,8 @@ const en = {
   },
 
   familyMessage: {
+    sendAlert: "Send alert",
+    genericNotice: "Your family receives a generic notification that opens Family settings.",
     eyebrow: "Family",
     title: "Send message",
     description: "Send a short message to your family.",

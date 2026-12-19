@@ -197,7 +197,7 @@ private struct SleepIdentity: View {
         if context.isStale {
             Text("sleep_check_app").lineLimit(2)
         } else {
-            Text(String.localizedStringWithFormat(NSLocalizedString("baby_sleeping", comment: "Baby name followed by sleeping"), context.attributes.babyName))
+            Text(NSLocalizedString("sleep_session_active", comment: "Generic Live Activity sleep title"))
                 .lineLimit(2).minimumScaleFactor(0.85)
         }
     }

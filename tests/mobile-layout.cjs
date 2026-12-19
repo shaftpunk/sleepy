@@ -870,7 +870,7 @@ async function main() {
         assert.equal(await page.evaluate(()=>window.__signedOut),true);
         await visit('/settings/about');
         await page.waitForFunction(()=>document.querySelector('.settings-about')?.textContent.includes('14'));
-        assert.equal(await page.locator('.settings-about-content a').count(),0);
+        assert.equal(await page.locator('.settings-about-content .settings-legal-links a').count(),3);
         for (const section of [...sections,'notifications/sound']) {
           await visit('/settings/'+section);
           await page.reload();

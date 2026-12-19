@@ -1,3 +1,4 @@
+import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -23,8 +24,8 @@ function WebSoundMonitorPanel({ sleep, inline, showControls }: Props) {
   const { user } = useAuth();
   const babyId = useAppStore((state) => state.currentBabyId);
   const { enabled, sensitivity } = useSoundStore();
-  const failed = useSoundQueue((state) => state.failed);
-  const pending = useSoundQueue((state) => state.pending);
+  const failed = useSoundQueue((state) => SOUND_CLOUD_EVENTS && state.failed);
+  const pending = useSoundQueue((state) => SOUND_CLOUD_EVENTS ? state.pending : 0);
   const [state, setState] = useState<MonitorState & { owner?: string }>({ status: "off", level: 0 });
   const startRef = useRef<(() => void) | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -55,7 +56,7 @@ function WebSoundMonitorPanel({ sleep, inline, showControls }: Props) {
       starting = true;
       monitor?.stop("restart");
       monitor = new SoundMonitor(sensitivity, (event) => {
-        enqueueSoundEvent({ ...event, id: crypto.randomUUID(), sleep_id: sleepId,
+        if (SOUND_CLOUD_EVENTS) enqueueSoundEvent({ ...event, id: crypto.randomUUID(), sleep_id: sleepId,
           baby_id: babyId, created_by_user_id: userId, event_type: "sound" });
       }, (next) => { if (!disposed) setState({ ...next, owner }); });
       void monitor.start().finally(() => { starting = false; });
@@ -92,6 +93,6 @@ function WebSoundMonitorPanel({ sleep, inline, showControls }: Props) {
       <button type="button" className="secondary-button" onClick={() => void retrySoundEvents()}>{t("sound.retrySave")}</button>
     </div>}
     {pending > 0 && !failed && <small>{t("sound.saving")}</small>}
-    <small>{t("sound.privacy")}</small>
+    <small>{t("sound.localOnly")}</small>
   </aside></Container>;
 }

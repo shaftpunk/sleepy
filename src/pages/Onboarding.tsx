@@ -1,3 +1,4 @@
+import { GuardianAuthority, type GuardianStatement } from "../components/GuardianAuthority";
 import {
   useState,
   type FormEvent,
@@ -29,6 +30,7 @@ export default function Onboarding({
 }: OnboardingProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const [guardian, setGuardian] = useState<GuardianStatement>({ adult: false, authority: "" });
 
   const [
     mode,
@@ -75,6 +77,7 @@ export default function Onboarding({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+    if (!guardian.adult || !guardian.authority) return;
 
     setLoading(true);
     setErrorMessage(null);
@@ -84,6 +87,7 @@ export default function Onboarding({
         householdName,
         babyName,
         birthDate || null,
+        guardian,
       );
 
       await onComplete();
@@ -252,6 +256,7 @@ export default function Onboarding({
             )}
 
 
+            <GuardianAuthority value={guardian} onChange={setGuardian} />
             <button
               type="submit"
               className="primary-button auth-submit"

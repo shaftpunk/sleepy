@@ -12,6 +12,7 @@ import { REVENUECAT, type PurchaseContext } from "../purchases/revenueCatModel";
 import { getRevenueCatOffering, purchaseRevenueCatPackage, reconcileRevenueCatState,
   refreshRevenueCatState, restoreRevenueCatPurchases, revenueCatAvailable } from "../services/revenueCatService";
 import SleepyPlusTestPanel from "./SleepyPlusTestPanel";
+import { LegalLinks } from "./LegalLinks";
 
 const internalBuild = import.meta.env.VITE_ENABLE_PURCHASE_TEST_PANEL === "true";
 
@@ -43,6 +44,7 @@ export default function SleepyPlusSettings() {
         userId={user.id} context={context} canUpgrade={canUpgrade} isPlus={verified && entitlements.isPlus} />
         : !native && <p className="muted">{t("purchases.unavailable")}</p>}
       {!context && !household.loading && <Link to="/settings/family" className="settings-text-link">{t("settings.familyTitle")}</Link>}
+      <LegalLinks policyOnly />
     </section>
     {internalBuild && native && <details onToggle={event => setShowInternal(event.currentTarget.open)}>
       <summary>{t("settings.internalPurchases")}</summary>

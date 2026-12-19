@@ -1,3 +1,4 @@
+import { privateNotification } from "../_shared/privateNotification.ts";
 import { reminderAuthorized, allowedPushEndpoint } from "../_shared/reminderAuth.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
@@ -207,42 +208,10 @@ export default {
           continue;
         }
 
-        const hours = Math.floor(
-          elapsedMinutes / 60,
-        );
-
-        const minutes = Math.floor(
-          elapsedMinutes % 60,
-        );
-
-        const elapsedText =
-          hours > 0
-            ? `${hours}h ${minutes}m`
-            : `${minutes}m`;
-
-        /*
-         * baby_id is used in the tag so that
-         * reminders for different babies
-         * remain separate.
-         */
+        const notice = privateNotification("feeding");
         const payload = JSON.stringify({
-          title: "Feeding reminder 🍼",
-
-          body:
-            `It has been ${elapsedText} since the last feeding.`,
-
-          url: "/",
-
-          icon:
-            "/icons/icon-192.png",
-
-          badge:
-            "/icons/icon-192.png",
-
-          tag:
-            `sleepy-feeding-${setting.baby_id}`,
+          ...notice, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
         });
-
         let sentForSetting = 0;
 
         for (
@@ -311,9 +280,7 @@ export default {
          * Only mark the feeding as notified
          * if at least one push was successfully sent.
          */
-        const native = await sendNativeNotifications(supabase, [setting.user_id], {
-          title: "Feeding reminder", body: `It has been ${elapsedText} since the last feeding.`, url: "/",
-        });
+        const native = await sendNativeNotifications(supabase, [setting.user_id], notice);
         sentForSetting += native.sent;
         notificationsSent += native.sent;
         if (sentForSetting > 0) {
