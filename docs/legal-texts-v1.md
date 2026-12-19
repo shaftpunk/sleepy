@@ -6,7 +6,7 @@ Company details filled 19 December 2026: Strande Consulting, Ringgata 263B, 2316
 
 ## Privacy policy · English
 
-**Sleepy privacy policy** · Version 1.0 · Effective 19 December 2026
+**Sleepy privacy policy** · Version 1.1 · Effective 19 December 2026
 
 **Who is responsible.** Strande Consulting (organisation number 833 831 682), Ringgata 263B, 2316 Hamar, Norway, is the controller for Sleepy. Contact: sleepyapp@outlook.com.
 
@@ -17,7 +17,7 @@ Company details filled 19 December 2026: Strande Consulting, Ringgata 263B, 2316
 - **Notifications** (if you turn them on): a device token to send reminders and family updates. Notifications contain only general text such as "New sleep update", never names or details. Legal basis: contract, at your request.
 - **Sleepy Plus subscriptions:** Apple handles payment. We receive a pseudonymous customer ID, product, status and period from Apple and RevenueCat to give your household access. We never receive card details. Legal basis: contract; accounting records are kept because the law requires it.
 - **Security:** limited technical data to protect accounts and invitations. Legal basis: legitimate interest.
-- **Sound monitoring** (optional): sound is analysed on your device while monitoring runs. Sleepy does not record, upload or store audio. Only the time and loudness level of detected sounds are saved with the sleep entry, and deleted after 90 days. Legal basis: consent, as for the care log.
+- **Sound monitoring** (optional): sound is analysed on your device while monitoring runs. Sleepy does not record, upload or store audio, and the current app does not save sound events. The time and loudness level of sounds saved by earlier versions of the app are kept with the sleep entry and deleted after 90 days. Legal basis: consent, as for the care log.
 
 We do not sell data, show ads, use analytics or tracking tools, or make automated decisions with legal effects.
 
@@ -35,7 +35,7 @@ We do not sell data, show ads, use analytics or tracking tools, or make automate
 
 ## Personvernerklæring · Norsk
 
-**Personvernerklæring for Sleepy** · Versjon 1.0 · Gjelder fra 19. desember 2026
+**Personvernerklæring for Sleepy** · Versjon 1.1 · Gjelder fra 19. desember 2026
 
 **Hvem som er ansvarlig.** Strande Consulting (organisasjonsnummer 833 831 682), Ringgata 263B, 2316 Hamar, Norge, er behandlingsansvarlig for Sleepy. Kontakt: sleepyapp@outlook.com.
 
@@ -46,7 +46,7 @@ We do not sell data, show ads, use analytics or tracking tools, or make automate
 - **Varsler** (hvis du slår dem på): en enhetsnøkkel for å sende påminnelser og familievarsler. Varslene inneholder bare generell tekst som «Ny søvnoppdatering», aldri navn eller detaljer. Behandlingsgrunnlag: avtale, etter ønske fra deg.
 - **Sleepy Plus-abonnement:** Apple håndterer betalingen. Vi mottar en pseudonym kunde-ID, produkt, status og periode fra Apple og RevenueCat for å gi husstanden tilgang. Vi får aldri kortopplysninger. Behandlingsgrunnlag: avtale; regnskapsopplysninger oppbevares fordi loven krever det.
 - **Sikkerhet:** begrensede tekniske opplysninger for å beskytte kontoer og invitasjoner. Behandlingsgrunnlag: berettiget interesse.
-- **Lydmåling** (valgfritt): lyden analyseres på enheten mens målingen pågår. Sleepy tar ikke opp, laster ikke opp og lagrer ikke lyd. Bare tidspunkt og lydnivå for registrerte lyder lagres sammen med søvnøkten, og slettes etter 90 dager. Behandlingsgrunnlag: samtykke, som for barnets logg.
+- **Lydmåling** (valgfritt): lyden analyseres på enheten mens målingen pågår. Sleepy tar ikke opp, laster ikke opp og lagrer ikke lyd, og den nåværende appen lagrer ikke lydhendelser. Tidspunkt og lydnivå for lyder som tidligere versjoner av appen lagret, ligger sammen med søvnøkten og slettes etter 90 dager. Behandlingsgrunnlag: samtykke, som for barnets logg.
 
 Vi selger ikke opplysninger, viser ikke reklame, bruker ikke analyse- eller sporingsverktøy og tar ikke automatiserte avgjørelser med rettsvirkning.
 
