@@ -40,6 +40,22 @@ The build-number step is read-only. It now also prints the numeric App Store Con
 
 Not done (needs operator credentials): authenticated synthetic-account checks against the isolated backend (`scripts/check-isolated.mjs` needs the SLEEPY_PASSWORD_* test passwords). Docker Desktop's engine would not start, so no schema dump was taken.
 
+## Rollout attempt 19 December 2026: STOPPED at the backup gate
+
+The owner authorised the 4 migrations, the dependent functions, a main push and internal TestFlight, conditional on verified recovery protection. Nothing in production was changed.
+
+- **Failed gate:** `npx supabase backups list --project-ref zebrmlignzctngbxijql` returns `backups: null`, `pitr_enabled: false` (region eu-west-1). No restorable provider backup exists. The organisation's data rules do not allow the agent to dump real family data to a local disk. Docker is also unavailable.
+- **Compatibility:** 20261218120000 moves the 3-argument `create_household_with_baby` and `create_baby_for_household` to private and revokes direct `babies` insert. The live web (e7d02b9) and installed iOS builds call the 3-argument RPCs. After migration they cannot create a household or child until updated. Reads, logging and existing access are unaffected. The new web must deploy in the same window, and TestFlight users must update. All other changes are additive. Retention deletes exist only inside functions that the migrations do not run.
+- **Synthetic checks:** no `SLEEPY_PASSWORD_*` values are stored locally (checked by name only). Supply them in the shell environment to run `scripts/check-isolated.mjs`.
+- **Disabled controls confirmed:** `ENTITLEMENT_ENFORCEMENT_ENABLED = false`, plus_gate seeded false, minimums default 0, no retention cron in any migration.
+- TestFlight is held: the candidate calls the new 5-argument RPCs, so it would fail onboarding against the unmigrated production backend.
+
+**To unblock (owner, one of):**
+1. **Recommended:** in the Supabase Dashboard for project zebrmlignzctngbxijql, move to a paid plan with daily backups (optionally the PITR add-on). Wait until `npx supabase backups list --project-ref zebrmlignzctngbxijql` shows a completed backup. Prove restorability with Dashboard → Database → Backups → "Restore to a new project" into a temporary project, check row counts there, then delete that project.
+2. Or, with Docker running, take a logical backup yourself into an encrypted folder outside the repo, from a clean export linked to production: `npx supabase db dump --linked --role-only -f roles.sql`, `npx supabase db dump --linked -f schema.sql`, `npx supabase db dump --linked --data-only --use-copy -f data.sql`. Test the restore into a local `npx supabase start` stack, never the isolated test project.
+
+Then tell the agent the gate is satisfied. The rollout below runs unchanged in one window: migrations → functions → main push → TestFlight.
+
 ## Production migration rollout (only after rollout approval)
 
 From a clean `git archive <candidate>` export linked to zebrmlignzctngbxijql (never the primary folder, which holds the untracked admin traffic migration):
