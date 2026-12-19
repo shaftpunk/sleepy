@@ -2,7 +2,35 @@
 
 Read this file first. It supersedes the status lines in the [launch report](launch-report.md), [Plus gate](plus-launch-gate.md) and [iPhone verification](iphone-release-verification.md). Those files remain the detailed procedures. **Public launch: NO-GO. Paid launch: NO-GO.**
 
-## Current state (19 December 2026, about 14:10 UTC)
+## Build 53 release (19 December 2026, from 15:53 UTC)
+
+Approved commits: 839dcf9 (implementation) and 632016d (evidence and docs). origin/main = **632016d**. This approval covers technical deployment and internal TestFlight only.
+
+- **Pre-checks.**
+  - The newest backup was COMPLETED at 12:19 UTC on 19 Dec (9 daily backups, PITR off; no restore test). The linked project ref is zebrmlignzctngbxijql.
+  - The clean `git archive 632016d` export has 26 migrations and no admin traffic migration. `migration list` showed exactly 20261221100000 pending, and the dry run listed only that file.
+  - The build 52 entitlement parser (87a286d) accepts the new response with `sandbox_test` for both tiers.
+- **Incident before deployment.** At 15:53 UTC `private.plus_gate.enabled` was **true**, meaning global enforcement covered all 8 households. It was false at 13:51 UTC after the build 52 release. This release did not make that change, and the table has no record of who did or when.
+  - With the owner's decision, it was reset at 16:03:53 UTC (`update private.plus_gate set enabled=false where singleton`). Afterwards 0 households were enforced, and funding was unchanged (digest identical before and after).
+  - **Owner action:** find out who or what enabled it.
+- **Database.** 20261221100000 applied; the ledger shows **26 applied, 0 pending, 0 remote-only**. Verified afterwards:
+  - The gate is false, with 0 overrides, 0 enforced households and **0 sandbox approvals**.
+  - 0 grants; 2 funding rows, 0 production, with the digest unchanged. 8 households and 13 members, unchanged by the release. Compatibility is min_ios 0, min_web 0.
+  - The allowlist has RLS on, and anon, authenticated and service_role have no privileges on it. Authenticated cannot execute `sandbox_test_until` or `revenuecat_conflict_event`; service_role can execute the conflict function. The audit trigger is present.
+  - Audit writes were proven in the isolated rehearsal. **No approval was written in production, not even in a rolled-back transaction.**
+- **Edge Functions** (deployed from the 632016d export with `--no-verify-jwt`, as before):
+  - revenuecat-webhook v9→v10, subscription-reconcile v11→v12, subscription-maintenance v9→v10. All are ACTIVE with verify_jwt false, as before; each handler verifies its own credential.
+  - Probes: without a token or with an invalid bearer, all three returned **401**. The reconcile CORS preflight returned 200.
+  - Ownership protection is unchanged (`revenuecat.ts` is identical, and the SQL ownership check is identical). The build 52 client's calls are unchanged: the response only gains the `subscriptionState` it already parses.
+- **TRANSFER events.** The 12:49 UTC sandbox TRANSFER was already marked processed at 15:00 UTC by the old code on its 6th attempt. The 14:37 UTC event (6 attempts, `failed`) was due at the 17:00 UTC maintenance run, the first under the new code: see *TRANSFER follow-up* below.
+- **Web:** main pushed 87a286d..632016d. Vercel Production deployment 8689888840 succeeded: https://sleepy-3vecun32v-everntyrskogen.vercel.app. The alias https://sleepy-vert-ten.vercel.app returns 200. The bundle contains the build 53 strings and the production project ref, and does not contain the test project.
+- **iOS:** [run 50508865036](https://github.com/shaftpunk/sleepy/actions/runs/50508865036) on main 632016d.
+  - Archive and IPA **build 53**, bundle no.strandeconsulting.sleepy plus .widgets, team D4C5KHQKM4.
+  - The production backend was verified in the signed IPA. Native tests passed (LiveActivityCore 13/13 plus the policy suites).
+  - Upload delivery 6906c906-c50d-42b9-9377-1ab78e7a447e. Apple processing **VALID**. Internal and external state **MISSING_EXPORT_COMPLIANCE**.
+- **Not done (as instructed):** no sandbox approval or household override was created. Global enforcement is off. Mandatory updates, retention purges and the research pilot are untouched. There was no public review submission, and no verified purchase record was modified.
+
+## Build 52 state (superseded; 19 December 2026, about 14:10 UTC)
 
 - Workspace C:\Users\larsm\sleepy, branch main. origin/main = **87a286d** (released; code candidate b0ac567 plus a docs commit). Untracked admin traffic, design kits, experiments, the bundle, the stray `on` file and supabase/.temp drift are unrelated. Never stage them.
 - **Production database** (zebrmlignzctngbxijql). The newest backup before the change was COMPLETED at 12:19 UTC on 19 Dec (9 daily backups, PITR off). **No restore test has been performed.**
@@ -128,44 +156,114 @@ The Apple sandbox purchase completed and RevenueCat delivered it at 14:37 UTC as
   - The inbox accepts `conflict`. Neither service_role nor authenticated can read the allowlist, and RLS is on. Only service_role can execute `revenuecat_conflict_event`.
   - No rows persisted.
 
-### Deployment order (requires approval)
+### Deployment order (completed 19 Dec, see Build 53 release)
 1. Migration `20261221100000` from a clean export (dry run shows only it). It must come first, because the new Edge code calls `revenuecat_conflict_event`.
 2. Edge Functions `revenuecat-webhook`, `subscription-reconcile` and `subscription-maintenance` (they share `_shared`). Use the existing verify_jwt settings.
 3. Push main (web), then ios-release with upload (build 53).
 
 Build 52 and the current web ignore `sandbox_test`. In an approved test household they would show "Sleepy Plus er aktivt", so test with build 53.
 
-### SQL Editor: enable sandbox purchase testing for one dedicated test household
-Use only a synthetic household with no real purchases. Replace `<HID>`. Use a **new sandbox Apple tester** for each Sleepy test account: App Store Connect → Users and Access → Sandbox → Test Accounts. Alternatively, clear the tester's purchase history. Otherwise you get the ownership conflict above.
+### Physical purchase testing: Supabase SQL Editor (production), step by step
+Every household reference is **`public.households.id`**. Both `private.plus_enforcement_overrides.household_id` and `private.sandbox_test_households.household_id` have a foreign key to it. Earlier manual attempts failed because a user id or baby id was used instead.
 
+Use a dedicated test account whose household has no real family data and no purchases. Before testing, create a **new sandbox Apple tester**: App Store Connect → Users and Access → Sandbox → Test Accounts. Sign into it on the iPhone (Settings → App Store → Sandbox Account). The old tester still owns a subscription bought by another Sleepy account and will produce the ownership conflict.
+
+Replace `<TEST_EMAIL>` and `<HOUSEHOLD_ID>`. Run each block on its own (the SQL Editor shows the last result).
+
+**Step 1: find the household id from the test user's email (read-only).**
 ```sql
-begin;
-insert into private.plus_enforcement_overrides(household_id, reason, expires_at)
-values ('<HID>', 'Build 53 sandbox purchase acceptance', now() + interval '2 days')
-on conflict (household_id) do update set reason = excluded.reason, expires_at = excluded.expires_at;
-insert into private.sandbox_test_households(household_id, reason, approval_reference, expires_at)
-values ('<HID>', 'TestFlight sandbox Free-to-Plus acceptance', 'release-53-acceptance', now() + interval '2 days');
-commit;
--- Check (read-only): access window and evidence
-select private.sandbox_test_until('<HID>') as sandbox_access_until, private.plus_enforced('<HID>') as enforced;
-select environment, status, verified_access_until from private.entitlement_funding_sources where funded_household_id = '<HID>';
+select h.id as household_id, h.name, m.role, h.created_at,
+       (select count(*) from public.household_members x where x.household_id = h.id) as members,
+       exists (select 1 from private.entitlement_funding_sources f where f.funded_household_id = h.id and f.environment = 'production') as has_production_purchase
+from auth.users u
+join public.household_members m on m.user_id = u.id
+join public.households h on h.id = m.household_id
+where lower(u.email) = lower('<TEST_EMAIL>');
+```
+Choose the row for the test household (`has_production_purchase` must be false). If no row is returned, the email has no household yet: finish onboarding in the app first.
+
+**Step 2: enable household enforcement and sandbox approval (one block, 2 days; refuses wrong ids, non-members and households with production purchases or grants).**
+```sql
+-- Enable sandbox purchase testing for ONE dedicated test household (2 days).
+do $$
+declare
+  v_email text := '<TEST_EMAIL>';          -- the test user's Sleepy sign-in email
+  v_household uuid := '<HOUSEHOLD_ID>';    -- household_id from step 1 (public.households.id)
+  v_reference text := 'release-53-acceptance';
+  v_until timestamptz := now() + interval '2 days';
+begin
+  if not exists (select 1 from public.households where id = v_household) then
+    raise exception 'Household % does not exist in public.households (do not use a baby or user id)', v_household;
+  end if;
+  if not exists (select 1 from public.household_members m join auth.users u on u.id = m.user_id
+                 where m.household_id = v_household and lower(u.email) = lower(v_email)) then
+    raise exception 'The test user is not a member of household %', v_household;
+  end if;
+  if exists (select 1 from private.entitlement_funding_sources where funded_household_id = v_household and environment = 'production')
+     or exists (select 1 from private.household_access_grants where household_id = v_household) then
+    raise exception 'Household % has production purchases or grants; use a dedicated test household', v_household;
+  end if;
+  insert into private.plus_enforcement_overrides(household_id, reason, expires_at)
+  values (v_household, 'Build 53 sandbox purchase acceptance', v_until)
+  on conflict (household_id) do update set reason = excluded.reason, expires_at = excluded.expires_at;
+  insert into private.sandbox_test_households(household_id, reason, approval_reference, expires_at)
+  values (v_household, 'TestFlight sandbox Free-to-Plus acceptance', v_reference, v_until)
+  on conflict (household_id) do update set reason = excluded.reason, approval_reference = excluded.approval_reference, expires_at = excluded.expires_at;
+  raise notice 'Sandbox testing enabled for % until %', v_household, v_until;
+end $$;
 ```
 
-### SQL Editor: disable it (immediate; the app follows on its next refresh, at most 5 minutes)
+**Step 3: verify both settings (read-only).**
 ```sql
-begin;
-delete from private.sandbox_test_households where household_id = '<HID>';
-delete from private.plus_enforcement_overrides where household_id = '<HID>';
-commit;
-select action, created_at from private.revenuecat_audit where action like 'sandbox_test_%' order by created_at desc limit 10;
+select s.household_id, s.reason, s.approval_reference, s.expires_at as approval_expires,
+       o.expires_at as enforcement_expires, private.plus_enforced(s.household_id) as enforced,
+       private.sandbox_test_until(s.household_id) as sandbox_access_window_until
+from private.sandbox_test_households s
+left join private.plus_enforcement_overrides o using (household_id)
+where s.household_id = '<HOUSEHOLD_ID>';
 ```
+Expect `enforced = true` and a non-null window. In the app, pull to refresh or reopen: the household is now **Free** (enforced) until a purchase is verified.
 
-Never edit `private.entitlement_funding_sources`, chains or intents. Expiry needs no action: access stops at `expires_at`. To review webhook conflicts: `select event_type, environment, status, attempts, received_at from private.revenuecat_webhook_inbox where status in ('conflict','failed') order by received_at desc;`
+**Step 4: after the TestFlight purchase, check the sandbox evidence and the entitlement (read-only).**
+```sql
+select environment, status, subscription_status, auto_renewal_status, product_id,
+       verified_access_until, provenance->>'verification' as verification, updated_at
+from private.entitlement_funding_sources
+where funded_household_id = '<HOUSEHOLD_ID>'
+order by updated_at desc;
+```
+Expect `environment = sandbox`, `status = active` and `verification = revenuecat-v2+apple-server`. If it is empty, check the intent with `select status, created_at, consumed_at from private.revenuecat_purchase_intents where household_id = '<HOUSEHOLD_ID>' order by created_at desc limit 5;` A `pending` intent plus a `conflict` inbox event means the Apple tester belongs to another account.
+```sql
+-- What the test user's app receives for the household (read-only).
+select set_config('request.jwt.claims',
+  json_build_object('sub', (select id from auth.users where lower(email) = lower('<TEST_EMAIL>')), 'role', 'authenticated')::text, false);
+select r->>'tier' as tier, r->>'sandbox_test' as sandbox_test, r->>'enforced' as enforced,
+       r->>'valid_until' as valid_until, r->>'recheck_at' as recheck_at,
+       private.plus_available('<HOUSEHOLD_ID>') as server_plus_features
+from (select public.resolve_household_entitlements('<HOUSEHOLD_ID>') as r) x;
+```
+Expect `tier = plus`, `sandbox_test = true`, `enforced = true` and `server_plus_features = true`, with `valid_until` no later than the approval expiry.
+
+**Step 5: remove the sandbox approval and the enforcement override (the app returns to its previous state on the next refresh, at most 5 minutes).**
+```sql
+delete from private.sandbox_test_households where household_id = '<HOUSEHOLD_ID>';
+delete from private.plus_enforcement_overrides where household_id = '<HOUSEHOLD_ID>';
+select action, created_at from private.revenuecat_audit
+where action like 'sandbox_test_%' and '<HOUSEHOLD_ID>' in (from_household_id, to_household_id)
+order by created_at desc limit 10;
+```
+Expect a `sandbox_test_disabled` row. To also re-check: `select count(*) from private.sandbox_test_households;` should be 0.
+
+Never edit `private.entitlement_funding_sources`, chains or intents. Expiry needs no action, because access stops at `expires_at`. To review webhook conflicts: `select event_type, environment, status, attempts, received_at from private.revenuecat_webhook_inbox where status in ('conflict','failed') order by received_at desc;`
+
+Both scripts were rehearsed on the isolated project (rolled back; 0 rows remain). A wrong id fails with "does not exist in public.households".
 
 ## Owner actions in order
 
-1. **Export compliance for build 52** (and build 51 if still open): App Store Connect → Sleepy → TestFlight → build 1.0 (52) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.
-2. **Internal TestFlight:** TestFlight → Internal Testing → the existing internal group → add build 52, unless the group distributes automatically. No external groups. Then delete the temporary branch rc/b0ac567.
+0. **Investigate the global gate change.** `private.plus_gate.enabled` was found true at 15:53 UTC on 19 Dec and reset at 16:03:53 UTC. Find out who ran it; only the owner should switch it, and only with approval.
+1. **Export compliance for build 53** (and builds 52 and 51 if still open): App Store Connect → Sleepy → TestFlight → build 1.0 (53) → Provide Export Compliance Information. Encryption in the app is HTTPS/TLS, Sign in with Apple and Apple CryptoKit, all provided by Apple's operating system, with no bundled non-OS cryptography. On that basis the expected answer is: uses encryption → **"None of the algorithms mentioned above"** → exempt, no documents. Confirm it is accurate before saving. Later builds can skip the question with `ITSAppUsesNonExemptEncryption = false` in Info.plist.
+2. **Internal TestFlight:** TestFlight → Internal Testing → the existing internal group → add build 53, unless the group distributes automatically. No external groups. Delete the temporary branch rc/b0ac567 if it still exists.
+2a. **Sandbox purchase acceptance:** follow *Physical purchase testing* (steps 1–5) with a new sandbox Apple tester, then the build 53 items in the checklist. Remove the approval afterwards.
 3. **Production check on device:** sign in to your existing account. Confirm households, children and history are intact and log a sleep. Test adding a child (guardian statement) only in a synthetic household.
 4. **Physical acceptance:** follow [iphone-release-verification.md](iphone-release-verification.md) in this order: login → Free tracking → household and guardian authority → privacy request and JSON export → notifications and lock-screen privacy → Apple revocation with a dedicated synthetic Apple ID (production stops at request receipt) → sound monitoring → widget, Live Activity and Dynamic Island → StoreKit sandbox monthly and annual, cancel and restore → household entitlement sharing and member removal → expiry, refund and revocation → sandbox isolation (no production Plus from sandbox). Run enforced Free/Plus tests only on the isolated TEST build and backend. Never enable plus_gate in production for testing. No real purchases.
 5. Optional: a restore-to-new-project drill to close the recovery evidence gap, and SLEEPY_PASSWORD_* values to run `scripts/check-isolated.mjs`.
