@@ -913,9 +913,9 @@ const sv = {
     createDescription: "Lägg upp din familj och ditt första barn.",
     createFamilyButton: "Skapa familj",
     familyNameLabel: "Familjenamn",
-    familyNamePlaceholder: "Familjen Strande",
+    familyNamePlaceholder: "Vår familj",
     babyNameLabel: "Barnets namn",
-    babyNamePlaceholder: "Amalie",
+    babyNamePlaceholder: "Emma",
     dateOfBirthLabel: "Födelsedatum",
   },
 

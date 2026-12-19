@@ -915,7 +915,7 @@ const da = {
     familyNameLabel: "Familiens navn",
     familyNamePlaceholder: "Familien Jensen",
     babyNameLabel: "Barnets navn",
-    babyNamePlaceholder: "Amalie",
+    babyNamePlaceholder: "Emma",
     dateOfBirthLabel: "Fødselsdato",
   },
 

@@ -912,9 +912,9 @@ const no = {
     createDescription: "Sett opp familien din og første baby.",
     createFamilyButton: "Opprett familie",
     familyNameLabel: "Familienavn",
-    familyNamePlaceholder: "Strande-familien",
+    familyNamePlaceholder: "Familien vår",
     babyNameLabel: "Babyens navn",
-    babyNamePlaceholder: "Amalie",
+    babyNamePlaceholder: "Emma",
     dateOfBirthLabel: "Fødselsdato",
   },
 

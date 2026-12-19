@@ -913,9 +913,9 @@ const de = {
     createDescription: "Richte deine Familie und dein erstes Baby ein.",
     createFamilyButton: "Familie erstellen",
     familyNameLabel: "Familienname",
-    familyNamePlaceholder: "Familie Strande",
+    familyNamePlaceholder: "Unsere Familie",
     babyNameLabel: "Name des Babys",
-    babyNamePlaceholder: "Amalie",
+    babyNamePlaceholder: "Emma",
     dateOfBirthLabel: "Geburtsdatum",
   },
 

@@ -913,9 +913,9 @@ const fi = {
     createDescription: "Luo perheesi ja ensimmäinen vauvasi.",
     createFamilyButton: "Luo perhe",
     familyNameLabel: "Perheen nimi",
-    familyNamePlaceholder: "Perhe Strande",
+    familyNamePlaceholder: "Perheemme",
     babyNameLabel: "Vauvan nimi",
-    babyNamePlaceholder: "Amalie",
+    babyNamePlaceholder: "Emma",
     dateOfBirthLabel: "Syntymäaika",
   },
 
