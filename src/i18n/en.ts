@@ -740,6 +740,7 @@ const en = {
     privacy: "Privacy",
     terms: "Terms",
     support: "Feedback & support",
+    helpGuide: "Help & User Guide",
     pageTitle: "Settings",
     pageDescription:
       "Choose your baby, manage your family, notifications and how Sleepy should look on this device.",

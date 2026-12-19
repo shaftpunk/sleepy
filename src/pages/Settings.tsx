@@ -62,7 +62,7 @@ export default function Settings({ section }: { section?: Section }) {
         </Link>
       </li>)}
     </ul>
-    <LegalLinks />
+    <LegalLinks guide />
     <LiveActivityDiagnostics />
   </main>;
   if (section === "sound") return <SettingsScreen title={t("sound.title")} back="/settings/notifications">

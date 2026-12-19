@@ -739,6 +739,7 @@ const no = {
     privacy: "Personvern",
     terms: "Vilkår",
     support: "Tilbakemelding og hjelp",
+    helpGuide: "Hjelp og brukerveiledning",
     pageTitle: "Innstillinger",
     pageDescription:
       "Velg baby, administrer familien din, varsler og hvordan Sleepy skal se ut på denne enheten.",

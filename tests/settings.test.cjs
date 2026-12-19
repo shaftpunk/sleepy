@@ -16,6 +16,7 @@ function load(file, globals = {}, imports = {}) {
     exports, __env: {}, URL, ...globals,
     require(name) {
       if (name === '../lib/httpsDestination') return load('src/lib/httpsDestination.ts');
+      if (name === '../lib/helpGuide') return load('src/lib/helpGuide.ts');
       if (name in imports) return imports[name];
       if (name === 'react' || name === 'react/jsx-runtime') return require(name);
       if (name.endsWith('.css')) return {};
@@ -59,7 +60,7 @@ test('account erasure works without a baby, requires confirmation, retries safel
 });
 const link = { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
 
-test('Settings index has six app sections and three public links without inline controls or diagnostics', () => {
+test('Settings index has six app sections, the help guide and three public links without inline controls or diagnostics', () => {
   const legal = load('src/components/LegalLinks.tsx', {}, {
     '../i18n': translate,
     '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
@@ -67,7 +68,7 @@ test('Settings index has six app sections and three public links without inline 
   const Settings = load('src/pages/Settings.tsx', {}, { '../i18n':translate, 'react-router-dom':link, '../components/LegalLinks':legal, '../components/LiveActivityDiagnostics':{__esModule:true,default:()=>null} }).default;
   const html = renderToStaticMarkup(React.createElement(Settings));
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
-    ['family','notifications','appearance','plus','account','about','/privacy#en','/terms#en','/support#en']);
+    ['family','notifications','appearance','plus','account','about','/guide/','/privacy#en','/terms#en','/support#en']);
   assert.doesNotMatch(html, /RevenueCat|sandbox|Analysis|input|select|plus-test-panel|role="tab"/i);
 });
 
