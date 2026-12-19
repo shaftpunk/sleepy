@@ -24,11 +24,11 @@ export default function PrivacyRightsRequest({ userId }: { userId: string }) {
     }
   }
 
-  return <details className="settings-card">
+  return <details className="settings-card settings-card--stack privacy-request">
     <summary>{t("privacyOperations.requests")}</summary>
     <p>{t("privacyOperations.requestHelp")}</p>
-    <form onSubmit={submit}>
-      <label>
+    <form className="privacy-request-form" onSubmit={submit}>
+      <label className="settings-field">
         <span>{t("privacyOperations.requestType")}</span>
         <select value={kind} disabled={state === "sending"} onChange={event => {
           const next = kinds.find(value => value === event.target.value);
