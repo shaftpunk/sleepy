@@ -141,4 +141,5 @@ Run the two statements separately; the editor shows the last result.
 
 | # | Decision | Date | Status |
 |---|---|---|---|
-| 1 | Controller identity and privacy contact | — | Proposed |
+| 1 | Controller identity and privacy contact: a **dedicated privacy and support mailbox on a domain Strande Consulting owns**, with MFA and a backup operator; the controller section shows the **registered business address** of Strande Consulting (833831682), which the owner fills in at text approval. Follow-ups: register or choose the domain, create the mailbox, and decide whether the legal pages move to that domain (App Store URLs). | 19 Dec 2026 | Decided by owner; mailbox not yet created |
+| 2 | Pre-safeguard optional data (pilot and sound) and switching the pilot off | — | Next |
