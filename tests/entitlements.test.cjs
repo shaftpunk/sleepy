@@ -96,9 +96,9 @@ test('real React provider starts loading without fabricating Plus and applies on
   const render=()=>renderToStaticMarkup(React.createElement(EntitlementProvider,null,React.createElement(Probe)));
   let html=render();
   assert.match(html,/&quot;loading&quot;:true/);assert.match(html,/&quot;tier&quot;:null/);assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:false/);
-  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':false}));html=render();
+  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':{enforced:false,at:Date.now()}}));html=render();
   assert.match(html,/&quot;isPlus&quot;:false/);assert.match(html,/&quot;family&quot;:true/,'last verified compatibility policy');
-  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:B':false}));assert.match(render(),/&quot;family&quot;:false/,'another household policy is ignored');
+  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:B':{enforced:false,at:Date.now()}}));assert.match(render(),/&quot;family&quot;:false/,'another household policy is ignored');
 });
 test('core screens and lifecycle stay ungated, Home gates only sound and personalized estimates',()=>{
   const home=fs.readFileSync('src/pages/Home.tsx','utf8');
@@ -174,7 +174,23 @@ test('policy cache is scoped to user and household, typed, and cleared on sign-o
   api.rememberEnforcement('u','A',false);api.rememberEnforcement('u','B',true);
   assert.equal(api.cachedEnforcement('u','A'),false);assert.equal(api.cachedEnforcement('u','B'),true);
   assert.equal(api.cachedEnforcement('v','A'),null,'another account never inherits a policy');
-  storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':'false'}));assert.equal(api.cachedEnforcement('u','A'),null);
+  for(const bad of [false,'false',{enforced:'false',at:1},{enforced:false}]){storage.set('sleepy.plusPolicy.v1',JSON.stringify({'u:A':bad}));assert.equal(api.cachedEnforcement('u','A'),null);}
+  const t0=Date.parse('2026-12-01T00:00:00Z'),week=api.UNENFORCED_POLICY_MAX_AGE_MS;
+  api.rememberEnforcement('u','A',false,t0);api.rememberEnforcement('u','B',true,t0);
+  assert.equal(api.cachedEnforcement('u','A',t0+week-1),false);assert.equal(api.cachedEnforcement('u','A',t0+week),null,'stale unenforced policy lapses');
+  assert.equal(api.cachedEnforcement('u','A',t0-1),null,'clock moved backwards');assert.equal(api.cachedEnforcement('u','B',t0+100*week),true,'enforced never lapses');
   storage.set('sleepy.plusPolicy.v1','not json');assert.equal(api.cachedEnforcement('u','A'),null);
   api.rememberEnforcement('u','A',false);api.forgetEnforcement();assert.equal(api.cachedEnforcement('u','A'),null);
+});
+test('offline Plus is never cached and lapses at the known entitlement boundary',()=>{
+  const received=Date.parse('2026-11-11T12:00:00Z');
+  const plus=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:'2026-11-11T12:02:00Z'},'A');
+  assert.equal(model.accessDeadline(plus,received),Date.parse('2026-11-11T12:02:00Z'),'paid end bounds offline access');
+  const unlimited=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:null,recheck_at:'2026-11-11T13:00:00Z'},'A');
+  assert.equal(model.accessDeadline(unlimited,received),received+300000,'at most five minutes without a refresh');
+  // After the deadline the provider drops the resolution: the cached policy can only enforce.
+  assert.equal(model.entitlementAccess(null,model.effectiveEnforcement(null,true)).canUse('advanced_analysis'),false);
+  const storage=new Map(),api=loader({}, {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})('src/entitlements/policyCache.ts');
+  api.rememberEnforcement('u','A',false,received);
+  assert.deepEqual(JSON.parse(storage.get('sleepy.plusPolicy.v1')),{'u:A':{enforced:false,at:received}},'only the policy and its age are stored');
 });

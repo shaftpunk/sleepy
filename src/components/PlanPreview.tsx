@@ -3,6 +3,7 @@ import { useTranslation } from "../i18n";
 import { ageInDays } from "../analytics/localDate";
 import { getGuidelineForAgeDays } from "../analytics/sleepGuidelines";
 import { formatDuration } from "../lib/format";
+import { useFeatureLocked } from "../entitlements/preview";
 
 export default function PlanPreview({
   birth,
@@ -14,6 +15,7 @@ export default function PlanPreview({
   upgrade?: boolean;
 }) {
   const { t, lang } = useTranslation();
+  const locked = useFeatureLocked();
   const result = getGuidelineForAgeDays(ageInDays(birth, now));
   const age = result.status === "found" ? result.guideline : null;
   return (
@@ -26,7 +28,7 @@ export default function PlanPreview({
           })}
         </p>
       )}
-      {upgrade && (
+      {upgrade && locked("advanced_analysis") && (
         <>
           <p>{t("sleepInsights.plusGuide")}</p>
           <Link className="secondary-button" to="/settings/plus">

@@ -1,9 +1,16 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+
+// After sign-in or onboarding the app opens on Home. The router mounts at the
+// current URL, which may still be the Settings page where the user signed out.
+function openHomeAfterEntry() {
+  if (window.location.pathname !== "/") window.history.replaceState(null, "", "/");
+}
 
 import { useAuth } from "../auth/AuthProvider";
 import Auth from "../pages/Auth";
@@ -37,6 +44,10 @@ export default function AuthGate({
   const [errorMessage, setErrorMessage] =
     useState<string | null>(null);
 
+  // Set when this mount passed through sign-in or onboarding, not on a cold
+  // start with a restored session (which keeps its URL and deep links).
+  const entered = useRef(false);
+
   const checkAccount = useCallback(
     async () => {
       if (!session) {
@@ -49,6 +60,12 @@ export default function AuthGate({
 
         const households =
           await getMyHouseholds();
+
+        if (households.length === 0) entered.current = true;
+        else if (entered.current) {
+          entered.current = false;
+          openHomeAfterEntry();
+        }
 
         setAccountState(
           households.length > 0
@@ -71,12 +88,19 @@ export default function AuthGate({
   );
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) {
+      if (!authLoading) {
+        entered.current = true;
+        // The next session must re-check its account before the app mounts.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setAccountState("loading");
+      }
+      return;
+    }
 
     // Account loading is initiated by the effect and updates local state asynchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void checkAccount();
-  }, [session, checkAccount]);
+  }, [session, authLoading, checkAccount]);
 
   if (authLoading) {
     return (

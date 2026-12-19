@@ -1,5 +1,5 @@
 import { SOUND_CLOUD_EVENTS } from "../sound/cloudAvailability";
-import { useFeatureAccess } from "../entitlements/preview";
+import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../stores/appStore";
 import { getActiveSleep, type SleepRecord } from "../services/sleepService";
@@ -13,6 +13,7 @@ import { nativeSoundSupported } from "../services/nativeSoundMonitoring";
 
 export default function SoundMonitoringSettings() {
   const canUse = useFeatureAccess();
+  const locked = useFeatureLocked();
   const { t } = useTranslation();
   const babyId = useAppStore(state => state.currentBabyId);
   const [activeSleep, setActiveSleep] = useState<SleepRecord | null>(null);
@@ -44,7 +45,7 @@ export default function SoundMonitoringSettings() {
   const { enabled, sensitivity, setEnabled, setSensitivity } = useSoundStore();
   const failed = useSoundQueue((state) => state.failed);
   return <section className="settings-card sound-settings">
-    {!canUse("sound_monitoring") && <a className="settings-text-link" href="/settings/plus">{t("sound.title")} · Sleepy Plus</a>}
+    {locked("sound_monitoring") && <a className="settings-text-link" href="/settings/plus">{t("sound.title")} · Sleepy Plus</a>}
     <label className="sound-toggle">
       <input type="checkbox" checked={enabled} disabled={!enabled && !canUse("sound_monitoring")}
         onChange={(event) => setEnabled(event.target.checked)} />

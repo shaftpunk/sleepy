@@ -1,4 +1,4 @@
-import { useFeatureAccess } from "../entitlements/preview";
+import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import { useId, useState, type ReactNode } from "react";
 
 import {
@@ -48,6 +48,7 @@ export default function SleepModal({
 }: Props) {
   const { t } = useTranslation();
   const canUse = useFeatureAccess();
+  const locked = useFeatureLocked();
   const titleId = useId();
   const dialogRef = useModalAccessibility(onClose);
 
@@ -286,7 +287,7 @@ export default function SleepModal({
         {sleep && !active && completedDetails}
         {sleep?.endtime && !sleep.deleted_at && (canUse("sound_activity")
           ? <SleepSoundActivity key={sleep.id} sleep={sleep} />
-          : <a className="settings-text-link" href="/settings/plus">{t("soundActivity.title")} · Sleepy Plus</a>)}
+          : locked("sound_activity") && <a className="settings-text-link" href="/settings/plus">{t("soundActivity.title")} · Sleepy Plus</a>)}
 
         {error && (
           <p className="form-error">

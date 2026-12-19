@@ -46,6 +46,9 @@ select:not([multiple]) {
 select option { background: #231b32; color: #f7f4ff; }
 [data-theme="light"] select option { background: #faf7ff; color: #2c2238; }
 input:is([type="date"], [type="time"], [type="datetime-local"]) { display: block; height: var(--ui-control-height); }
+/* iOS WebKit gives a native date control an intrinsic width wider than narrow cards. */
+input[type="date"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; max-width: 100%; }
+:is(.auth-field, .settings-field, .form-field) > input[type="date"] { width: 100%; }
 input::-webkit-date-and-time-value { min-height: 1.4em; text-align: left; }
 input::-webkit-datetime-edit { padding: 0; }
 .primary-button, .secondary-button, .side-button, .auth-tab, .text-button, .notification-settings__test {

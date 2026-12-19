@@ -53,7 +53,7 @@ const params = `const p=new URLSearchParams(location.search);`;
 const records = `${params}const now=Date.now(),iso=n=>new Date(n).toISOString();const sleeps=p.has('empty')?[]:Array.from({length:35},(_,i)=>({id:i?'sleep-'+i:'sleep',baby_id:'baby',starttime:iso(now-(i*24+12)*3600000),endtime:iso(now-(i*24+2)*3600000),durationminutes:600,sleep_type:'sleep',rate:'5',deleted_at:null,note:p.has('long')?'Et langt notat som skal være lesbart på små skjermer. '+ 'x'.repeat(65):'A short note'}));const feeds=p.has('empty')?[]:Array.from({length:5},(_,i)=>({id:'feed-'+i,baby_id:'baby',feedtype:['bottle','breast','food'][i%3],amountml:120,side:'left',starttime:iso(now-i*7200000),note:'A synthetic feeding note'}));`;
 const failure = `const blocked=async()=>{throw Error('duplicate key value violates unique constraint synthetic_settings_test')};`;
 function mock(url) {
-  if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,loading:false}};`;
+  if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,session:id?{user:{id}}:null,loading:false}};`;
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
   if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
@@ -267,6 +267,8 @@ async function main() {
           if (e.tagName === 'BUTTON' && r.height < 43.9) bad.push('short target: '+e.className+' '+r.height);
           if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2) bad.push('clipped button: '+e.className);
           if (e.matches('input,select,textarea') && r.height < 45.9) bad.push('short control: '+e.className+' '+r.height);
+          if (e.matches('input[type="date"]')) { const s=getComputedStyle(e), box=e.closest('label,.settings-card,.card,form')?.getBoundingClientRect();
+            if (s.appearance!=='none' || s.minWidth!=='0px' || (box && (r.left<box.left-1 || r.right>box.right+1))) bad.push('date input may overflow its card on iOS: '+e.className); }
           if (e.matches('.feed-modal') && (r.top < -1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1)) bad.push('modal overflow');
           if(e.matches('.primary-button:not(:disabled),.analysis-tab.active')){
             const s=getComputedStyle(e),bg=s.backgroundColor.match(/[\d.]+/g)?.map(Number),fg=s.color.match(/[\d.]+/g)?.map(Number);
@@ -405,6 +407,19 @@ async function main() {
       await page.waitForTimeout(850);
       assert.equal((await state()).canUse,!paidGate);
       assert.equal((await state()).isPlus,false);
+      // First resolution loading: no paywall flash and no premium content until verified.
+      await page.addInitScript(()=>{if(location.search.includes('slow-entitlement')){window.__resolutionDelay=1500;try{localStorage.removeItem('sleepy.plusPolicy.v1')}catch{}}});
+      await page.goto(base+'/log/insights?lang=en&section=planning&slow-entitlement');await page.waitForSelector('main');await page.waitForTimeout(300);
+      assert.equal(await page.locator('a[href="/settings/plus"]').count(),0,'no upgrade prompt while loading');
+      assert.equal(await page.locator('.planning-panel').count(),0,'no premium content before verification');
+      await page.waitForTimeout(1900);
+      assert.equal(await page.locator(paidGate?'.plan-guide a[href="/settings/plus"]':'.planning-panel').count(),1,'verified result shown after loading');
+      // Cold start keeps its deep link; sign-in after a sign-out opens Home, not the last Settings page.
+      await page.goto(base+'/settings/account?view=gate');await page.getByText('Ready').waitFor();
+      assert.equal(await page.evaluate(()=>location.pathname),'/settings/account');
+      await page.evaluate(()=>window.__setUser(null));await page.locator('.auth-card').first().waitFor();
+      await page.evaluate(()=>window.__setUser('user'));await page.getByText('Ready').waitFor();
+      assert.equal(await page.evaluate(()=>location.pathname),'/');
       assert.deepEqual(errors,[]);console.log('Entitlement/provider browser lifecycle and route checks passed', {paidGate});return;
     }
     for (const [width,height] of sizes) for (const theme of themes) for (const lang of ['no','en']) {

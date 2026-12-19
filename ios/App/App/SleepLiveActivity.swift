@@ -116,8 +116,23 @@ final class SleepLiveActivityCoordinator {
             } else { estimatedWakeTime = nil }
         }
     }
+    // First launch of a new build: earlier cards may have been ended by the update.
+    private func migrateLedgerAfterUpgrade() {
+        let key = "SleepyLiveActivity.build.v1"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let previous = defaults.string(forKey: key)
+        guard previous != build else { return }
+        let ongoing = Set(Activity<SleepActivityAttributes>.activities.filter {
+            ($0.activityState == .active || $0.activityState == .stale) && $0.attributes.presentationEndsAt > Date()
+        }.map(\.attributes.sleepId))
+        attempted = SleepActivityPolicy.ledgerAfterUpgrade(attempted, ongoing: ongoing, previousBuild: previous,
+                                                           currentBuild: build, now: Date().timeIntervalSince1970)
+        defaults.set(build, forKey: key)
+        log.notice("Live Activity ledger migrated for build \(build, privacy: .public)")
+    }
     func reconcile(ownerId: String, sleeps: [Sleep]) async {
         guard enabled else { await endAll(); return }
+        migrateLedgerAfterUpgrade()
         if let oldOwner = defaults.string(forKey: "SleepyLiveActivity.owner.v1"), oldOwner != ownerId { await endAll() }
         defaults.set(ownerId, forKey: "SleepyLiveActivity.owner.v1")
         let ids = Set(sleeps.map(\.sleepId))
@@ -144,6 +159,7 @@ final class SleepLiveActivityCoordinator {
     }
     func start(ownerId: String, sleep: Sleep) async {
         guard enabled else { return }
+        migrateLedgerAfterUpgrade()
         if let oldOwner = defaults.string(forKey: "SleepyLiveActivity.owner.v1"), oldOwner != ownerId { await endAll() }
         defaults.set(ownerId, forKey: "SleepyLiveActivity.owner.v1")
         if Activity<SleepActivityAttributes>.activities.contains(where: { $0.attributes.sleepId == sleep.sleepId }) {

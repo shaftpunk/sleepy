@@ -1,4 +1,4 @@
-import { useFeatureAccess } from "../entitlements/preview";
+import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import SleepExport from "../components/SleepExport"
 import { hasPendingSettling } from "../settling/storage";
 import { useEffect, useState, type ReactNode } from "react";
@@ -77,6 +77,7 @@ export default function Settings({ section }: { section?: Section }) {
 
 function FamilySection() {
   const sharing = useFeatureAccess()("family");
+  const sharingLocked = useFeatureLocked()("family");
   const { t } = useTranslation();
   const babies = useAppStore(state => state.babies);
   const babyId = useAppStore(state => state.currentBabyId);
@@ -123,7 +124,7 @@ function FamilySection() {
     {selectedHousehold && !household.loading && <FamilyMembers
       key={[household.userId, selectedHousehold.id, familyRevision].join(":")} householdId={selectedHousehold.id} />}
     <AddChildSettings />
-    {sharing ? <FamilySettings key={[familyRevision, household.householdId].join(":")} /> : <Link className="settings-text-link" to="/settings/plus">{t("family.createInvitation")} · Sleepy Plus</Link>}
+    {sharing ? <FamilySettings key={[familyRevision, household.householdId].join(":")} /> : sharingLocked && <Link className="settings-text-link" to="/settings/plus">{t("family.createInvitation")} · Sleepy Plus</Link>}
     <div className="settings-detail-actions">
       <button type="button" className="secondary-button" aria-expanded={joining} onClick={() => {
         setJoinError(false);

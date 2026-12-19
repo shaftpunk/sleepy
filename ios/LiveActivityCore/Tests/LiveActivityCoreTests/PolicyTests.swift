@@ -18,6 +18,16 @@ final class PolicyTests: XCTestCase {
         let ended = SleepActivityPolicy.plan(active: ["A"], existing: [.init(id: "1", sleepId: "A", ongoing: false)], attempted: [], mayRequest: true)
         XCTAssertEqual(ended.end, ["1"]); XCTAssertTrue(ended.request.isEmpty)
     }
+    func testUpgradeAllowsOneFreshCardOnlyForRecentAttemptsWithoutOngoingCard() {
+        let now: TimeInterval = 100_000
+        let ledger = ["ended": now - 600, "ongoing": now - 600, "expired": now - SleepActivityPolicy.maximumLifetime - 1]
+        XCTAssertEqual(SleepActivityPolicy.ledgerAfterUpgrade(ledger, ongoing: ["ongoing"], previousBuild: "52", currentBuild: "52", now: now), ledger)
+        for previous in [nil, "51"] as [String?] {
+            let migrated = SleepActivityPolicy.ledgerAfterUpgrade(ledger, ongoing: ["ongoing"], previousBuild: previous, currentBuild: "52", now: now)
+            XCTAssertEqual(Set(migrated.keys), ["ongoing", "expired"])
+            XCTAssertEqual(SleepActivityPolicy.plan(active: ["ended", "expired"], existing: [], attempted: Set(migrated.keys), mayRequest: true).request, ["ended"])
+        }
+    }
     func testEmptyAuthoritativeSnapshotEndsAll() {
         let plan = SleepActivityPolicy.plan(active: [], existing: [.init(id: "1", sleepId: "A", ongoing: true)], attempted: ["A"], mayRequest: true)
         XCTAssertEqual(plan.end, ["1"]); XCTAssertTrue(plan.request.isEmpty)

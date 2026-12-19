@@ -25,3 +25,11 @@ export function useFeatureAccess() {
   const { canUse } = useEntitlements();
   return (feature: Feature) => canUse(feature) && previewAllows(feature);
 }
+
+// Whether to show a lock or upgrade prompt. While the first resolution for the
+// household is loading, access stays denied but no prompt is shown, so a Plus
+// household never sees a temporary paywall. A failed request ends loading.
+export function useFeatureLocked() {
+  const { canUse, loading } = useEntitlements();
+  return (feature: Feature) => previewAllows(feature) ? !loading && !canUse(feature) : true;
+}

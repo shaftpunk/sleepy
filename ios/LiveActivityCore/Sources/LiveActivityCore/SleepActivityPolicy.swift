@@ -24,4 +24,13 @@ public enum SleepActivityPolicy {
         let seen = Set(existing.map(\.sleepId)).union(attempted)
         return Plan(end: end, request: mayRequest ? active.subtracting(keep).subtracting(seen) : [])
     }
+    /// An app update can end or detach earlier cards. On the first launch of a new build,
+    /// forget attempts that have no ongoing card and are still inside their lifetime, so an
+    /// ongoing sleep gets one fresh card. Within a build, dismissal still never renews, and
+    /// an attempt whose lifetime has elapsed stays suppressed.
+    public static func ledgerAfterUpgrade(_ ledger: [String: Double], ongoing: Set<String>, previousBuild: String?,
+                                          currentBuild: String, now: TimeInterval) -> [String: Double] {
+        guard previousBuild != currentBuild else { return ledger }
+        return ledger.filter { ongoing.contains($0.key) || now - $0.value >= maximumLifetime }
+    }
 }

@@ -277,10 +277,13 @@ test('household-scoped enforcement restricts only that household, honours admin 
   await as(owner);assert.equal((await resolve(db)).tier,'free');await assert.rejects(invite(),{code:'42501'})
   const id=await grant(db,{source:'admin',from:'-1 minute',until:'1 hour'})
   await as(viewer);r=await resolve(db);assert.equal(r.tier,'plus');assert.equal(r.enforced,true);assert.ok(r.valid_until)
-  await as(owner);await invite();assert.equal(await sound(),1);assert.deepEqual(await scopes(),[household])
+  await as(owner);const token=(await invite()).rows[0].create_household_invitation.token;assert.equal(await sound(),1);assert.deepEqual(await scopes(),[household])
+  // A Free account may join the funded household while it is enforced.
+  await as(outsider);await db.query('select accept_household_invitation($1)',[token]);assert.equal((await resolve(db)).tier,'plus')
   // Revocation and expiry return the household to Free without deleting data.
   await admin(`update private.household_access_grants set status='revoked' where id='${id}'`)
   await as(owner);assert.equal((await resolve(db)).tier,'free');assert.equal(await sound(),0)
+  await as(outsider);assert.equal((await resolve(db)).tier,'free','existing membership survives the lapse');await db.query('select * from sleep')
   await grant(db,{source:'admin',from:'-2 hours',until:'-1 hour'})
   await as(owner);assert.equal((await resolve(db)).tier,'free');await assert.rejects(invite(),{code:'42501'})
   await as(null,'postgres');assert.equal(await sound(),2)

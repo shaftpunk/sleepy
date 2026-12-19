@@ -17,7 +17,7 @@ import {
 } from "../services/sleepService";
 import { subscribeToSleepChanges } from "../services/sleepRealtime";
 import { useAppStore } from "../stores/appStore";
-import { useFeatureAccess } from "../entitlements/preview";
+import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import { normalizeSleepRows } from "../analytics/normalize";
 import { ageInDays } from "../analytics/localDate";
 import { recurringSlot, weekProfile } from "../analytics/weekProfile";
@@ -184,6 +184,7 @@ function SleepHistory({
   select: (v: (typeof tabs)[number]) => void;
 }) {
   const canUse = useFeatureAccess();
+  const locked = useFeatureLocked();
   const { t, lang } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const [rows, setRows] = useState<SleepRecord[]>();
@@ -427,7 +428,7 @@ function SleepHistory({
         </ul>
       </section>
 
-      {!canUse("full_history") && <Link className="settings-text-link" to="/settings/plus">{t("sleepInsights.moreHistory")} · Sleepy Plus</Link>}
+      {locked("full_history") && <Link className="settings-text-link" to="/settings/plus">{t("sleepInsights.moreHistory")} · Sleepy Plus</Link>}
       {canUse("full_history") && (
         <details className="sleep-insights-card longer-history">
           <summary>{t("sleepInsights.moreHistory")}</summary>

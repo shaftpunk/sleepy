@@ -1,4 +1,4 @@
-import { useFeatureAccess, usePaidUntil } from "../entitlements/preview";
+import { useFeatureAccess, useFeatureLocked, usePaidUntil } from "../entitlements/preview";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppStore } from "../stores/appStore";
@@ -19,10 +19,11 @@ function usePreference(key: string) {
 export function ReminderSetting({ user, baby }: { user: string; baby: string }) {
   const { t } = useTranslation();
   const allowed = useFeatureAccess()("smart_insights");
+  const locked = useFeatureLocked()("smart_insights");
   const key = reminderKey(user, baby);
   const enabled = usePreference(key);
   const [denied, setDenied] = useState(false);
-  if (!allowed) return <a className="settings-text-link" href="/settings/plus">{t("onsetReminder.setting")} · Sleepy Plus</a>;
+  if (!allowed) return locked ? <a className="settings-text-link" href="/settings/plus">{t("onsetReminder.setting")} · Sleepy Plus</a> : null;
   if (!reminderAvailable()) {
     return <div className="notification-settings__card">
       <div className="notification-setting-row">

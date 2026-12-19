@@ -23,7 +23,7 @@ This supersedes the client-constant activation step 3 in [plus-launch-gate.md](p
 - **Client:** `enforced` from the resolver drives `canUse`. The last verified decision is cached per user and household (`sleepy.plusPolicy.v1`) and cleared on sign-out. No verified policy (fresh install offline, sign-out, failed first request) means **enforced**, so a failure never unlocks. Household switching uses only that household's policy. Foreground, resume and grant boundaries refresh. Purchase reconciliation parses tier only and never sets policy. Rights, deletion and raw JSON export stay Free.
 - **Compatibility:** build 51 and web 625f72c ignore the new field. With an override they keep their unrestricted UI, but the server restrictions apply. **Deploy order is mandatory: migration first, then web and iOS.** The new client treats a resolver without `enforced` as unknown, which means enforced.
 - **Evidence:** 540/540 tests passed, 0 skipped, including the new DB scenario (global off/on, scoped override, admin grant, revoke, expiry, sandbox ignored, isolation, independent rollback, missing gate fails closed) and client policy and cache tests. ESLint, web and native builds passed. Browser entitlement lifecycle passed in both modes, including household-scoped enforce, failed refresh and release. Rehearsed on sleepy-v2-test (ledger 25/25).
-- **Limits:** a cached decision applies while offline. A modified client can still compute locally from authorized raw records. All server-protected operations are enforced independently.
+- **Limits:** a cached *enforced* decision applies offline indefinitely. A cached *unenforced* decision is trusted for at most 7 days, then counts as unknown (enforced). Plus itself is never cached: tier comes only from a live resolution, which lapses at `valid_until` or after 5 minutes without a refresh, whichever is first. A modified client can still compute locally from authorized raw records. All server-protected operations are enforced independently.
 
 ### Dashboard instructions (SQL Editor, production, after the migration and the new build are live)
 
@@ -61,7 +61,26 @@ Never edit `private.entitlement_funding_sources`. Sandbox rows never grant produ
 
 ### Deployment of this change (not authorised yet)
 
-From a clean `git archive` export linked to production: `migration list` must show exactly 20261220100000 pending, then `db push --dry-run`, then `db push`. Then push main (Vercel production), then ios-release on main with upload. Next build number **52**. The commit to release is the implementation commit or later.
+Production ledger verified read-only on 19 Dec: 24 applied, 0 remote-only. From the primary folder `migration list` also shows the untracked `20261127120000_admin_traffic`. **That migration must not be deployed**, which is why the release is run from a clean export.
+
+1. Export the release commit (`git archive <sha>`) and link it to zebrmlignzctngbxijql. `migration list` must show exactly **20261220100000** pending.
+2. `db push --dry-run` must list only that file. Then run `db push`. Verify with a resolver call that returns `enforced: false` and with the plus_gate row still false. No Edge Function redeploy is needed.
+3. Push main (Vercel production). Verify the routes and that the bundle has the production reference.
+4. Run ios-release on main with upload enabled to produce **build 52**. Answer export compliance, then add it to the internal group.
+
+The order is mandatory. A new client that talks to a database without `enforced` treats the policy as enforced, which would show Free restrictions to everyone. Build 51 and web 625f72c are unaffected by the migration.
+
+## Build 52 release fixes (local, not deployed)
+
+These are committed locally on top of the remote enforcement commit. Ship them together as one release.
+
+- **Live Activity after an app upgrade.** The ledger `SleepyLiveActivity.attempted.v1` permanently suppressed a sleep's card once one was attempted. iOS can end a card when the app updates, so after an upgrade an ongoing sleep had no card. Now, on the first reconcile or start of a new build (CFBundleVersion stored in `SleepyLiveActivity.build.v1`), an attempt that is less than 8 hours old and has no ongoing card is cleared. That allows exactly one fresh card. Live cards, dismissed cards within the same build, and attempts older than the 8-hour lifetime keep their suppression. The pure rule is `SleepActivityPolicy.ledgerAfterUpgrade`, covered by PolicyTests, which run with `swift test` on macOS CI only.
+- **Date of birth overflow on iOS.** A native date input keeps an intrinsic width in iOS WebKit unless `appearance` is reset. Only the Settings page had that fix. A global rule in src/mobile.css now sets `appearance: none; box-sizing: border-box; min-width: 0; max-width: 100%` on every date input, and `width: 100%` inside form fields. That covers onboarding, Add child and the birth-date row. The layout harness now fails any date input that lacks the reset or leaves its card.
+- **Home after login.** The router mounted at the URL where the user signed out, often /settings/account. AuthGate now replaces the URL with `/` after an interactive sign-in or completed onboarding. A cold start with a restored session keeps its URL, so push notification deep links still work. A browser check covers both cases, and it fails on the previous AuthGate.
+- **No paywall flash.** The new `useFeatureLocked()` hides Plus links and upgrade prompts while the first entitlement resolution is loading. Access stays denied while loading, so premium content does not render either. A failed request ends loading and shows the Free state. This applies to PlanPreview, family invitations, sound monitoring, sound timeline, smart reminders and longer history. The Plus settings page already required a verified Free tier before offering a purchase.
+- **Offline cache bound.** The policy cache stores `{enforced, at}`. An unenforced entry expires after 7 days, and an entry from an older format or a future timestamp is ignored (enforced).
+- **Commercial allocation verified.** Tests show a Free account can join a funded household, including one under a household override with an admin grant. They also show existing membership, tracking and rights survive a lapse to Free. The members list, Join household, Add child, tracking, raw history, JSON export and deletion are not gated on the client either. Only creating invitations and family alerts require Plus.
+- **Evidence:** 541/541 tests passed, 0 skipped. TypeScript, ESLint, web and native builds passed. The Live Activity and native push migration suites passed. The browser entitlement lifecycle passed in both modes, including loading without a flash and login navigation. The full mobile layout matrix passed: 3 skins × 738 = 2,214 checks.
 
 ## Owner actions in order
 
