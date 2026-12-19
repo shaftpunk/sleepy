@@ -17,6 +17,15 @@ test('privacy safeguards limit authority, rights requests and retention to their
         insert into auth.users(id) values ('${owner}'),('${other}');
       `);
       await db.exec(fs.readFileSync('supabase/migrations/20261218120000_privacy_launch_safeguards.sql', 'utf8'));
+      await db.exec(fs.readFileSync('supabase/migrations/20261219120000_legacy_creation_notice.sql', 'utf8'));
+      await asUser(db, owner);
+      await assert.rejects(scalar("select create_household_with_baby(household_name=>'Legacy',baby_name=>'Child',baby_birth_date=>null)"),
+        e => /Update Sleepy to add a child/.test(e.message));
+      await assert.rejects(scalar("select create_baby_for_household(target_household_id=>gen_random_uuid(),baby_name=>'Child',baby_birth_date=>null)"),
+        e => /Update Sleepy/.test(e.message));
+      await asUser(db, null, 'postgres');
+      assert.equal(await scalar('select count(*)::int from public.babies'), 0);
+      assert.equal(await scalar('select count(*)::int from private.guardian_authority'), 0);
       await asUser(db, owner);
       const create = "select create_household_with_baby('Fixture','Child',null,$1,$2)";
       await assert.rejects(scalar(create, [false,'guardian']));
