@@ -5,7 +5,9 @@ export function isolated(mode: string, env: Env) {
   return mode === "isolated" || env.SLEEPY_TEST_REF !== undefined || env.SLEEPY_TARGET === "test" ||
     env.VERCEL_ENV === "preview" || env.VITE_VERCEL_ENV === "preview" ||
     env.VERCEL_GIT_COMMIT_REF === "feat/restore-premium-analysis" ||
-    (mode === "native" && env.GITHUB_ACTIONS === "true" && env.GITHUB_REF !== "refs/heads/main");
+    // rc/** refs are sign-only release candidates: the workflow never uploads them and Vercel skips them.
+    (mode === "native" && env.GITHUB_ACTIONS === "true" && env.GITHUB_REF !== "refs/heads/main" &&
+      !/^refs\/heads\/rc\/[0-9a-f]{7,40}$/.test(env.GITHUB_REF ?? ""));
 }
 
 export async function testBackend(env: Env, request = fetch) {

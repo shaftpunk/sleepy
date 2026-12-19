@@ -7,6 +7,9 @@ test('test builds fail closed and exclude production variables',async()=>{
   const env={SLEEPY_TEST_REF:'a'.repeat(20),SLEEPY_TEST_PUBLISHABLE_KEY:'sb_publishable_'+'x'.repeat(20)}
   assert.ok(isolated('production',{VERCEL_ENV:'preview'}))
   assert.ok(isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/feat/restore-premium-analysis'}))
+  assert.ok(!isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/rc/4dc3e3d'}))
+  for(const ref of ['refs/heads/rc/x','refs/heads/rc/4dc3e3d/extra','refs/heads/rcx/4dc3e3d','refs/tags/rc/4dc3e3d'])
+    assert.ok(isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:ref}))
   assert.ok(isolated('isolated',{}))
   assert.ok(!isolated('production',{VERCEL_ENV:'production'}))
   const yes=async()=>Response.json("sleepy-isolated-v2")

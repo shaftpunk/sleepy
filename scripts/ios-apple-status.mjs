@@ -23,6 +23,8 @@ async function read(path) {
 const apps = await read('apps?filter[bundleId]=no.strandeconsulting.sleepy')
 if (apps.length!==1) throw Error('Unexpected app identity')
 const app = apps[0].id
+if (!/^[1-9][0-9]{7,11}$/.test(app)) throw Error('Unexpected app identity')
+console.log('App Store Connect Apple ID for no.strandeconsulting.sleepy: '+app)
 const builds = n => read('builds?filter[app]='+app+'&filter[version]='+n+
   '&filter[preReleaseVersion.version]=1.0&filter[preReleaseVersion.platform]=IOS')
 if (process.argv[2]==='reserve') {
