@@ -92,8 +92,9 @@ test('public legal rewrites serve standalone bilingual pages without app or auth
     const html = read('public'+destination);
     assert.match(html, /<section id="en" lang="en"/);
     assert.match(html, /<section id="nb" lang="nb"/);
-    assert.match(html, /name="robots" content="noindex"/);
-    assert.doesNotMatch(html, /<script\b|supabase|authorization/i);
+    assert.doesNotMatch(html, /name="robots" content="noindex"|\{\{|pending approval|venter på godkjenning/i);
+    assert.match(html, /Strande Consulting/);
+    assert.doesNotMatch(html, /<script\b|\.supabase\.co|sb_publishable|sb_secret|authorization\s*:/i);
   }
 });
 
