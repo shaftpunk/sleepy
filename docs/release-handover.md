@@ -2,6 +2,65 @@
 
 Read this file first. It supersedes the status lines in the [launch report](launch-report.md), [Plus gate](plus-launch-gate.md) and [iPhone verification](iphone-release-verification.md). Those files remain the detailed procedures. **Public launch: NO-GO. Paid launch: NO-GO.**
 
+## Readiness assessment (19 December 2026, 18:05 UTC, read-only)
+
+**Recommendation: internal TestFlight GO. Public launch NO-GO. Paid launch NO-GO.**
+
+### Confirmed results
+- **Physical, build 53, owner-confirmed on the iPhone on 19 Dec:**
+  - A sandbox purchase in a household without approval showed "Testkjøpet er bekreftet. Sandbox-kjøp låser ikke opp Plus…".
+  - After approval (17:49 UTC, 2 h) and a refresh, Free → Plus activated as sandbox test access with no second purchase.
+  - Rollback at 17:52 UTC returned the household to unrestricted access.
+  - Restore Purchases worked without a second charge.
+  - Purchase reliability (ownership message and timeout or refresh) behaved as described.
+  - Login lands on Home. Core Free tracking, editing, history and timers work in Norwegian and English. Live Activity and lock-screen notifications work.
+  - Build 53 export compliance is answered, and the build is in the internal group.
+- **Database evidence for the test household** (opaque id `3052a949-…`):
+  - One active sandbox `sleepy_plus_monthly` purchase, verified by `revenuecat-v2+apple-server`. The purchaser is the household owner, and the purchase is bound through a consumed intent.
+  - The November sandbox purchase is `revoked/expired`, which is production evidence of expiry handling.
+  - The 17:43 sandbox TRANSFER was processed on its first attempt under the new code.
+  - Audit trail: `sandbox_test_enabled` 17:49, then `sandbox_test_disabled` 17:52.
+- **Switches at 18:01 UTC:** gate false; 0 overrides; 0 approvals; 0 enforced households; 0 grants; 0 production funding.
+- **TRANSFER and maintenance follow-up.**
+  - The 16:00 and 18:00 cron calls also hit the 1 s pg_net client timeout, yet both still did their work (the function keeps running after the client disconnects). So the timeout alone does not explain 17:00. The 17:00 call was the first invocation after the redeploy, so an interrupted cold start remains the most likely cause, though still unconfirmed.
+  - At **18:00:04** the 14:37 event was marked **processed**. Both users reconciled without an ownership conflict, consistent with the account state after the new 17:43 purchase. It was correctly not marked as a conflict, and the inbox now has 0 open events.
+  - That run only refreshed the verification timestamps on the two sandbox rows (status, expiry and household unchanged). The chains are unchanged.
+- **Not yet verified:**
+  - Sandbox renewal on a device: the current period runs to 21:48 UTC, and no RENEWAL event has been seen yet.
+  - Yearly product, cancellation to paid end, billing retry, refund and revocation on a device.
+  - Household switching and offline expiry on a device.
+  - The rest of the physical checklist, and a backup restore.
+
+### Launch blockers (public)
+1. **Privacy/GDPR sign-off:** the legal bases, DPIA, retention schedule, processor records and bilingual notices are proposals only ([privacy-launch-decisions.md](privacy-launch-decisions.md)).
+2. **App Store:** the App Privacy labels, approved legal URLs, review account and final metadata are not done ([store-submission.md](store-submission.md)), and the final build has not been verified against them.
+3. **Recovery evidence:** no restore drill has been done. PITR is off, there are 9 daily backups, and the newest is 12:19 UTC.
+4. **Physical acceptance:** account deletion, owner succession, Apple revocation, invitations and role changes, sound monitoring, minimum-version hold and the remaining checklist rows are open.
+5. **Global gate incident:** `plus_gate` was found enabled at 15:53 UTC with no recorded author. Establish who can change it, and record the change control.
+
+### Additional blockers (paid)
+6. Device renewal, expiry, cancellation, billing retry, refund and revocation; the yearly product; NOK 29 and 249 price check.
+7. Separate approval for enforcement activation and its rollback rehearsal on the final build ([plus-launch-gate.md](plus-launch-gate.md)).
+
+### Optional improvements (not blockers)
+- Raise the maintenance cron `timeout_milliseconds` (1000 ms) and alert on inbox rows that stay `failed` for more than 2 hours.
+- Enable PITR. Update the Supabase CLI (2.116 → 3.4).
+- Prepare for the iOS 27 SDK requirement from April 2027.
+- Add a dashboard query for sandbox approvals that are nearing expiry.
+
+### Readiness (estimate)
+| Category | % | Basis |
+|---|---|---|
+| Core Free app (functional) | 85 | 558 automated tests, layout matrix, owner-confirmed core flows on device |
+| Subscription backend and purchase flow | 80 | Sandbox purchase, activation, restore, rollback and conflict handling proven; renewal and refund paths only in automated tests |
+| Physical device acceptance | 40 | About 6 of 17 checklist rows confirmed, some partly |
+| Security | 80 | RLS and admin-only controls verified, functions refuse unauthenticated calls, ownership checks unchanged; the gate change-control gap is open |
+| Privacy and GDPR | 40 | Technical controls exist; legal decisions, DPIA and notices are unsigned |
+| App Store submission | 45 | Signed builds valid and compliance answered; labels, metadata and review account open |
+| Backup and recovery | 50 | Daily backups complete; no restore drill, no PITR |
+| Operations and monitoring | 65 | Webhook inbox self-heals; there is no alerting |
+| **Overall public readiness** | **60** | NO-GO until blockers 1–5 close |
+
 ## Build 53 release (19 December 2026, from 15:53 UTC)
 
 Approved commits: 839dcf9 (implementation) and 632016d (evidence and docs). origin/main = **632016d**. This approval covers technical deployment and internal TestFlight only.
