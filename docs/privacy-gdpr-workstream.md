@@ -137,6 +137,17 @@ order by received_at;
 
 Run the two statements separately; the editor shows the last result.
 
+## 7. Provider register
+
+| Provider | Data | Role | Region (verified?) | DPA evidence | Transfer basis | Review |
+|---|---|---|---|---|---|---|
+| Supabase | All app data, auth | Processor | eu-west-1 Ireland (verified 19 Dec) | [pending] | EU hosting; [subprocessors and support access to check] | [date] |
+| Vercel | Web delivery, request logs | Processor | Global edge; [log retention to record] | [pending] | [DPF/SCCs] | [date] |
+| RevenueCat | Pseudonymous app user ID, purchase status | Processor | USA | [pending] | [DPF/SCCs, lawyer question 5] | [date] |
+| Apple | Sign in, APNs, App Store | Own controller for App Store; developer terms | Global | Apple developer agreement | n/a | [date] |
+| Browser push services | Encrypted push payloads | Independent | Global | n/a | n/a | — |
+| Privacy mailbox | Requests, support | Processor | [EU provider to choose] | [pending] | [EU] | [date] |
+
 ## Decision log
 
 | # | Decision | Date | Status |
@@ -147,4 +158,5 @@ Run the two statements separately; the editor shows the last result.
 | 4 | Retention: **option A**. Periods approved as implemented: deleted sleep and feed entries 30 days after deletion, invitations 30 days after expiry or use, sound events and pilot observations 90 days, closed rights cases 12 months. pg_cron job `sleepy-privacy-retention` (id 3, `15 3 * * 1`, runs as postgres) created 19 Dec 2026 running `run_privacy_retention(true, false)`; **device categories excluded** (web push, native push, Live Activity). First run Monday 21 Dec 03:15 UTC; expected removal: 56 deleted sleeps, 3 deleted feeds, 7 invitations. Each run is audited per category. Pause a category: insert into `private.privacy_retention_holds`. Stop: `select cron.unschedule('sleepy-privacy-retention');`. **Technical follow-up (needs a web deploy):** refresh `push_subscriptions.updated_at` on app start; the current rule would purge active web subscriptions that never reopen notification settings. Then decide on enabling device categories. Not implemented and not promised: 24-month inactivity review, 90-day webhook metadata purge, billing evidence period (accountant). | 19 Dec 2026 | Done; first run pending |
 | 5 | Existing children without a guardian statement (9 of 11): **option B**. One-time, non-blocking statement prompt for the household owner on next app open, using the same statement as for new children; no data locked or deleted. Implement only after the lawyer confirms the wording (briefing question 3); needs a new build and a web deploy, each approved separately. | 19 Dec 2026 | Decided; waits for legal review |
 | 6 | Rights handling: **owner is the sole operator** (no backup; owner accepts the absence risk against the one-month deadline). Identity: in-app requests come from the signed-in account; email requests are answered only at the account's registered address; no ID documents by default. Delivery: password-protected file via an expiring link (7 days), password by a separate channel, never as an attachment. Internal target 21 days. Before launch: one synthetic access and one synthetic erasure drill on the isolated project. The open erasure request of 19 Dec 12:59 UTC is the **owner's own test**; complete or withdraw it later. | 19 Dec 2026 | Decided; drill pending |
-| 7 | Processor records and DPAs | — | Next |
+| 7 | Processors: **option A**. Keep Supabase, Vercel and RevenueCat; owner accepts and saves each DPA and chooses an EU-hosted mailbox provider with a DPA (decision 1). Apple and browser push services are named in the notice (not processors under a Sleepy DPA). The lawyer confirms the US transfer basis (briefing question 5). Register: section 7. | 19 Dec 2026 | Decided; DPAs not yet accepted |
+| 8 | Backups: retention and restore drill | — | Next |
