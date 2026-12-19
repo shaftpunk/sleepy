@@ -1,0 +1,72 @@
+{
+  "en": {
+    "published": false,
+    "ready": true,
+    "path": "/guide/",
+    "chapters": "en.json",
+    "ui": "ui-en.json"
+  },
+  "nb": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/nb/",
+    "chapters": "nb.json",
+    "ui": "ui-nb.json"
+  },
+  "da": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/da/",
+    "chapters": "da.json",
+    "ui": "ui-da.json"
+  },
+  "sv": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/sv/",
+    "chapters": "sv.json",
+    "ui": "ui-sv.json"
+  },
+  "fi": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/fi/",
+    "chapters": "fi.json",
+    "ui": "ui-fi.json"
+  },
+  "de": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/de/",
+    "chapters": "de.json",
+    "ui": "ui-de.json"
+  },
+  "es": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/es/",
+    "chapters": "es.json",
+    "ui": "ui-es.json"
+  },
+  "fr": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/fr/",
+    "chapters": "fr.json",
+    "ui": "ui-fr.json"
+  },
+  "it": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/it/",
+    "chapters": "it.json",
+    "ui": "ui-it.json"
+  },
+  "pl": {
+    "published": false,
+    "ready": false,
+    "path": "/guide/pl/",
+    "chapters": "pl.json",
+    "ui": "ui-pl.json"
+  }
+}

@@ -1,0 +1,141 @@
+[
+  [
+    "welcome",
+    "Welcome to Sleepy",
+    "Home · Log · Settings",
+    "When did your baby last wake up? Is there time for a walk before the next nap? Start with what you know, then use the log to see how each day unfolds.",
+    "# Start with one sleep\nOn **Home**, tap **Sleep** when your baby falls asleep. Tap **Wake up** when they wake. That’s enough to start your log. Missed the start? You can add both times later.\n# Three places to know\n**Home** shows what’s happening now. **Log** lets you check or correct yesterday’s times. **Settings** holds family access, notifications and your account.\n# A rhythm of your own\nA generic schedule gives babies of the same age similar times. Sleepy Plus uses the sleep you record for this baby. A short morning nap can change the afternoon estimate. You don’t need to follow it.\n! Follow your baby’s cues. Sleepy provides information. It cannot replace supervision, a baby monitor or medical advice.",
+    "week",
+    "Example weekly summary showing a median of 14 hours 2 minutes over seven recorded days and a recurring daytime sleep interval."
+  ],
+  [
+    "getting-started",
+    "Getting started",
+    "Sign in → Create your family",
+    "Start with your own account. If someone already tracks your baby in Sleepy, ask for an invitation so you can use the same log.",
+    "# Sign in or create an account\n1 On a supported iPhone, tap **Continue with Apple** and complete Apple’s prompt. Use the same Apple Account next time.\n2 For email, choose **Create account**, enter your name and email, then enter and confirm your password. Submit and check your email if asked to confirm. Return to **Sign in** with your email and password.\n3 If you forget your password, tap **Forgot password?**, enter the account email and use **Send reset link**.\n# Set up the family\nChoose **Create family**. Enter a family name, your baby’s name and date of birth. Confirm that you are an adult, choose your authority and read the consent statement about storing the child’s care log. Confirm only if you have authority and agree. Tap **Create family**.\nAlready invited? Choose **Join family** and use the invitation code instead. See [Family sharing](#family).\n# Add another baby\nIn **Settings → Baby & family**, tap **New child**. Choose the family, enter the details and complete the authority and consent steps. Tap **Add child**. On Home, tap the name at the top to select a profile.\n# Your first nap\nCheck the name, tap **Sleep**, then **Wake up** at the end. Check the result in **Log**. As you add complete days, Sleepy has more examples to compare. There is no deadline for estimates to appear."
+  ],
+  [
+    "home",
+    "Home screen",
+    "Home",
+    "Check the baby’s name before logging anything, especially when you care for more than one child.",
+    "# Read the screen from the top\n1 **Profile.** Tap the baby’s name to switch. Use the bell to open notification settings.\n2 **Clock.** While awake, look for elapsed awake time and, when available, a next sleep estimate. During sleep, look for the timer and start time. A timer counts recorded time, even if you leave the screen.\n3 **Quick actions.** Use **Diaper** or **Feed** for a care entry. **Sleep** starts a timer and becomes **Wake up** during sleep. Hold the main action to adjust the time or use **Change time**.\n4 **Recent activity.** Tap a recent item to correct it or **See all** for Log. Check the timestamps before adding another entry.\n# What else might appear?\nUse **Start settling** if you want to measure the time it takes to fall asleep. During a sleep, an enabled sound meter may appear. An existing profile may also show a consent request.\n! In the example, Lumi woke at 10:11. At 11:47 the awake timer reads 1 h 36 min. The 12:45 nap is an estimate, not an entry.",
+    "home",
+    "Home for fictional baby Lumi. The clock shows an estimated nap at 12:45, quick actions and recent care entries.",
+    "4,35,60,76"
+  ],
+  [
+    "clock",
+    "Sleep Clock",
+    "Home → clock",
+    "Read the gold dot first. It marks now. The solid and dashed lines answer different questions about your day.",
+    "# Read the ring\nThe ring covers roughly **12 hours** around now, with eight hours behind and four ahead. The hour labels use local time. Check the day and range above the clock when the view crosses midnight.\n1 **Solid lavender arcs** show sleep you logged. Tap one to inspect the times. An ongoing sleep extends to now.\n2 **Now** is the gold marker. Look at the centre for the active timer or, when available, the estimated start of the next sleep.\n3 **Dashed arcs** show possible upcoming sleep with Plus. They can move. Tap a predicted arc or the estimate in the centre while awake to see more detail.\n# What does the range mean?\nAn estimate of **12:25–13:10** means sleep might begin during that window. It does not mean your baby will sleep for 45 minutes. A separate duration estimate describes how long the sleep might last.\n# Where is the full day?\nOpen **Log → Sleep insights → Rhythm**. Each row runs across a 24-hour day. Use this view to compare mornings and nights.",
+    "forecast",
+    "About this estimate shows the likely start range, most likely time and a separate duration estimate."
+  ],
+  [
+    "sleep",
+    "Sleep tracking",
+    "Home · Log → + Add → Sleep",
+    "Use the same timer for naps and nighttime sleep. Record what happened, even when the times differ from the plan.",
+    "# Start, stop or backdate\n1 Tap **Sleep** when sleep begins. If it began earlier, use **Change time** to choose the actual start.\n2 Tap **Wake up** when sleep ends. If you forgot to stop, adjust the wake time. Check the entry in **Log**.\n# Add a missed sleep\nIn **Log**, choose the day, tap **+ Add → Sleep**, enter **Fell asleep** and **Woke up**, then tap **Add sleep**. Check both dates for a sleep spanning midnight. You can add a quality rating.\n# Fix a record\nOpen the entry in **Log**. Change the times and tap **Save changes**. To remove a duplicate, choose **Delete sleep** and confirm. Check with the other caregiver if you are unsure.\n# Settling and interruptions\nTap **Start settling** when you start helping your baby settle. Tap **Fell asleep** to start the sleep timer, or **Cancel settling** if the attempt ends without sleep.\nIf **Back to sleep?** appears after a short wake, choose **Continue previous sleep** to link the segments or **Start new sleep** for a separate nap.\nFor an older completed entry, choose **Split sleep**, set a point inside it and confirm. Edit the resulting times to reflect any awake gap. Splitting alone does not establish how long the baby was awake.",
+    "addsleep",
+    "Add sleep form showing start and end dates and times, optional quality stars and the Add sleep button."
+  ],
+  [
+    "care",
+    "Feeding and diaper tracking",
+    "Home → Feed or Diaper",
+    "The care log makes it easier to hand over to another parent without remembering every detail.",
+    "# Record a feed\nTap **Feed**. Choose **Bottle**, **Breast** or **Food**. Check **Date and time**. Enter the amount in ml or the side when those fields appear. Add a note if useful, then tap **Save feeding**.\n# Record a diaper\nTap **Diaper**, select **Wet**, **Dirty**, **Both** or **Dry**, check **Time** and tap **Save**.\n# Add or correct an older entry\nIn **Log**, open the day and use **+ Add → Feed** or **+ Add → Diaper**. To correct an existing entry, tap its row. Save a feed with **Save changes** or a diaper with **Save**. To remove one, choose **Delete feeding** or **Delete diaper change** and confirm.\n# Pass on the latest update\nOpen **Log → Handoff**. Check the baby, time and latest care details before tapping **Copy handoff**. This copies a summary. You choose where to paste it.\n! Share a copied summary only with someone entitled to see it. It may include private care details.",
+    "feed",
+    "Register feeding sheet with Bottle, Breast and Food choices, date and time, amount and an optional note."
+  ],
+  [
+    "plan",
+    "Daily Sleep Plan",
+    "Home → Sleep plan · Plus",
+    "A daily plan is a way to look ahead. It changes as you record real sleeps.",
+    "# Find the next window\n1 Tap **Sleep plan** above the clock. Check the date and the amount of sleep already recorded.\n2 Find the current time on the timeline. Read the first dashed window as a possible start time. Look for a separate duration if one is shown.\n3 Treat later naps as more tentative. They depend on how the earlier sleeps turn out.\n# If the nap comes early\nStart the timer when your baby falls asleep. If the plan said 12:45 and sleep began at 12:10, log 12:10. Stop the timer at the real wake time and check the updated plan.\n# If the nap comes late\nThere is no need to dismiss or complete a suggested nap. Wait for actual sleep. A suggested time does not create a record. If the plan looks wrong, check for a timer still running or a missed entry.\n! With little history you may see general guidance or no estimate. Keep logging complete sleep sessions.",
+    "daily",
+    "Sleep plan with a line at 11:47, one possible sleep start between 12:25 and 13:10 and a less certain later nap.",
+    "24,42,74"
+  ],
+  [
+    "insights",
+    "Sleep predictions and insights",
+    "Log → Sleep insights",
+    "A wake window is the time between waking and falling asleep again. Compare similar days rather than judging one unusual nap.",
+    "# Overview and Rhythm · Free\n**Overview** summarizes recent complete days. The median is the middle daily total after sorting the days. Use **How is this calculated?** for context. **Rhythm** shows seven days of recorded sleep. An empty space can mean a missing entry. Longer history views use Plus.\n# Patterns · Plus\nLook under **Patterns** for **Next Sleep** and **Smart insights**. Compare usual bedtime, wake time, naps and awake intervals. Expand **Sleep analysis** or **Ratings and sleep totals** when available. Settling needs several completed attempts before a typical duration appears.\n# Planning · Plus\nSet a start time and activity length in **Planning** and compare start times. A result of **12 / 30** means no sleep was logged in that interval on 12 of 30 comparable days. It is not a promise of an uninterrupted outing.\nExpand **Sleep at … · weighted history** for a historical estimate at the selected time. Recent days may count more. This answers how often sleep was recorded then, not when today’s next nap must start.\n# Why an estimate may change\nSleepy compares your recent entries with similar sleep sequences. A change in nap count, longer awake periods or a disrupted week can make old patterns less useful. Estimates may shift or disappear until there are more comparable records.",
+    "patterns",
+    "Patterns tab showing a predicted range, Smart insights, expandable analysis and the data behind the estimate."
+  ],
+  [
+    "family",
+    "Family sharing",
+    "Settings → Baby & family",
+    "Invite each caregiver with their own account. Never share your password or Apple sign-in code.",
+    "# Create or join\nSet up your first family when you [get started](#getting-started). To invite someone, select the intended family, choose **Access**, then **Create invitation**. New invitations require an eligible Plus family and permission to invite.\nUse **Copy invitation code**. Send it privately and check the expiry. If it expires, create another.\nIf you have an invite, tap **Join family** in **Baby & family** or join during setup. Paste the code and tap **Join family**. Check that the correct baby appears before logging.\n# Choose access carefully\n**Owner** is the family’s responsible account. **Parent** can help manage child profiles. **Caregiver** can contribute care records for accessible children. **Viewer** is for viewing rather than logging. A role does not give someone legal authority to consent.\n# Track together\nUse **Family members** to check role counts. Open the same baby on both devices. Check the active timer before starting another. If someone should no longer have access and you cannot change it in the app, [contact support](#support) promptly.\n! Plus follows the eligible household. Joining a family does not transfer a purchase to your own separate family.",
+    "family",
+    "Baby and family settings with role counts, Add child, family and access selectors, Create invitation and Join family."
+  ],
+  [
+    "notifications",
+    "Notifications and Live Activities",
+    "Settings → Notifications",
+    "Choose what you want to hear about. A notification is an alert. A Live Activity is the timer you can see while sleep is in progress.",
+    "# Set up alerts\n1 Select the baby on Home, then tap the bell or open **Settings → Notifications**. Enable **Push notifications** and allow access when asked.\n2 Under **Sleep notifications**, choose whether to hear about falling asleep and waking. Under **Feeding reminder**, set **Remind me after**. One reminder can follow each logged feed.\n3 With Plus, turn on **Notify me before likely sleep** for the selected baby on this iPhone. When an estimate is available, Sleepy can remind you about ten minutes ahead. The timing can change.\n# See a timer without opening the app\nTurn on **Live Activity**. Start a sleep and lock your iPhone. On supported devices the active sleep can appear on the Lock Screen and in the Dynamic Island. Basic timing is Free. Plus can add estimate details when available.\n# Missing an alert?\nOn iPhone open **Settings → Notifications → Sleepy**. Check **Allow Notifications**, where alerts appear and whether Focus is silencing them. Recheck the baby and switches inside Sleepy. For a missing timer, also check whether iOS allows Live Activities for Sleepy.",
+    "alerts",
+    "Notification settings showing push access, a Plus prediction reminder, sleep alerts, feeding reminders and Live Activity.",
+    "13,39,86"
+  ],
+  [
+    "sound",
+    "Sound monitoring",
+    "Settings → Notifications → Sound monitoring · Plus",
+    "Use the microphone on the iPhone near you to see sound levels during a recorded sleep. Sound monitoring is not a substitute for adult supervision, a baby monitor or a safety alarm.",
+    "# Start on iPhone\n1 Turn on **Sound monitoring** and choose **Low**, **Medium** or **High** sensitivity. Start with Medium and adjust if the meter reacts to too many or too few sounds.\n2 Start a sleep on **Home**. Open **Sound monitoring** if collapsed. Tap **Start sound monitoring** and allow microphone access. Use one device per sleep.\n3 Look for the listening status and meter. Tap **Stop sound monitoring** to end microphone use. To turn off the feature, return to its setting.\n# Understand the meter\nA rise means the microphone picked up more sound. It does not identify crying or explain the cause. It does not send a sound alert or stream audio to a caregiver.\n# Privacy and interruptions\nThe meter processes audio on the device without saving a playable recording. The current app does not save or upload sound events. Time and sound level saved by earlier versions, never a recording, are deleted after 90 days, as described in the [Privacy Policy](/privacy#en).\nOn iPhone monitoring can continue with the screen locked. A call can pause it. Loss of the connection needed to verify the session can stop it. Return to Home and check the status. If blocked, check microphone access in iPhone Settings.",
+    "sound",
+    "Sound monitoring controls with the sensitivity menu and local processing and supervision information."
+  ],
+  [
+    "plus",
+    "Sleepy Free and Sleepy Plus",
+    "Settings → Sleepy Plus",
+    "Check the active family before subscribing. Sleepy Plus applies to the household for which it was bought.",
+    "# What is included?\n**Free** includes sleep, settling, feeding and diaper tracking, the log and corrections, weekly rhythm, basic summaries, standard alerts, basic Live Activity timing and download of the sleep log.\n**Plus** adds personalized estimates, the daily plan, longer trends, advanced analysis, Smart insights, preparation reminders, richer timer estimates, new family invitations and eligible sound monitoring.\nSome features depend on history, device permissions, account role or release settings.\n# Buy or restore\nIn the iPhone app, choose **Monthly** or **Annual**. Sleepy shows the price in your local App Store currency. Check the billing period and price before confirming with Apple.\nAlready paid? Sign in with the same Sleepy and Apple accounts, select the original household and tap **Restore purchases**. Try **Refresh subscription status** before making another purchase.\n# Manage or cancel\nUse **Manage App Store subscription** when shown, or open iPhone **Settings → your name → Subscriptions → Sleepy**. Choose **Cancel Subscription** to stop renewal. Subscriptions renew automatically unless cancelled at least 24 hours before the period ends.\nAfter cancellation, access normally lasts through the paid period. When household Plus ends, premium views can lock. Expiry does not erase your log or automatically remove family members. Access still depends on your role."
+  ],
+  [
+    "settings",
+    "Settings and personalization",
+    "Settings → Appearance",
+    "Choose the language and appearance that work for you on this device.",
+    "# Change the display\nOpen **Appearance** and choose **Light** or **Dark**. Under **Language**, select **English** or **Norsk**. Under **Visual theme**, choose **Sleepy**, **Alive** or **Outrun**. These choices change how the app looks, not the times you recorded.\n# Check a profile\nOpen **Settings → Baby & family** and select the baby. If authorized, correct **Date of birth** and tap **Save birth date**. Check the selected baby again on Home before tracking.\n# Find the other settings\n**Notifications** contains sleep alerts, feeding reminders, Live Activity and sound settings. **Sleepy Plus** shows the plan for the selected family. **Account** shows who is signed in and gives you privacy controls.\nFind the version under **About**. Use **Feedback & support** for help. If you share a phone, make sure any pending updates have synced before choosing **Account → Log out**.",
+    "appearance",
+    "Appearance page with Dark selected, English language and Sleepy visual theme."
+  ],
+  [
+    "privacy",
+    "Privacy and account management",
+    "Settings → Account",
+    "You can download your sleep log, make a privacy request or request account deletion without buying Plus.",
+    "# Download sleep history\nSelect the baby on Home. Open **Account** and tap **Download sleep log** beside the baby’s name. The JSON file contains synced sleep times, ratings and notes for that child. Keep it private. It is not a complete export of all care and account information.\n# Correct data or withdraw consent\nTo request access, correction or a broader export, open **Privacy requests**. Choose **Request type**, then **Send request**. Wait for verification through your account contact channel. Do not send identity documents or child records by email.\nWhen adding a child, confirm your authority and agree only if permitted. If **Consent for your child’s log** appears, review it and choose **Give consent** or **Not now**. To withdraw consent, choose **Request removal of child data** in Privacy requests. This is a request to delete the child’s log.\n# Request account deletion\n1 Download anything you want to keep. Cancel Apple billing separately.\n2 Tap **Request account deletion**, read the warning and choose **Submit deletion request**. For an Apple-linked account, complete the Apple prompt in the iPhone app.\n3 Your account stays active until deletion. Sleepy confirms by email within 30 days. Shared child history can stay with the family. A shared household may need a new owner first.\nRead the [Privacy Policy](/privacy#en) and [Terms of Use](/terms#en) for the full details."
+  ],
+  [
+    "faq",
+    "Frequently asked questions",
+    "Quick answers",
+    "Choose a question for a short answer. The links take you straight to the relevant steps.",
+    "? Why are predictions not available yet?\nCheck that you selected the right baby, have access to Plus and have logged both start and end times. Several comparable sleep periods may be needed. [How estimates work](#insights)\n? Why did the predicted time change?\nThe latest wake time or a corrected entry can change the next estimate. Check the log for an unfinished timer before changing any entries.\n? What happens during a sleep regression?\nA run of shorter naps or different nights can make past patterns less useful. Keep logging actual times and follow your baby’s cues. Sleepy cannot diagnose a regression.\n? Can two parents track the same baby?\nYes. Use individual accounts and [join the same family](#family). Both need permission to log. Check for an existing timer first.\n? Can I correct a sleep entry?\nYes. Open **Log**, choose the entry, correct its times and tap **Save changes**. [Sleep tracking](#sleep)\n? What happens without an internet connection?\nSome information may remain visible. Do not assume a change reached the family. Reconnect, wait for any pending settling changes and check Log before re-entering anything. Avoid logging out while changes are pending.\n? Why are notifications not appearing?\nCheck the selected baby, Sleepy switches, iOS permission and Focus. A prediction reminder also needs an estimate. [Notification settings](#notifications)\n? Why is Plus not active?\nCheck the household and accounts, reconnect and tap **Refresh subscription status**. If a payment may be pending, do not purchase again. [Check Plus](#plus)\n? How do I restore purchases?\nOpen **Settings → Sleepy Plus → Restore purchases** with the original Sleepy and Apple accounts.\n? How do I contact support?\nUse **Settings → Feedback & support** or email [sleepyapp@outlook.com](mailto:sleepyapp@outlook.com)."
+  ],
+  [
+    "support",
+    "Contact and support",
+    "Settings → Feedback & support",
+    "If something still looks wrong, tell us which screen you were on and what happened next.",
+    "# Email Sleepy\n[**sleepyapp@outlook.com**](mailto:sleepyapp@outlook.com)\nInclude your device model, the version shown in **Settings → About**, the steps you took and what you expected. A short description usually helps more than sending your log.\n! Leave out passwords, Apple codes, invitation codes, receipts with account details and any information about a child. Remove identifying details from screenshots.\n# More information\n[Support page](/support#en) · [Privacy Policy](/privacy#en) · [Terms of Use](/terms#en)",
+    "settings",
+    "Settings menu with Baby and family, Notifications, Appearance, Sleepy Plus, Account, About and Feedback and support."
+  ]
+]

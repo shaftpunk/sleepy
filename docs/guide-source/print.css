@@ -1,0 +1,19 @@
+@page{size:A4;margin:17mm 16mm 19mm}
+@media print{
+:root{--bg:white;--text:#311c38;--muted:#604465;--paper:white;--link:#74315a;--tone:#f3e9f6}
+html,body{background:white!important;color:#311c38;print-color-adjust:exact;font:11pt/1.44 "Segoe UI",sans-serif}
+header,aside,.quick,.turn,footer,.skip,figcaption,#results,#status{display:none!important}
+.layout,main,.paper,article[hidden],article{display:block!important;margin:0;padding:0;max-width:none}
+.paper,article{break-after:page}main article:last-of-type{break-after:auto}
+.paper h2{font:55pt Georgia;color:#502044;margin:16px 0 4px}
+.paper p{font-size:15pt;margin-bottom:12px}.paper h3{margin:26px 0 8px}
+.paper nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paper nav a{background:#faf4f8;font-size:10.7pt;align-items:center;min-height:51px}
+h2{font-size:28pt}.lead{font-size:13pt}.path{margin:14px 0 22px;font-size:10pt}
+.body{grid-template-columns:1fr 158px;gap:30px}.body:has(.art:empty){max-width:none}
+.copy h3{font-size:14pt;margin:17px 0 6px}.copy p+p,li,.copy ol+p,.copy .note{margin-top:8px}
+figure{max-width:150px}figure img{box-shadow:none;border-radius:11px}figure b{font-size:10px;width:21px;height:21px;line-height:21px;left:-12px}
+#insights figure:nth-child(2){display:none}#insights figure{max-width:136px}
+details{margin:6px 0;border:none;break-inside:avoid}summary{padding:0;font-size:11pt;list-style:none}details p{padding:0 0 5px;font-size:10.4pt}
+.intro{padding:24px 34% 24px 24px}.intro h2{font-size:29pt}.intro p{font-size:12pt}
+}
