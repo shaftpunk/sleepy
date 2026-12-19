@@ -27,7 +27,7 @@ Reuses [store-submission.md](store-submission.md) for the descriptions and keywo
 
 | Device class | Size | Count | Needed? |
 |---|---|---|---|
-| iPhone (largest Dynamic Island class) | 1320 × 2868 portrait (App Store Connect scales down to smaller iPhones) | 3–5 (min 1, max 10) | **M** |
+| iPhone, Dynamic Island (medium display) | 1206 × 2622 portrait. Apple: "At least one screenshot for iPhone with Dynamic Island (medium display)". Final set: store-assets/build-54 (see app-store-submission-v1.md) | 5 per language | **M** |
 | iPad 13-inch | 2064 × 2752 portrait | min 1 | **Not needed:** version 1.0 is iPhone only (decision B, build 54) |
 
 Suggested set (both languages, synthetic demo household): Home with active sleep timer, Log, Insights (Free), Family roles, Sleepy Plus page. Capture on an iPhone 16/17 Pro Max class device or simulator with the demo account. No app preview video (O).
