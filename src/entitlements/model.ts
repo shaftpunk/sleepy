@@ -39,9 +39,15 @@ export function accessDeadline(row: EntitlementResolution, received: number) {
 export function effectiveEnforcement(resolution: EntitlementResolution | null, lastVerified: boolean | null) {
   return resolution ? resolution.enforced : lastVerified ?? true;
 }
-export function entitlementAccess(resolution: EntitlementResolution | null, enforced: boolean) {
+// Plus features computed on the device from records the user may already read. Features
+// that need the server (family sharing, sound monitoring and its timeline) are never
+// unlocked offline; the server would refuse them regardless.
+export const OFFLINE_PLUS_FEATURES: readonly Feature[] = ["advanced_analysis", "full_history", "smart_insights", "smart_live_activity", "export"];
+// offlinePlus applies only without a live resolution, which always takes precedence.
+export function entitlementAccess(resolution: EntitlementResolution | null, enforced: boolean, offlinePlus = false) {
   const tier = resolution?.tier ?? null;
   return { tier, isPlus: resolution?.isPlus ?? false,
-    canUse: (feature: Feature) => canUseFeature(feature, tier, enforced),
+    canUse: (feature: Feature) => canUseFeature(feature, tier, enforced) ||
+      (!resolution && offlinePlus && isFeature(feature) && OFFLINE_PLUS_FEATURES.includes(feature)),
     wouldAllow: (feature: Feature) => wouldAllowFeature(feature, tier) };
 }

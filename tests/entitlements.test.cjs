@@ -182,15 +182,55 @@ test('policy cache is scoped to user and household, typed, and cleared on sign-o
   storage.set('sleepy.plusPolicy.v1','not json');assert.equal(api.cachedEnforcement('u','A'),null);
   api.rememberEnforcement('u','A',false);api.forgetEnforcement();assert.equal(api.cachedEnforcement('u','A'),null);
 });
-test('offline Plus is never cached and lapses at the known entitlement boundary',()=>{
+test('live resolutions still recheck within five minutes and stop at the paid end',()=>{
   const received=Date.parse('2026-11-11T12:00:00Z');
   const plus=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:'2026-11-11T12:02:00Z'},'A');
-  assert.equal(model.accessDeadline(plus,received),Date.parse('2026-11-11T12:02:00Z'),'paid end bounds offline access');
+  assert.equal(model.accessDeadline(plus,received),Date.parse('2026-11-11T12:02:00Z'));
   const unlimited=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:null,recheck_at:'2026-11-11T13:00:00Z'},'A');
-  assert.equal(model.accessDeadline(unlimited,received),received+300000,'at most five minutes without a refresh');
-  // After the deadline the provider drops the resolution: the cached policy can only enforce.
-  assert.equal(model.entitlementAccess(null,model.effectiveEnforcement(null,true)).canUse('advanced_analysis'),false);
+  assert.equal(model.accessDeadline(unlimited,received),received+300000);
+});
+test('offline Plus: only after verification, local features only, 24 h and paid-end bounds, scoped and revocable',()=>{
   const storage=new Map(),api=loader({}, {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})('src/entitlements/policyCache.ts');
-  api.rememberEnforcement('u','A',false,received);
-  assert.deepEqual(JSON.parse(storage.get('sleepy.plusPolicy.v1')),{'u:A':{enforced:false,at:received}},'only the policy and its age are stored');
+  const t0=Date.parse('2026-12-01T00:00:00Z'),day=api.OFFLINE_PLUS_MAX_AGE_MS,hour=3600000;
+  assert.equal(day,24*hour);
+  // Never without a previous verification, for this user and household.
+  assert.equal(api.cachedPlusUntil('u','A',t0),null);
+  api.rememberPlus('u','A',null,t0);
+  assert.equal(api.cachedPlusUntil('u','A',t0+hour),t0+day);
+  assert.equal(api.cachedPlusUntil('u','A',t0+day-1),t0+day);assert.equal(api.cachedPlusUntil('u','A',t0+day),null,'expires 24 h after verification');
+  assert.equal(api.cachedPlusUntil('u','B',t0+hour),null,'household switching never inherits Plus');
+  assert.equal(api.cachedPlusUntil('v','A',t0+hour),null,'another account never inherits Plus');
+  assert.equal(api.cachedPlusUntil('u','A',t0-1),null,'clock moved backwards never extends');
+  // Never beyond the known entitlement end (Apple grace is already part of valid_until).
+  api.rememberPlus('u','B',new Date(t0+2*hour).toISOString(),t0);
+  assert.equal(api.cachedPlusUntil('u','B',t0+hour),t0+2*hour);assert.equal(api.cachedPlusUntil('u','B',t0+2*hour),null,'paid end bounds offline access');
+  // A later verification renews from its own time; a confirmed Free result or denial revokes at once.
+  api.rememberPlus('u','A',null,t0+20*hour);assert.equal(api.cachedPlusUntil('u','A',t0+30*hour),t0+20*hour+day);
+  api.forgetPlus('u','A');assert.equal(api.cachedPlusUntil('u','A',t0+20*hour+1),null);
+  assert.equal(api.cachedPlusUntil('u','B',t0+hour),t0+2*hour,'revocation is household scoped');
+  // Malformed or tampered entries never grant.
+  for(const bad of [true,'plus',{verifiedAt:'x',validUntil:null},{verifiedAt:t0},{verifiedAt:t0,validUntil:'2027-01-01'},{verifiedAt:Infinity,validUntil:null}]){
+    storage.set('sleepy.plusOffline.v1',JSON.stringify({'u:A':bad}));assert.equal(api.cachedPlusUntil('u','A',t0+hour),null);}
+  storage.set('sleepy.plusOffline.v1','not json');assert.equal(api.cachedPlusUntil('u','A',t0+hour),null);
+  api.rememberPlus('u','A','not a date',t0);assert.equal(api.cachedPlusUntil('u','A',t0+hour),null);
+  // Sign-out clears both caches.
+  api.rememberPlus('u','A',null,t0);api.rememberEnforcement('u','A',true,t0);api.forgetEntitlementCache();
+  assert.equal(api.cachedPlusUntil('u','A',t0+hour),null);assert.equal(api.cachedEnforcement('u','A',t0+hour),null);
+  assert.deepEqual([...storage.keys()],[]);
+  // Only local Plus features unlock; server features, and any live resolution, take precedence.
+  assert.deepEqual([...model.OFFLINE_PLUS_FEATURES].sort(),['advanced_analysis','export','full_history','smart_insights','smart_live_activity']);
+  const offline=model.entitlementAccess(null,true,true);
+  for(const f of model.OFFLINE_PLUS_FEATURES)assert.equal(offline.canUse(f),true,f);
+  for(const f of ['family','sound_monitoring','sound_activity'])assert.equal(offline.canUse(f),false,f);
+  assert.equal(offline.tier,null);assert.equal(offline.isPlus,false);
+  assert.equal(model.entitlementAccess(null,true,false).canUse('advanced_analysis'),false,'no verification, no Plus');
+  const free=model.parseEntitlementResolution({...payload('free'),enforced:true},'A');
+  assert.equal(model.entitlementAccess(free,true,true).canUse('advanced_analysis'),false,'a confirmed Free result overrides offline Plus');
+  assert.equal(model.entitlementAccess(null,true,true).canUse('not_a_feature'),false);
+  // Provider wiring: written only from verified Plus, revoked on Free or denial, cleared on sign-out.
+  const provider=fs.readFileSync('src/entitlements/EntitlementProvider.tsx','utf8');
+  assert.match(provider,/if \(resolution\.tier === "plus"\) rememberPlus\([^)]*\);\s*else forgetPlus\(/);
+  assert.match(provider,/if \(deniedByServer\(error\)\) forgetPlus\(/);
+  assert.match(provider,/registerBeforeSignOut\(async \(\) => \{ setSnapshot\(null\); forgetEntitlementCache\(\); \}\)/);
+  assert.doesNotMatch(fs.readFileSync('src/services/subscriptionReconciliationService.ts','utf8'),/rememberPlus|plusOffline/,'purchase reconciliation never writes offline Plus');
 });

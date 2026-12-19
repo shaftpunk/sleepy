@@ -55,7 +55,7 @@ const failure = `const blocked=async()=>{throw Error('duplicate key value violat
 function mock(url) {
   if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,session:id?{user:{id}}:null,loading:false}};`;
   if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
-  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionFailure)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
+  if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionDenied)throw Error('Household entitlements unavailable',{cause:{code:'42501'}});if(window.__resolutionFailure||new URLSearchParams(location.search).has('offline-entitlement')&&!window.__online)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Alexandra Strande Engevik'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
   if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
     export const diaperTypes=['wet','dirty','both','dry'];
@@ -407,6 +407,53 @@ async function main() {
       await page.waitForTimeout(850);
       assert.equal((await state()).canUse,!paidGate);
       assert.equal((await state()).isPlus,false);
+      // Offline Plus: previously verified Plus keeps local premium features (never server ones)
+      // up to 24 h, never past the paid end; a confirmed Free result or denial ends it at once.
+      {
+        const local=()=>page.evaluate(()=>({local:window.__probe.e.canUse('advanced_analysis'),family:window.__probe.e.canUse('family'),tier:window.__probe.e.tier,until:window.__probe.e.validUntil,v:window.__probe.e.verificationState}));
+        const go=async patch=>{await page.evaluate(patch);await page.evaluate(()=>document.dispatchEvent(new Event('resume')));};
+        const settled=v=>wait(v==='verified'?()=>window.__probe.e.verificationState==='verified':()=>window.__probe.e.verificationState==='unknown'&&!window.__probe.e.loading);
+        await page.evaluate(()=>{localStorage.removeItem('sleepy.plusOffline.v1');localStorage.removeItem('sleepy.plusPolicy.v1');sessionStorage.clear()});
+        await page.goto(base+'/?view=entitlements');await settled('verified');
+        // Never Plus offline without a previous verification.
+        await go(()=>{window.__enforced=true});await wait(()=>window.__probe.e.enforcementEnabled&&window.__probe.e.verificationState==='verified');
+        await go(()=>{window.__resolutionFailure=true});await settled('unknown');
+        assert.deepEqual(await local(),{local:false,family:false,tier:null,until:null,v:'unknown'},'no previous verification, no offline Plus');
+        await go(()=>{window.__resolutionFailure=false;window.__tier='plus';window.__until=null});await wait(()=>window.__probe.e.isPlus);
+        await go(()=>{window.__resolutionFailure=true});await settled('unknown');
+        let o=await local();assert.equal(o.local,true,'verified Plus survives going offline');assert.equal(o.family,false,'server features stay locked offline');assert.equal(o.tier,null,'offline is not verified Plus');
+        assert.ok(Math.abs(Date.parse(o.until)-Date.now()-86400000)<60000,'bounded to 24 h after the last verification');
+        // Never past the known paid end.
+        await go(()=>{window.__resolutionFailure=false;window.__until=new Date(Date.now()+1200).toISOString()});await wait(()=>window.__probe.e.isPlus&&window.__probe.e.validUntil);
+        await go(()=>{window.__resolutionFailure=true});await settled('unknown');assert.equal((await local()).local,true);
+        await wait(()=>!window.__probe.e.canUse('advanced_analysis'));assert.equal((await local()).until,null,'expired at the paid end while offline');
+        // Confirmed downgrade removes offline Plus immediately.
+        await go(()=>{window.__resolutionFailure=false;window.__until=null});await wait(()=>window.__probe.e.isPlus);
+        await go(()=>{window.__tier='free'});await wait(()=>window.__probe.e.tier==='free');
+        await go(()=>{window.__resolutionFailure=true});await settled('unknown');assert.equal((await local()).local,false,'downgrade is not undone offline');
+        // Confirmed access denial (removed from the household) removes it too.
+        await go(()=>{window.__resolutionFailure=false;window.__tier='plus'});await wait(()=>window.__probe.e.isPlus);
+        await go(()=>{window.__resolutionDenied=true});await settled('unknown');assert.equal((await local()).local,false,'denial revokes offline Plus');
+        await go(()=>{window.__resolutionDenied=false;window.__resolutionFailure=true});await settled('unknown');assert.equal((await local()).local,false);
+        // Household switching: each household only uses its own verification.
+        await go(()=>{window.__resolutionFailure=false;window.__candidates=[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}];window.__probe.h.refresh()});
+        await wait(()=>window.__probe.h.candidates.length===2);
+        await page.evaluate(()=>{window.__tier='plus';window.__probe.h.choose('A')});await wait(()=>window.__probe.h.householdId==='A'&&window.__probe.e.isPlus);
+        await page.evaluate(()=>{window.__resolutionFailure=true;window.__probe.h.choose('B')});await wait(()=>window.__probe.h.householdId==='B');await settled('unknown');
+        assert.equal((await local()).local,false,'household B never inherits A\'s Plus');
+        await page.evaluate(()=>window.__probe.h.choose('A'));await wait(()=>window.__probe.h.householdId==='A');await settled('unknown');
+        assert.equal((await local()).local,true,'household A keeps its own verified Plus offline');
+        // Another account on the device never inherits it.
+        await page.evaluate(()=>window.__setUser('other'));await wait(()=>window.__probe.h.userId==='other'&&window.__probe.h.candidates.length===2);
+        await page.evaluate(()=>window.__probe.h.choose('A'));await wait(()=>window.__probe.h.householdId==='A');await settled('unknown');
+        assert.equal((await local()).local,false,'other user does not inherit offline Plus');
+        await page.evaluate(()=>window.__setUser('user'));
+        // Cold start offline restores previously verified Plus for the same user and household.
+        await page.goto(base+'/?view=entitlements&multiple&offline-entitlement');await wait(()=>window.__probe?.h.householdId==='A'&&window.__probe.e.verificationState==='unknown'&&!window.__probe.e.loading);
+        await page.evaluate(()=>{window.__enforced=true});await go(()=>{});await settled('unknown');
+        assert.equal((await local()).local,true,'offline cold start keeps verified Plus');
+        await page.evaluate(()=>{localStorage.removeItem('sleepy.plusOffline.v1');localStorage.removeItem('sleepy.plusPolicy.v1')});
+      }
       // First resolution loading: no paywall flash and no premium content until verified.
       await page.addInitScript(()=>{if(location.search.includes('slow-entitlement')){window.__resolutionDelay=1500;try{localStorage.removeItem('sleepy.plusPolicy.v1')}catch{}}});
       await page.goto(base+'/log/insights?lang=en&section=planning&slow-entitlement');await page.waitForSelector('main');await page.waitForTimeout(300);
