@@ -1,4 +1,5 @@
 import { privateNotification } from "../_shared/privateNotification.ts";
+import { allowedPushEndpoint } from "../_shared/reminderAuth.ts";
 import { endLiveActivities } from "./liveActivities.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
@@ -21,16 +22,6 @@ interface SleepEventPayload {
   actor_user_id: string | null;
 }
 
-/*
- * Server-side text. There is currently no per-user language preference
- * stored in Supabase (the app's language setting lives only in each
- * browser's localStorage), so this mirrors the existing
- * check-feeding-reminders precedent of hardcoding one language rather than
- * guessing - Norwegian, since that is this app's default and the language
- * used in its own example. Structured as a small lookup so a future
- * per-user language column could plug in without reshaping the function.
- */
-export 
 /*
  * True only when the caller presented the exact shared secret configured
  * for this deployment. Exported for testing; the deployment always has a
@@ -231,6 +222,7 @@ export default {
       let sent = 0;
 
       for (const subscription of subscriptions ?? []) {
+        if (!allowedPushEndpoint(subscription.endpoint)) continue;
         try {
           await webpush.sendNotification(
             {

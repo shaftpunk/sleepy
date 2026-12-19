@@ -18,8 +18,9 @@ export default defineConfig(async ({ mode }) => {
     define: { ...(backend ? testConfig(backend).define : {}), __SLEEPY_TEST_NATIVE__: mode === "native" && test },
     build: {
       outDir: mode === "native" ? (test ? "dist-ios-test" : "dist-ios") : "dist",
-      rollupOptions: mode === "native" ? undefined : {
-        input: {
+      rolldownOptions: {
+        output: { minify: { compress: { dropConsole: true } } },
+        input: mode === "native" ? undefined : {
           app: fileURLToPath(new URL("./index.html", import.meta.url)),
         },
       },

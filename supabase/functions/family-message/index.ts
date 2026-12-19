@@ -1,4 +1,5 @@
 import { privateNotification } from "../_shared/privateNotification.ts";
+import { allowedPushEndpoint } from "../_shared/reminderAuth.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
@@ -149,6 +150,7 @@ export default {
       });
 
       for (const subscription of subscriptions ?? []) {
+        if (!allowedPushEndpoint(subscription.endpoint)) continue;
         summary.attempted++;
 
         try {

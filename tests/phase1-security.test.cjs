@@ -4,6 +4,21 @@ const fs=require('node:fs')
 const {householdDatabase,asUser,uuid}=require('./helpers/household-database.cjs')
 const read=p=>fs.readFileSync(p,'utf8')
 const migration=name=>read('supabase/migrations/'+name+'.sql')
+test('legacy message content and family identifiers cannot enter lock-screen payloads', async()=>{
+  const {validateFamilyMessageRequest}=await import('../supabase/functions/family-message/validation.ts')
+  const {privateNotification}=await import('../supabase/functions/_shared/privateNotification.ts')
+  const babyId='11111111-1111-4111-8111-111111111111'
+  const request={baby_id:babyId,message:'private fixture',title:'private fixture',url:'/private'}
+  assert.deepEqual(validateFamilyMessageRequest(request),{babyId})
+  assert.equal(validateFamilyMessageRequest({message:'private fixture'}),null)
+  for(const kind of ['family','sleep','feeding']){
+    const notice=privateNotification(kind,request)
+    assert.deepEqual(Object.keys(notice).sort(),['body','title','url'])
+    assert.equal(notice.title,'Sleepy')
+    assert.ok(['/settings/family','/log','/'].includes(notice.url))
+    assert.doesNotMatch(JSON.stringify(notice),/private|11111111/)
+  }
+})
 test('Apple code exchange requires matching identity and nonce before revocation', async()=>{
   const { revokeAppleAuthorization } = await import('../supabase/functions/_shared/appleErasure.ts')
   const input={code:'fixture-code',nonce:'a'.repeat(64),subject:'subject',clientId:'client',secret:'fixture-secret'}
