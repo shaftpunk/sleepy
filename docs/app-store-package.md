@@ -28,7 +28,7 @@ Reuses [store-submission.md](store-submission.md) for the descriptions and keywo
 | Device class | Size | Count | Needed? |
 |---|---|---|---|
 | iPhone (largest Dynamic Island class) | 1320 × 2868 portrait (App Store Connect scales down to smaller iPhones) | 3–5 (min 1, max 10) | **M** |
-| iPad 13-inch | 2064 × 2752 portrait | min 1 | **M only while the app declares iPad support** (`TARGETED_DEVICE_FAMILY = 1,2` in build 53) |
+| iPad 13-inch | 2064 × 2752 portrait | min 1 | **Not needed:** version 1.0 is iPhone only (decision B, build 54) |
 
 Suggested set (both languages, synthetic demo household): Home with active sleep timer, Log, Insights (Free), Family roles, Sleepy Plus page. Capture on an iPhone 16/17 Pro Max class device or simulator with the demo account. No app preview video (O).
 

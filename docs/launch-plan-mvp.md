@@ -93,11 +93,14 @@ Custom domain, dedicated mailboxes, PITR, monitoring tools, the web push clean-u
 
 **Total:** Claude about 9–11 h, you about 8–10 h; elapsed about 3 working days plus Apple review.
 
-## Decisions needed now
+## Decisions (made 19 Dec 2026)
 
-- **A. Health data position:** precautionary explicit consent (recommended, needs build 54) or "not health data" (no consent change, higher legal risk).
-- **B. Device support:** iPhone-only for launch (recommended; removes iPad screenshots and iPad review risk; free in build 54) or keep iPad.
-- **C. Availability:** Norway only at launch (recommended; no DSA trader publication) or Norway and EU.
+- **A. Health data:** precautionary explicit guardian consent at child creation, plus a one-time non-blocking prompt for existing children (build 54 + small migration).
+- **B. Devices:** iPhone only for version 1.0 (build 54 sets `TARGETED_DEVICE_FAMILY = 1`); no iPad screenshots.
+- **C. Availability:** Norway only at launch; no DSA trader declaration.
+- **Contact:** existing published contact address and registered business address (supersedes privacy decision 1).
+
+**Final release candidate (build 54) scope, nothing else:** consent statement v2 and existing-children prompt (with migration), deletion deadline text, automatic-renewal line, iPhone-only, `ITSAppUsesNonExemptEncryption = NO`. Creating it requires separate approval.
 
 ## Readiness (revised)
 
