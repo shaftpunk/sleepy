@@ -50,5 +50,42 @@ test('privacy safeguards limit authority, rights requests and retention to their
       assert.deepEqual(await summary(true),{invitations:0,sound_events:1,prediction_observations:0,rights_cases:1});
       assert.equal(await scalar('select count(*)::int from public.sleep_sound_events'),1);
       assert.equal(await scalar('select count(*)::int from public.prediction_observations'),1);
+      await db.exec(`
+        alter table feed add column deleted_at timestamptz;
+        alter table sleep_sound_events add column sleep_id uuid references sleep on delete cascade;
+        alter table prediction_observations add column source_sleep_id uuid references sleep on delete cascade;
+        create table sleep_breaks(sleep_id uuid,previous_id uuid);
+        create table settling_attempts(sleep_id uuid,source_id uuid);
+        create table notification_settings(last_feeding_notification_for uuid);
+        create table push_subscriptions(updated_at timestamptz);
+        create table native_push_tokens(installation_id uuid primary key,last_seen_at timestamptz);
+        create table live_activity_tokens(installation_id uuid references native_push_tokens on delete cascade,
+          sleep_id uuid references sleep on delete cascade,expires_at timestamptz);
+        insert into sleep(id,baby_id,deleted_at) values ('${uuid(514)}','${result.baby_id}',now()-interval '31 days');
+        update prediction_observations set source_sleep_id='${uuid(514)}';
+        insert into feed values (gen_random_uuid(),'${result.baby_id}',now()-interval '31 days'),
+          (gen_random_uuid(),'${result.baby_id}',now()-interval '29 days');
+        insert into push_subscriptions values(now()-interval '91 days'),(now());
+        insert into native_push_tokens values ('${uuid(515)}',now()-interval '91 days');
+        insert into live_activity_tokens values ('${uuid(515)}','${uuid(514)}',now()-interval '1 day');
+      `);
+      await db.exec(fs.readFileSync('supabase/migrations/20261218130000_privacy_retention_completion.sql','utf8'));
+      await db.exec("insert into private.privacy_retention_holds values ('expired_live_activity',now())");
+      const applyDevices = () => db.query('select * from private.run_privacy_retention(true,true)');
+      assert.equal((await summary(false)).soft_deleted_feed,1);
+      assert.equal(await scalar('select count(*)::int from feed'),2);
+      await summary(true);
+      assert.equal(await scalar('select count(*)::int from push_subscriptions'),2);
+      await applyDevices();
+      for (const table of ['sleep','feed','push_subscriptions','live_activity_tokens','native_push_tokens'])
+        assert.equal(await scalar('select count(*)::int from '+table),1);
+      await db.exec("delete from private.privacy_retention_holds where category='expired_live_activity'");
+      await applyDevices();
+      assert.equal((await summary(false)).soft_deleted_sleep,0);
+      await db.exec("delete from private.privacy_retention_holds where category='prediction_observations'");
+      await applyDevices();
+      for (const table of ['sleep','live_activity_tokens','native_push_tokens'])
+        assert.equal(await scalar('select count(*)::int from '+table),0);
+      assert.equal(await scalar('select count(*)::int from private.privacy_retention_audit'),36);
     } finally { await db.close(); }
   });

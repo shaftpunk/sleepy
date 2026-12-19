@@ -44,9 +44,12 @@ begin
   for item in select * from (values
     ('soft_deleted_sleep','public.sleep', $sleep$
       target.deleted_at <= now()-interval '30 days'
+      and not exists(select 1 from public.sleep_sound_events e where e.sleep_id=target.id)
+      and not exists(select 1 from public.prediction_observations o where o.source_sleep_id=target.id)
       and not exists(select 1 from public.sleep_breaks b where target.id in (b.sleep_id,b.previous_id))
       and not exists(select 1 from public.settling_attempts s where target.id in (s.sleep_id,s.source_id))
-      and not exists(select 1 from public.live_activity_tokens l where l.sleep_id=target.id and l.expires_at>now())
+      -- Never cascade through an activity hold or the separate device opt-in.
+      and not exists(select 1 from public.live_activity_tokens l where l.sleep_id=target.id)
     $sleep$,false),
     ('soft_deleted_feed','public.feed', $feed$
       target.deleted_at <= now()-interval '30 days'
@@ -57,7 +60,7 @@ begin
     $web$,true),
     ('stale_native_push','public.native_push_tokens', $native$
       target.last_seen_at < now()-interval '90 days'
-      and not exists(select 1 from public.live_activity_tokens l where l.installation_id=target.installation_id and l.expires_at>now())
+      and not exists(select 1 from public.live_activity_tokens l where l.installation_id=target.installation_id)
     $native$,true),
     ('expired_live_activity','public.live_activity_tokens', $activity$
       target.expires_at <= now()
