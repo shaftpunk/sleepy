@@ -48,6 +48,8 @@ export default function Analysis() {
     loading,
   } = useAnalyticsData(
     currentBabyId,
+    undefined,
+    { feeds: true },
   );
 
   const [now, setNow] = useState(

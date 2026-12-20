@@ -1895,6 +1895,19 @@
   text-align: center;
 }
 
+.notification-feature-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .45em;
+  vertical-align: -.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .notification-settings__warning {
   padding: 12px 14px;
   border-radius: 12px;

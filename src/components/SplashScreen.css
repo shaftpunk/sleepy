@@ -17,7 +17,9 @@
   animation: sleepy-pulse ease-in-out both;
 }
 
-.splash-content svg {
+.splash-content .splash-app-icon {
+  border-radius: 18px;
+  object-fit: contain;
   filter: drop-shadow(0 0 18px #ffb69355);
 }
 

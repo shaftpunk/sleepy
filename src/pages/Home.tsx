@@ -7,7 +7,10 @@ import SleepTimeSheet from "../components/SleepTimeSheet";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAppStore } from "../stores/appStore";
 import { getActiveSleep, getLastCompletedSleep, startSleep, stopSleep, undoSleepAction, type SleepRecord } from "../services/sleepService";
-import { getLastFeed, type FeedRecord } from "../services/feedService";
+import { getLastFeed, getLastSidedBreastFeed, type FeedRecord } from "../services/feedService";
+import { normalizeFeedRows } from "../analytics/normalize";
+import { ANALYTICS_WINDOW_DAYS } from "../services/sleepHistoryCache";
+import { onAppActive } from "../lib/appLifecycle";
 import { getRecentDiaperChanges, type DiaperChange } from "../services/diaperService";
 import { subscribeToSleepChanges } from "../services/sleepRealtime";
 import { subscribeToFeedChanges } from "../services/feedRealtime";
@@ -118,7 +121,10 @@ function HomeActivity() {
     return () => window.clearTimeout(timeout);
   }, [undo]);
   const [now, setNow] = useState(Date.now);
-  const { sessions, active, feeds, sleepRows, isSleepHistoryCurrent } = useAnalyticsData(currentBabyId);
+  const { sessions, active, sleepRows, isSleepHistoryCurrent } = useAnalyticsData(currentBabyId);
+  // Only the latest breast feed with a side in the analysis window feeds the
+  // next-side suggestion; Home no longer downloads 35 days of feeds for it.
+  const [sidedFeed, setSidedFeed] = useState<Pick<FeedRecord, "id" | "baby_id" | "starttime" | "feedtype" | "side"> | null>(null);
   const planning = canUse("advanced_analysis");
   const nextSleep = useNextSleepPrediction(planning ? sessions : noHistory, planning ? active : null, now, currentBaby?.birth_date, planning);
   const shadowMinute = import.meta.env.VITE_PREDICTION_SHADOW === "true" && lastSleep?.endtime
@@ -150,7 +156,8 @@ function HomeActivity() {
     if (!current && !upcomingWindow) return null;
     return calculateDailySleepForecast({ sessions, active: current, now: forecastMinute, nextSleep, ageDays: forecastAge });
   }, [planning, activeSleep, active, lastSleep?.id, upcomingWindow, sessions, forecastMinute, nextSleep, forecastAge]);
-  const nextFeedSide = computeNextFeedSide(feeds);
+  const nextFeedSide = useMemo(() => computeNextFeedSide(normalizeFeedRows(sidedFeed?.baby_id === currentBabyId ? [sidedFeed as FeedRecord] : [])),
+    [sidedFeed, currentBabyId]);
   const sleepRequest = useRef(0);
   const feedRequest = useRef(0);
   const diaperRequest = useRef(0);
@@ -168,7 +175,14 @@ function HomeActivity() {
     if (!currentBabyId) return;
     const request = ++feedRequest.current;
     const feed = await getLastFeed(currentBabyId);
-    if (request === feedRequest.current) setLastFeed(feed?.baby_id === currentBabyId ? feed : null);
+    if (request !== feedRequest.current) return;
+    setLastFeed(feed?.baby_id === currentBabyId ? feed : null);
+    // The newest feed overall is also the newest sided breast feed when it is
+    // one; only otherwise is the one-row breast-side lookup needed.
+    const from = new Date(Date.now() - ANALYTICS_WINDOW_DAYS * 86400000).toISOString();
+    const sided = feed?.baby_id === currentBabyId && feed.feedtype === "breast" && feed.side != null && Date.parse(feed.starttime) >= Date.parse(from)
+      ? feed : await getLastSidedBreastFeed(currentBabyId, from);
+    if (request === feedRequest.current) setSidedFeed(sided?.baby_id === currentBabyId ? sided : null);
   }
 
   async function loadDiaperData() {
@@ -188,8 +202,18 @@ function HomeActivity() {
       void refreshFeed();
       void loadDiaperData().catch(report);
     };
-    const refreshIfVisible = () => { if (document.visibilityState === "visible") refresh(); };
     refresh();
+    // A burst of Realtime events (start + settling update, split = two rows)
+    // becomes one re-read per kind.
+    const timers: number[] = [];
+    const burst = (run: () => unknown) => {
+      let timer: number | undefined;
+      return () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { void run(); }, 200);
+        timers.push(timer);
+      };
+    };
     function confirmed(event: Event) {
       const c = (event as CustomEvent<Command>).detail;
       if (c.p_baby !== currentBabyId) return;
@@ -198,22 +222,18 @@ function HomeActivity() {
       void refreshSleep();
     }
     window.addEventListener("sleepy:settled", confirmed);
-    const unsubscribeSleep = subscribeToSleepChanges(currentBabyId, refreshSleep);
-    const unsubscribeFeed = subscribeToFeedChanges(currentBabyId, refreshFeed);
-    const unsubscribeDiapers = subscribeHomeDiapers(currentBabyId, () => void loadDiaperData().catch(report));
-    document.addEventListener("visibilitychange", refreshIfVisible);
-    document.addEventListener("resume", refreshIfVisible);
-    window.addEventListener("online", refreshIfVisible);
-    window.addEventListener("focus", refreshIfVisible);
+    const unsubscribeSleep = subscribeToSleepChanges(currentBabyId, burst(refreshSleep));
+    const unsubscribeFeed = subscribeToFeedChanges(currentBabyId, burst(refreshFeed));
+    const unsubscribeDiapers = subscribeHomeDiapers(currentBabyId, burst(() => loadDiaperData().catch(report)));
+    // One coalesced activation instead of visibilitychange + resume + online + focus.
+    const unsubscribeActive = onAppActive(refresh);
     return () => {
       window.removeEventListener("sleepy:settled", confirmed);
       unsubscribeSleep();
       unsubscribeFeed();
       unsubscribeDiapers();
-      document.removeEventListener("resume", refreshIfVisible);
-      window.removeEventListener("online", refreshIfVisible);
-      document.removeEventListener("visibilitychange", refreshIfVisible);
-      window.removeEventListener("focus", refreshIfVisible);
+      unsubscribeActive();
+      timers.forEach(timer => window.clearTimeout(timer));
     };
     // These readers close over the baby ID. The parent remounts this view on a baby switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps

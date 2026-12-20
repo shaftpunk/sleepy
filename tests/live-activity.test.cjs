@@ -162,7 +162,7 @@ function sleepWriter({ databaseError = false, presentationError = false } = {}) 
     return q;
   };
   const notifier = load('src/services/sleepPresentationEvents.ts', {}, { Event: class {}, window: { dispatchEvent(event) { if(!event.sleepChange?.snapshot)notifications++; if (presentationError) throw Error('UI failed'); } } });
-  const supabase = { from: query, auth: { getUser: async () => ({ data: { user: { id: 'user' } }, error: null }) },
+  const supabase = { from: query, auth: { getSession: async () => ({ data: { session: { user: { id: 'user' } } }, error: null }) },
     rpc: (_name, args) => ({ single: async () => ({ data: { ...record, endtime: args.p_ended_at }, error: databaseError ? Error('DB failed') : null }) }) };
   const command = load('src/services/endSleepCommand.ts', { '../lib/supabase': { supabase }, './sleepPresentationEvents': notifier });
   const service = load('src/services/sleepService.ts', {
@@ -280,12 +280,17 @@ test('Home active-sleep read publishes the exact successful snapshot; errors pub
   const beforeWrite=reads.getActiveSleep('baby');notifier.notifySleepPresentationChanged();release({data:null,error:null});await beforeWrite;
   assert.equal(events.filter(event=>event.snapshot).length,1,'a read started before a successful write cannot dismiss its newer activity');
   let count=0;query.maybeSingle=()=>++count===1?new Promise(resolve=>{release=resolve;}):Promise.resolve({data:{...f.sleep,id:'new-active'},error:null});
-  const older=reads.getActiveSleep('baby');await reads.getActiveSleep('baby');release({data:null,error:null});await older;await Promise.all(deliveries);
+  // Identical concurrent reads (Home + Live Activity on resume) share one request.
+  const first=reads.getActiveSleep('baby'),same=reads.getActiveSleep('baby');assert.equal(count,1,'concurrent identical reads share one request');
+  // A Realtime change from another device starts a new read that must win.
+  notifier.noteRemoteSleepChange('baby');
+  const older=first;await reads.getActiveSleep('baby');assert.equal(count,2,'a read after a remote change is never served by an older request');
+  release({data:null,error:null});await older;await same;await Promise.all(deliveries);
   assert.equal(events.at(-1).snapshot.activeSleepId,'new-active','an older read cannot overtake the latest authoritative snapshot');
 });
 
 test('app lifecycle scopes to selected baby and native didBecomeActive recovers a missed early resume',async()=>{
-  const f=fixture(),effects=[],nativeEvents=new Map(),windowEvents=new Map();
+  const f=fixture(),effects=[],nativeEvents=new Map(),windowEvents=new Map(),activations=[];
   f.records.set('baby',f.sleep);f.bridge.addListener=async(name,callback)=>{nativeEvents.set(name,callback);return {remove:async()=>nativeEvents.delete(name)};};
   f.document.addEventListener=()=>{};f.document.removeEventListener=()=>{};
   const store={babies:[f.baby,{id:'other',name:'Alex'}],currentBabyId:'baby'};
@@ -293,12 +298,16 @@ test('app lifecycle scopes to selected baby and native didBecomeActive recovers 
     '../entitlements/preview':{useFeatureAccess:()=>()=>false,usePaidUntil:()=>null},react:{useEffect:fn=>effects.push(fn)},'../auth/AuthProvider':{useAuth:()=>({user:{id:'owner'},loading:false})},
     '../stores/appStore':{useAppStore:selector=>selector(store)},'../services/liveActivityService':f.service,
     '../services/sleepPresentationEvents':{SLEEP_PRESENTATION_CHANGED:'changed'},'../services/sleepRealtime':{subscribeToSleepChanges:()=>()=>{}},
+    '../lib/appLifecycle':{onAppActive:listener=>{activations.push(listener);return ()=>{};}},
   },{document:f.document,window:{addEventListener:(name,cb)=>windowEvents.set(name,cb),removeEventListener:()=>{}}}).default;
   component();const cleanup=effects.map(effect=>effect());await new Promise(r=>setImmediate(r));
   assert.deepEqual(Array.from(f.contexts[0].babyIds),['baby']);
   f.records.clear();f.document.hidden=true;await f.service.refreshSleepLiveActivities();const count=f.calls.length;
-  f.document.hidden=false;nativeEvents.get('foreground')();await new Promise(r=>setImmediate(r));
+  f.document.hidden=false;nativeEvents.get('foreground')();activations.forEach(listener=>listener({hiddenMs:1000,reconnected:false}));
+  // Native foreground + web activation arrive together and are coalesced into one refresh.
+  await new Promise(r=>setTimeout(r,200));await new Promise(r=>setImmediate(r));
   assert.ok(f.calls.length>count);assert.equal(f.calls.at(-1)[1].sleeps.length,0);
+  assert.equal(f.calls.slice(count).filter(call=>call[0]===f.calls.at(-1)[0]).length,1,'one reconcile for the burst');
   for(const close of cleanup)close?.();
 });
 

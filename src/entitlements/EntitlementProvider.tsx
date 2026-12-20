@@ -2,12 +2,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useHouseholdContext } from "../households/HouseholdContextProvider";
 import { registerBeforeSignOut, sessionGeneration, isSessionGenerationCurrent } from "../auth/sessionLifecycle";
 import { resolveHouseholdEntitlements } from "../services/entitlementService";
-import { accessDeadline, effectiveEnforcement, entitlementAccess, sameHouseholdContext, type EntitlementResolution } from "./model";
+import { accessDeadline, ENFORCED_FREE_MS, effectiveEnforcement, entitlementAccess, sameHouseholdContext, type EntitlementResolution } from "./model";
 import { cachedEnforcement, cachedPlusUntil, forgetEntitlementCache, forgetPlus, rememberEnforcement, rememberPlus } from "./policyCache";
 import type { HouseholdContext } from "../households/context";
 import { usePurchaseEvidence } from "../purchases/PurchaseEvidenceContext";
 import type { PurchaseEvidence } from "../purchases/revenueCatModel";
 import {subscribeEntitlementReconciliation} from "../services/subscriptionReconciliationService";
+import { onAppActive } from "../lib/appLifecycle";
+
+/** Re-verify on app activation at most this often; purchases, restores and
+    reconciliation events still force an immediate check. */
+const ACTIVATION_RECHECK_MS = 30000;
 
 // offlineUntil: end of previously verified Plus for local features (0 = none).
 type Snapshot = { context: HouseholdContext; generation: number; deadline: number; resolution: EntitlementResolution | null; offlineUntil: number };
@@ -17,7 +22,10 @@ type Value = ReturnType<typeof entitlementAccess> & { householdId: string | null
 const Context = createContext<Value | undefined>(undefined);
 export function EntitlementProvider({ children }: { children: ReactNode }) {
   const purchaseEvidence = usePurchaseEvidence();
-  const { userId, babyId, householdId, candidates, loading: contextLoading } = useHouseholdContext();
+  const { userId, babyId, householdId, candidates, loading: contextLoading, refresh: refreshHousehold } = useHouseholdContext();
+  // Re-verify when the membership list really changes (roles, households), not
+  // when a revalidation returns an equal list.
+  const candidatesKey = candidates.map(candidate => candidate.id + ":" + candidate.role).join("|");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   // Independent of refresh requests: a stalled network or changing candidate list
   // must never extend a previously verified grant.
@@ -39,9 +47,10 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || !babyId || !householdId || contextLoading) return;
     const context = { userId, babyId, householdId };
-    let current = true, request = 0, timer: number | undefined;
+    let current = true, request = 0, timer: number | undefined, lastLoad = 0;
     async function load() {
       const version = ++request, generation = sessionGeneration();
+      lastLoad = Date.now();
       try {
         const resolution = await resolveHouseholdEntitlements(context.householdId);
         if (!current || version !== request || !isSessionGenerationCurrent(generation)) return;
@@ -54,7 +63,7 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
         setSnapshot({ context, generation, deadline, resolution: deadline > now ? resolution : null,
           offlineUntil: cachedPlusUntil(context.userId, context.householdId, now) ?? 0 });
         window.clearTimeout(timer);
-        const delay = Math.min(300000, Math.max(1000, deadline - Date.now() - 5000));
+        const delay = Math.min(ENFORCED_FREE_MS, Math.max(1000, deadline - Date.now() - 5000));
         timer = window.setTimeout(visible, delay);
       } catch (error) {
         if (!current || version !== request || !isSessionGenerationCurrent(generation)) return;
@@ -62,21 +71,35 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
         // verified policy applies, and only previously verified Plus within its bound.
         // An explicit access denial (no longer a member) is a confirmed revocation.
         if (deniedByServer(error)) forgetPlus(context.userId, context.householdId);
+        // Membership may have been removed: revalidate the household context now
+        // (replaces the household provider's former 60 s poll for this case).
+        if (deniedByServer(error)) refreshHousehold();
         setSnapshot({ context, generation, deadline: 0, resolution: null,
           offlineUntil: cachedPlusUntil(context.userId, context.householdId) ?? 0 });
         window.clearTimeout(timer); timer = window.setTimeout(visible, 60000);
       }
     }
-    function visible() {
+    function expire() {
       const now = Date.now();
       setSnapshot(old => !old ? old : (old.resolution && old.deadline <= now) || (old.offlineUntil && old.offlineUntil <= now)
         ? { ...old, resolution: old.deadline > now ? old.resolution : null, offlineUntil: old.offlineUntil > now ? old.offlineUntil : 0 } : old);
+    }
+    function visible() {
+      expire();
       if (!document.hidden) void load();
     }
-    void load(); document.addEventListener("visibilitychange", visible); document.addEventListener("resume", visible);
-    return () => { current = false; window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", visible); document.removeEventListener("resume", visible); };
-  }, [userId, babyId, householdId, candidates, contextLoading, revision]);
+    void load();
+    const offActive = onAppActive(({ hiddenMs, reconnected }) => {
+      expire();
+      // A real return from the background (a purchase may have happened on another
+      // device or in the App Store) or a reconnect always re-verifies; repeated
+      // focus/online events without a hide are throttled.
+      if (hiddenMs > 0 || reconnected || Date.now() - lastLoad >= ACTIVATION_RECHECK_MS) void load();
+    });
+    return () => { current = false; window.clearTimeout(timer); offActive(); };
+    // candidatesKey stands in for candidates: an equal list must not re-verify.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, babyId, householdId, candidatesKey, contextLoading, revision]);
   const context = userId && babyId && householdId ? { userId, babyId, householdId } : null;
   const scoped = !contextLoading && snapshot && isSessionGenerationCurrent(snapshot.generation) && sameHouseholdContext(context, snapshot.context) ? snapshot : null;
   const verified = scoped?.resolution ?? null;

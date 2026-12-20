@@ -18,6 +18,13 @@ export async function getHouseholdCandidates(userId: string, babyId: string): Pr
     return linked.has(household.id) && member ? [{ id: household.id, name: household.name, role: member.role as HouseholdRole }] : [];
   });
 }
+/** One-request access check (security-sensitive changes): the households, under
+    the caller's RLS, that link this baby. Throws when it cannot be answered. */
+export async function probeBabyAccess(babyId: string): Promise<Set<string>> {
+  const { data, error } = await supabase.from("baby_households").select("household_id").eq("baby_id", babyId);
+  if (error) throw new Error("Household access unavailable");
+  return new Set((data ?? []).map(row => row.household_id as string));
+}
 let channelId = 0;
 export function subscribeHouseholdContext(userId: string, babyId: string, refresh: () => void): () => void {
   try {

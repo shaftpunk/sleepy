@@ -45,7 +45,11 @@ self.addEventListener("push", (event: PushEvent) => {
   const options: NotificationOptions = {
     body: payload.body ?? "",
     icon: payload.icon ?? "/icons/icon-192.png",
-    badge: payload.badge ?? "/icons/icon-192.png",
+    // Existing senders use the full-color app icon as their badge. Android's
+    // small badge needs an alpha silhouette; preserve explicitly custom badges.
+    badge: payload.badge === "/icons/icon-192.png"
+      ? "/icons/badge-96.png"
+      : payload.badge ?? "/icons/badge-96.png",
     tag: payload.tag ?? "sleepy-notification",
 
     data: {

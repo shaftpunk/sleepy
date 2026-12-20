@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import type { BabyId } from "../stores/appStore";
+import SleepyIcon from "./SleepyIcon";
 
 import {
   attributePushSubscription,
@@ -277,11 +278,11 @@ export default function NotificationSettings({
   return (
     <section className="notification-settings">
       {(isNativeIOS() ? nativeState === "denied" : typeof Notification !== "undefined" && Notification.permission === "denied") &&
-        <p role="status">{t(isNativeIOS() ? "notifications.native_denied" : "settings.webNotificationDenied")}</p>}
+        <p role="status"><SleepyIcon name="warning" className="notification-feature-icon" />{t(isNativeIOS() ? "notifications.native_denied" : "settings.webNotificationDenied")}</p>}
       <div className="notification-settings__card">
         <div className="notification-setting-row">
           <div>
-            <strong>{t("notifications.pushNotifications")}</strong>
+            <strong><SleepyIcon name="notification" className="notification-feature-icon" />{t("notifications.pushNotifications")}</strong>
             <div className={pushEnabled ? "notification-status notification-status--enabled" : "notification-status"}>
               <span className="notification-status__dot" aria-hidden="true" />
               {t(pushEnabled ? "notifications.enabled" : "notifications.disabled")}
@@ -317,7 +318,7 @@ export default function NotificationSettings({
       <div className="notification-settings__card">
         <div className="notification-setting-row">
           <div>
-            <strong>{t("notifications.feedingReminderTitle")}</strong>
+            <strong><SleepyIcon name="feed" className="notification-feature-icon" />{t("notifications.feedingReminderTitle")}</strong>
 
             <p>
               {t("notifications.feedingReminderDescription")}
@@ -387,12 +388,14 @@ export default function NotificationSettings({
       {!pushEnabled &&
         feedingReminderEnabled && (
           <div className="notification-settings__warning">
+            <SleepyIcon name="warning" className="notification-feature-icon" />
             {t("notifications.warningPushDisabled")}
           </div>
         )}
 
       {message && (
         <p className="notification-settings__message" role="status">
+          <SleepyIcon name="notification" className="notification-feature-icon" />
           {message}
         </p>
       )}

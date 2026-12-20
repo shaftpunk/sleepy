@@ -4,10 +4,10 @@ exports.mock = (body) =>
   body.replace(
     "from(table){",
     `
- async rpc(){return {data:{homes:['Home A'],rows:Array.from({length:Number(new URLSearchParams(location.search).get('n'))},(_,i)=>({
+ async rpc(name){if(name==='recent_short_wakes')return {data:null,error:{code:'PGRST202'}};return {data:{homes:['Home A'],rows:Array.from({length:Number(new URLSearchParams(location.search).get('n'))},(_,i)=>({
  h:'Home A',b:'Baby A',day:'2026-11-'+String(1+i%28).padStart(2,'0'),today:'2026-11-28',event:String(i),cp:0,status:'resolved',reason:'warmup',p:i%25-9,r:i%19-6,hasp:true,hasr:true,prod:'A',model:'F',duration:42,nap:1,stops:0,success:10,lead:-12,span:10,active:10,hour:14,gap:90
  }))}}},
- from(table){if(table==='short_wakes'){const at=m=>new Date(Date.now()-m*60000).toISOString();return {select(){return this},eq(){return {data:[{baby_id:'baby',sleep_id:'clock-0',previous_id:'clock-1',began:at(22),wake:at(15),onset:at(12),endtime:at(8),continued:true}]}}}}
+ from(table){if(table==='short_wakes'){const at=m=>new Date(Date.now()-m*60000).toISOString();const rows=[{baby_id:'baby',sleep_id:'clock-0',previous_id:'clock-1',began:at(22),wake:at(15),onset:at(12),endtime:at(8),continued:true}];const q={select(){return q},eq(){return q},gte(){return q},limit(){return q},then(resolve){return Promise.resolve({data:rows,error:null}).then(resolve)}};return q}
  `,
   );
 exports.check = async (page, base, out, errors) => {

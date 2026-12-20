@@ -29,12 +29,24 @@ export function parseEntitlementResolution(value: unknown, householdId: string, 
 export function sameHouseholdContext(a: HouseholdContext | null, b: HouseholdContext | null): boolean {
   return Boolean(a && b && a.userId === b.userId && a.babyId === b.babyId && a.householdId === b.householdId);
 }
+const VERIFIED_GRANT_MS = 300_000;
+/** A confirmed Free result under an enforced policy grants nothing, so keeping it
+    longer can only keep the device more restricted; it is re-verified after
+    15 min while visible, and at once on return from the background, reconnect,
+    purchase, restore, reconciliation or a household change. */
+export const ENFORCED_FREE_MS = 900_000;
 // Never rely on a successful refresh to expire a previous authorization.
 export function accessDeadline(row: EntitlementResolution, received: number) {
   const server = Date.parse(row.verifiedAt);
-  const boundary = Math.min(Date.parse(row.recheckAt),
-    row.validUntil === null ? Infinity : Date.parse(row.validUntil));
-  return Math.min(boundary, received + Math.min(300_000, boundary - server));
+  const recheck = Date.parse(row.recheckAt);
+  if (row.tier === "free" && row.enforced === true) {
+    // Honour a scheduled server boundary (an override starting or ending) that
+    // is earlier than the server's routine 5-minute recheck.
+    const scheduled = recheck - server < VERIFIED_GRANT_MS - 1000 ? recheck : Infinity;
+    return Math.min(scheduled, received + ENFORCED_FREE_MS);
+  }
+  const boundary = Math.min(recheck, row.validUntil === null ? Infinity : Date.parse(row.validUntil));
+  return Math.min(boundary, received + Math.min(VERIFIED_GRANT_MS, boundary - server));
 }
 
 // Without a current verified resolution the household's last verified policy applies,

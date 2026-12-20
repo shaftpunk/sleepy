@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "../i18n";
+import SleepyIcon from "./SleepyIcon";
 import { liveActivityEnabled, subscribeLiveActivityPreference } from "../services/liveActivityPreference";
 import { setSleepLiveActivitiesEnabled } from "../services/liveActivityService";
 
@@ -17,7 +18,7 @@ export default function LiveActivitySettings() {
   return <section className="settings-card settings-card--stack">
     <div className="notification-setting-row">
       <div className="setting-copy">
-        <p className="setting-title" id="live-activity-label">{t("settings.liveActivity")}</p>
+        <p className="setting-title" id="live-activity-label"><SleepyIcon name="clock" className="notification-feature-icon" />{t("settings.liveActivity")}</p>
         <p className="muted" id="live-activity-description">{t("settings.liveActivityDescription")}</p>
       </div>
       <label className="notification-toggle">
@@ -27,6 +28,6 @@ export default function LiveActivitySettings() {
         <span className="notification-toggle__slider" />
       </label>
     </div>
-    {error && <p className="settings-error" role="alert">{t("settings.liveActivitySaveError")}</p>}
+    {error && <p className="settings-error" role="alert"><SleepyIcon name="warning" className="notification-feature-icon" />{t("settings.liveActivitySaveError")}</p>}
   </section>;
 }

@@ -86,7 +86,7 @@ test('entitlement service uses only the authenticated resolver and propagates un
 });
 test('real React provider starts loading without fabricating Plus and applies only a verified cached policy',()=>{
   const storage=new Map();
-  const app=loader({'../households/HouseholdContextProvider':{useHouseholdContext:()=>({userId:'u',babyId:'b',householdId:'A',loading:false})},
+  const app=loader({'../households/HouseholdContextProvider':{useHouseholdContext:()=>({userId:'u',babyId:'b',householdId:'A',candidates:[],loading:false,refresh:()=>{}})},
     '../services/subscriptionReconciliationService':{subscribeEntitlementReconciliation:()=>()=>{}},
     '../auth/sessionLifecycle':{sessionGeneration:()=>0,isSessionGenerationCurrent:()=>true,registerBeforeSignOut:()=>()=>{}},
     '../services/entitlementService':{resolveHouseholdEntitlements:async()=>{throw Error('not called by server render');}}},
@@ -188,6 +188,20 @@ test('live resolutions still recheck within five minutes and stop at the paid en
   assert.equal(model.accessDeadline(plus,received),Date.parse('2026-11-11T12:02:00Z'));
   const unlimited=model.parseEntitlementResolution({...payload('plus'),enforced:true,valid_until:null,recheck_at:'2026-11-11T13:00:00Z'},'A');
   assert.equal(model.accessDeadline(unlimited,received),received+300000);
+  // Plus never outlives five minutes, even with an unenforced policy or a late server recheck.
+  const unenforcedPlus=model.parseEntitlementResolution({...payload('plus'),enforced:false,valid_until:null,recheck_at:'2026-11-11T13:00:00Z'},'A');
+  assert.equal(model.accessDeadline(unenforcedPlus,received),received+300000);
+});
+test('a confirmed, enforced Free result is kept 15 minutes; it never extends anything that unlocks features',()=>{
+  const received=Date.parse('2026-11-11T12:00:00Z'),minute=60000;
+  const free=(fields)=>model.parseEntitlementResolution({...payload('free'),enforced:true,verified_at:'2026-11-11T12:00:00Z',recheck_at:'2026-11-11T12:05:00Z',...fields},'A');
+  assert.equal(model.ENFORCED_FREE_MS,15*minute);
+  assert.equal(model.accessDeadline(free({}),received),received+15*minute,'routine 5-minute recheck: kept 15 minutes');
+  assert.equal(model.accessDeadline(free({recheck_at:'2026-11-11T12:02:00Z'}),received),received+2*minute,'a scheduled server boundary (override) is honoured');
+  // Free with an unenforced policy unlocks everything: it keeps the five-minute bound.
+  const unenforcedFree=model.parseEntitlementResolution({...payload('free'),enforced:false,verified_at:'2026-11-11T12:00:00Z',recheck_at:'2026-11-11T12:05:00Z'},'A');
+  assert.equal(model.accessDeadline(unenforcedFree,received),received+5*minute);
+  assert.equal(model.entitlementAccess(free({}),true).canUse('advanced_analysis'),false,'the kept result grants nothing beyond Free');
 });
 test('offline Plus: only after verification, local features only, 24 h and paid-end bounds, scoped and revocable',()=>{
   const storage=new Map(),api=loader({}, {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})('src/entitlements/policyCache.ts');

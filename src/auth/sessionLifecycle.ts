@@ -5,7 +5,19 @@ const cleanup = new Set<() => Promise<void>>();
 
 export const sessionGeneration = () => generation;
 export const isSessionGenerationCurrent = (value: number) => value === generation;
-export function invalidateSessionWork() { generation++; }
+const invalidated = new Set<() => void>();
+/** Synchronous, in-memory cleanup on ANY session change: explicit sign-out,
+    account switch, an ended or revoked session, account deletion. */
+export function onSessionInvalidated(listener: () => void): () => void {
+  invalidated.add(listener);
+  return () => { invalidated.delete(listener); };
+}
+export function invalidateSessionWork() {
+  generation++;
+  for (const listener of [...invalidated]) {
+    try { listener(); } catch { /* One cache must not block the others. */ }
+  }
+}
 export function registerBeforeSignOut(handler: () => Promise<void>): () => void {
   cleanup.add(handler);
   return () => { cleanup.delete(handler); };

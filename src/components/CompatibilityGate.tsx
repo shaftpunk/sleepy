@@ -11,9 +11,13 @@ import Auth from "../pages/Auth";
 import BabyLoader from "./BabyLoader";
 import { LegalLinks } from "./LegalLinks";
 import { useAppStore } from "../stores/appStore";
+import { onAppActive, visibleInterval } from "../lib/appLifecycle";
 
 const cacheKey = "sleepy.compatibility.v1";
 const ios = Capacitor.getPlatform() === "ios";
+/** The policy changes a few times a year; re-read on activation at most this often. */
+const ACTIVATION_REFRESH_MS = 5 * 60000;
+const SAFETY_REFRESH_MS = 15 * 60000;
 
 async function identify() {
   if (!ios) return setClient("web", String(WEB_COMPATIBILITY));
@@ -28,10 +32,11 @@ export default function CompatibilityGate({ children }: { children: ReactNode })
   const [blocked, setBlocked] = useState<Policy | null | undefined>(undefined);
   const { t } = useTranslation();
   useEffect(() => {
-    let disposed = false, pending = false;
+    let disposed = false, pending = false, last = 0;
     async function refresh() {
       if (pending || document.hidden) return;
       pending = true;
+      last = Date.now();
       const client = await identify();
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 4000);
@@ -50,16 +55,15 @@ export default function CompatibilityGate({ children }: { children: ReactNode })
       else setBlocked(last => last ?? null);
     }
     void refresh();
-    const timer = window.setInterval(refresh, 300000);
-    window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    document.addEventListener("resume", refresh);
+    // Was: every 5 min plus each online/visibility/resume event (three events per resume).
+    const offSafety = visibleInterval(() => void refresh(), SAFETY_REFRESH_MS);
+    const offActive = onAppActive(({ reconnected }) => {
+      if (reconnected || Date.now() - last >= ACTIVATION_REFRESH_MS) void refresh();
+    });
     return () => {
       disposed = true;
-      window.clearInterval(timer);
-      window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      document.removeEventListener("resume", refresh);
+      offSafety();
+      offActive();
     };
   }, []);
   if (blocked === undefined) return <main className="auth-page">{t("common.loading")}</main>;

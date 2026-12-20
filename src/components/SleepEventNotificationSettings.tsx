@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../auth/AuthProvider";
+import SleepyIcon from "./SleepyIcon";
 import { useTranslation } from "../i18n";
 
 import {
@@ -102,7 +103,7 @@ export default function SleepEventNotificationSettings({
   return (
     <section className="settings-card settings-card--stack">
       <div className="setting-copy">
-        <p className="setting-title">{t("notifications.sleepEventsTitle")}</p>
+        <p className="setting-title"><SleepyIcon name="sleep" className="notification-feature-icon" />{t("notifications.sleepEventsTitle")}</p>
       </div>
 
       {loading ? (
@@ -145,7 +146,7 @@ export default function SleepEventNotificationSettings({
         </>
       )}
 
-      {message && <p className="notification-settings__message" role="status">{message}</p>}
+      {message && <p className="notification-settings__message" role="status"><SleepyIcon name="sleep" className="notification-feature-icon" />{message}</p>}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import {
 
 import { getMyBabies } from "../services/householdService";
 import { useAppStore } from "../stores/appStore";
+import { confirmBabyAccessRevoked, onBabyAccessSuspect } from "../households/accessRevocation";
 
 export default function BabyLoader({
   children,
@@ -53,7 +54,22 @@ export default function BabyLoader({
     }
 
     void loadBabies();
-    return () => { cancelled = true; };
+    // Suspected loss of access: confirm against the RLS-filtered baby list,
+    // then drop what the device holds for that baby and select another one.
+    const offSuspect = onBabyAccessSuspect((babyId) => {
+      if (cancelled) return;
+      void confirmBabyAccessRevoked(babyId, {
+        getBabies: getMyBabies,
+        currentBabyId: () => useAppStore.getState().currentBabyId,
+        setBabies,
+        select: (next) => {
+          if (next) { setCurrentBabyId(next); return; }
+          localStorage.removeItem("sleepy_current_baby_id");
+          useAppStore.setState({ currentBabyId: null });
+        },
+      });
+    });
+    return () => { cancelled = true; offSuspect(); };
   }, [
     currentBabyId,
     setBabies,

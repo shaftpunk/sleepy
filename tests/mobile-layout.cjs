@@ -56,7 +56,7 @@ const records = `${params}const now=Date.now(),iso=n=>new Date(n).toISOString();
 const failure = `const blocked=async()=>{throw Error('duplicate key value violates unique constraint synthetic_settings_test')};`;
 function mock(url) {
   if(process.argv.includes('--entitlements-only')&&url==='/src/auth/AuthProvider.tsx')return `import React from '/node_modules/.vite/deps/react.js';const {useSyncExternalStore}=React;let user='user';const listeners=new Set();window.__setUser=id=>{user=id;for(const f of listeners)f()};export const useAuth=()=>{const id=useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f)},()=>user);return {user:id?{id}:null,session:id?{user:{id}}:null,loading:false}};`;
-  if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export const subscribeHouseholdContext=()=>()=>{};`;
+  if(url.endsWith('/householdContextService.ts'))return `${params}export async function getHouseholdCandidates(user,baby){await new Promise(r=>setTimeout(r,window.__contextDelay||0));if(window.__contextFailure)throw Error('Synthetic offline');return window.__candidates||(p.has('multiple')?[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}]:[{id:'household',name:'Synthetic household',role:'owner'}])};export async function probeBabyAccess(user,baby){if(window.__contextFailure)throw Error('Synthetic offline');return new Set((await getHouseholdCandidates(user,baby)).map(c=>c.id))};export const subscribeHouseholdContext=()=>()=>{};`;
   if(url.endsWith('/entitlementService.ts'))return `import features from '/src/entitlements/features.json';export async function resolveHouseholdEntitlements(householdId){const tier=window.__tier||(new URLSearchParams(location.search).has('plus-entitled')?'plus':'free'),delay=window.__resolutionDelay||0;await new Promise(r=>setTimeout(r,delay));if(window.__resolutionDenied)throw Error('Household entitlements unavailable',{cause:{code:'42501'}});if(window.__resolutionFailure||new URLSearchParams(location.search).has('offline-entitlement')&&!window.__online)throw Error('Synthetic unavailable RPC');return {householdId,tier,isPlus:tier==='plus',features:Object.keys(features).filter(f=>tier==='plus'||features[f].requiredTier==='free'),verificationState:'verified',verifiedAt:new Date().toISOString(),validUntil:window.__until||null,recheckAt:new Date(Date.now()+300000).toISOString(),policyVersion:1,enforced:window.__enforced??${paidGate}}};`;
   if (url === '/src/auth/AuthProvider.tsx') return `${params}export const useAuth=()=>({user:{id:'user',email:'parent.with.a.long.synthetic.email@example.invalid',user_metadata:{full_name:'Emma Sofie Andersen'}},session:{user:{id:'user'}},loading:p.has('loading'),signOut:async()=>{window.__signedOut=true;}});`;
   if (url === '/src/services/diaperService.ts' && (clockOnly||logOnly||process.argv.includes('--care')||process.argv.includes('--today-summary')||process.argv.includes('--minimal-home')||process.argv.includes('--day-timeline'))) return `
@@ -121,7 +121,7 @@ function mock(url) {
     export async function splitSleep(id,at){if(!p.has("log-fixture"))return blocked();const row=sleeps.find(row=>row.id===id);sleeps.push({...row,id:id+"-split",starttime:at});row.endtime=at;}
     export async function createManualSleep(row){if(!p.has("log-fixture"))return blocked();sleeps.push({...row,id:"new-sleep"});}`;
   if(url.endsWith('/sleepEstimateService.ts')&&process.argv.includes('--home-only'))return params+`export const getActiveSleepEstimate=async sleep=>({classification:p.get('classification')||'SHORT_SLEEP_LIKE',estimatedWakeTime:!p.has('classification')||p.get('classification')==='SHORT_SLEEP_LIKE'?new Date(Date.parse(sleep.starttime)+57*60000).toISOString():null}),sleepEstimateHistoryRevision=()=>0,subscribeSleepEstimateHistory=()=>()=>{},publishSleepEstimateHistory=()=>{};`;
-  if (url === '/src/services/feedService.ts') return records + failure + `if(p.has("log-fixture"))window.__logFeeds=feeds;if(p.has("recent-variant")&&feeds[0])Object.assign(feeds[0],{feedtype:p.get("recent-variant"),amountml:null,side:null,note:null,starttime:"2026-11-16T06:00:00Z"});export async function countFeedsBetween(...args){window.__feedCountQuery=args;return p.has("empty")?0:4;} export const getLastFeed=async()=>feeds[0]||null,getRecentFeeds=async()=>feeds,getFeedsFromDate=async()=>feeds,getFeedsBetween=async(id,from,to)=>feeds.filter(row=>row.baby_id===id&&row.starttime>=from&&row.starttime<to);export async function createFeed(row){if(!p.has("log-fixture"))return blocked();feeds.push({...row,id:"new-feed"});}
+  if (url === '/src/services/feedService.ts') return records + failure + `if(p.has("log-fixture"))window.__logFeeds=feeds;if(p.has("recent-variant")&&feeds[0])Object.assign(feeds[0],{feedtype:p.get("recent-variant"),amountml:null,side:null,note:null,starttime:"2026-11-16T06:00:00Z"});export async function countFeedsBetween(...args){window.__feedCountQuery=args;return p.has("empty")?0:4;} export const getLastFeed=async()=>feeds[0]||null,getRecentFeeds=async()=>feeds,getFeedsFromDate=async()=>feeds,getLastSidedBreastFeed=async(id,from)=>feeds.filter(row=>row.baby_id===id&&row.feedtype==="breast"&&row.side!=null&&Date.parse(row.starttime)>=Date.parse(from)).sort((a,b)=>Date.parse(b.starttime)-Date.parse(a.starttime))[0]||null,getFeedsBetween=async(id,from,to)=>feeds.filter(row=>row.baby_id===id&&row.starttime>=from&&row.starttime<to);export async function createFeed(row){if(!p.has("log-fixture"))return blocked();feeds.push({...row,id:"new-feed"});}
 export async function updateFeed(id,row){if(!p.has("log-fixture"))return blocked();Object.assign(feeds.find(record=>record.id===id),row);}
 export async function deleteFeed(id){if(!p.has("log-fixture"))return blocked();feeds.splice(feeds.findIndex(row=>row.id===id),1);}`;
   if (url.endsWith('/sleepRealtime.ts')) return `export const subscribeToSleepChanges=()=>()=>{};`;
@@ -175,6 +175,8 @@ async function main() {
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("episode-fixture")){const r=sleeps[1],start=Date.parse(r.starttime);const second={...r,id:"continued",starttime:iso(start+38*60000),durationminutes:22};r.endtime=iso(start+30*60000);r.durationminutes=30;sleeps.push(second);window.__episode=[{baby_id:r.baby_id,sleep_id:second.id,previous_id:r.id,continued:true,began:r.starttime,wake:r.endtime,onset:second.starttime,endtime:second.endtime}]}';
+      // The interrupted-sleep read tries the recent_short_wakes RPC first; answer as production does while it is not installed.
+      if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('export const supabase={','export const supabase={async rpc(name){return name==="recent_short_wakes"?{data:null,error:{code:"PGRST202"}}:{data:null,error:null}},');
       if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('async limit(){return {data:[],error:null};}', 'async limit(){return {data:table==="short_wakes"?window.__episode||[]:[],error:null};}');
       if(process.argv.includes('--compatibility-only') && u.pathname.includes('@capacitor_core')){
         body=body.replace("getPlatform:()=>'ios'", "getPlatform:()=>location.search.includes('web')?'web':'ios'");
@@ -322,7 +324,7 @@ async function main() {
         assert.ok(await page.locator('a[href*="/support"]').count());
         assert.equal(await page.locator('#supported').count(),0);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-        await page.evaluate(()=>{window.offlinePolicy=true;document.dispatchEvent(new Event('resume'))});
+        await page.evaluate(()=>{window.offlinePolicy=true;window.dispatchEvent(new Event('offline'));document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
         await page.waitForTimeout(150);
         assert.equal(await page.locator('#supported').count(),0);
         await page.evaluate(()=>{window.minimum=1;window.offlinePolicy=false;window.dispatchEvent(new Event('online'))});
@@ -337,15 +339,15 @@ async function main() {
       await wait(()=>window.__probe?.e.verificationState==='verified');
       assert.deepEqual(await state(),{user:'user',baby:'baby',household:'household',loading:false,tier:'free',isPlus:false,verification:'verified',canUse:!paidGate,wouldAllow:false});
       // Household-scoped server policy: enforce, survive a failed refresh from cache, then release.
-      await page.evaluate(()=>{window.__enforced=true;document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__enforced=true;document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.enforcementEnabled===true);assert.equal((await state()).canUse,false);
-      await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.verificationState==='unknown');assert.equal((await state()).canUse,false,'failed refresh keeps the verified enforcement');
-      await page.evaluate(()=>{window.__resolutionFailure=false;window.__enforced=undefined;document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__resolutionFailure=false;window.__enforced=undefined;document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.verificationState==='verified');assert.equal((await state()).canUse,!paidGate);
-      await page.evaluate(()=>{window.__tier='plus';document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__tier='plus';document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.isPlus);assert.equal((await state()).wouldAllow,true);
-      await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__resolutionFailure=true;document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.verificationState==='unknown');assert.equal((await state()).tier,null);assert.equal((await state()).canUse,!paidGate);
       await page.evaluate(()=>{window.__resolutionFailure=false;window.__candidates=[{id:'A',name:'Household A',role:'viewer'},{id:'B',name:'Household B',role:'parent'}];window.__probe.h.refresh()});
       await wait(()=>window.__probe.h.candidates.length===2);assert.equal((await state()).household,null,'multiple households require choice');
@@ -394,7 +396,7 @@ async function main() {
           assert.equal(await page.locator('.sleep-rhythm-days > li').count(),14);
         }
         if (paidGate && plus) {
-          await page.evaluate(()=>{window.__tier='free';document.dispatchEvent(new Event('resume'))});
+          await page.evaluate(()=>{window.__tier='free';document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
           await page.waitForFunction(()=>!document.querySelector('.longer-history'));
           assert.equal(await page.locator('.sleep-rhythm-days > li').count(),7);
         }
@@ -419,9 +421,9 @@ async function main() {
       }
       await page.goto(base+'/?view=entitlements');
       await wait(()=>window.__probe?.e.tier==='free');
-      await page.evaluate(()=>{localStorage.setItem('plus','true');sessionStorage.setItem('sleepy.review','plus');window.__tier='plus';window.__until=new Date(Date.now()+600).toISOString();document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{localStorage.setItem('plus','true');sessionStorage.setItem('sleepy.review','plus');window.__tier='plus';window.__until=new Date(Date.now()+600).toISOString();document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await wait(()=>window.__probe.e.isPlus);
-      await page.evaluate(()=>{window.__resolutionDelay=5000;document.dispatchEvent(new Event('resume'))});
+      await page.evaluate(()=>{window.__resolutionDelay=5000;document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});
       await page.waitForTimeout(850);
       assert.equal((await state()).canUse,!paidGate);
       assert.equal((await state()).isPlus,false);
@@ -429,7 +431,7 @@ async function main() {
       // up to 24 h, never past the paid end; a confirmed Free result or denial ends it at once.
       {
         const local=()=>page.evaluate(()=>({local:window.__probe.e.canUse('advanced_analysis'),family:window.__probe.e.canUse('family'),tier:window.__probe.e.tier,until:window.__probe.e.validUntil,v:window.__probe.e.verificationState}));
-        const go=async patch=>{await page.evaluate(patch);await page.evaluate(()=>document.dispatchEvent(new Event('resume')));};
+        const go=async patch=>{await page.evaluate(patch);await page.evaluate(()=>{document.dispatchEvent(new Event('pause'));document.dispatchEvent(new Event('resume'))});};
         const settled=v=>wait(v==='verified'?()=>window.__probe.e.verificationState==='verified':()=>window.__probe.e.verificationState==='unknown'&&!window.__probe.e.loading);
         await page.evaluate(()=>{localStorage.removeItem('sleepy.plusOffline.v1');localStorage.removeItem('sleepy.plusPolicy.v1');sessionStorage.clear()});
         await page.goto(base+'/?view=entitlements');await settled('verified');

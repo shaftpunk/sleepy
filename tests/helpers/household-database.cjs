@@ -3,11 +3,20 @@ const path = require('node:path');
 const baseline = require('../../supabase/baselines/household-authorization.json');
 const root = path.resolve(__dirname, '../..');
 const uuid = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
-async function householdDatabase() {
-  const { PGlite } = require(process.env.SLEEPY_TEST_PGLITE);
-  const db = new PGlite();
+// db: any client with exec(sql) and query(sql, params) -> { rows }.
+// Defaults to an in-memory PGlite; tests/proposed-postgres.test.cjs passes a
+// real PostgreSQL connection (roles are cluster-wide there, hence idempotent).
+async function householdDatabase(db) {
+  if (!db) {
+    const { PGlite } = require(process.env.SLEEPY_TEST_PGLITE);
+    db = new PGlite();
+  }
   await db.exec(`
-    create role authenticated; create role anon; create role service_role bypassrls;
+    do $roles$ begin
+      if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+      if not exists (select from pg_roles where rolname = 'anon') then create role anon; end if;
+      if not exists (select from pg_roles where rolname = 'service_role') then create role service_role bypassrls; end if;
+    end $roles$;
     create schema auth; create schema private; create schema extensions;
     create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as

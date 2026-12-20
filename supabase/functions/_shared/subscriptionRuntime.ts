@@ -14,6 +14,10 @@ export function subscriptionRuntime(){
     if(!error)return;
     // A chain/source owned by another purchaser in our own verified records is a confirmed conflict.
     if(error.code==="42501"&&error.message==="Subscription ownership conflict")throw new SubscriptionError(409,"subscription_ownership_conflict");
+    // Exact business-error contract only; an unrelated PT409 is not a stale result.
+    // Keep the public error body unchanged for deployed clients. Legacy 40001
+    // keeps its existing generic mapping below during the database transition.
+    if(error.code==="PT409"&&error.message==="Stale reconciliation")throw new SubscriptionError(409,"subscription_operation_unavailable");
     throw new SubscriptionError(error.code==="42501"?403:error.code==="40001"?409:error.code==="53000"?429:503,"subscription_operation_unavailable");
   }
   return createSubscriptionHandlers({

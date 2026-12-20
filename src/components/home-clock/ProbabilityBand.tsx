@@ -66,13 +66,13 @@ export default function ProbabilityBand({
         });
     };
     refresh();
-    const timer = setInterval(refresh, 300000);
+    // No timer: the evidence for one wake does not grow (see evidence.ts) and
+    // is cached; visibility/online changes re-read only from that cache.
     window.addEventListener("offline", refresh);
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       current?.abort();
-      clearInterval(timer);
       window.removeEventListener("offline", refresh);
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { useTranslation } from "../i18n";
+import SleepyIcon from "./SleepyIcon";
 import { sendFamilyMessage } from "../services/familyMessageService";
 import { useModalAccessibility } from "../hooks/useModalAccessibility";
 
@@ -75,18 +76,21 @@ export default function FamilyMessageModal({
 
         {result === "sent" && (
           <p className="settings-success" role="status">
+            <SleepyIcon name="family" className="notification-feature-icon" />
             {t("familyMessage.sent")}
           </p>
         )}
 
         {result === "noRecipients" && (
           <p className="muted" role="status">
+            <SleepyIcon name="family" className="notification-feature-icon" />
             {t("familyMessage.noRecipients")}
           </p>
         )}
 
         {result === "error" && (
           <p className="settings-error" role="alert">
+            <SleepyIcon name="warning" className="notification-feature-icon" />
             {t("familyMessage.error")}
           </p>
         )}

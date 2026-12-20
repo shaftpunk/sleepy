@@ -10,7 +10,7 @@ struct SleepLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Sleepy", systemImage: "moon.zzz.fill")
+                    SleepyBrandLabel()
                         .font(.caption.weight(.semibold)).foregroundStyle(SleepyActivityColors.lavender)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -72,7 +72,7 @@ private struct SleepLockScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Label("Sleepy", systemImage: "moon.zzz.fill")
+                    SleepyBrandLabel()
                         .font(.caption.weight(.semibold)).foregroundStyle(accent)
                     SleepIdentity(context: context).font(.subheadline.weight(.semibold))
                 }
@@ -185,9 +185,31 @@ private struct SleepWakeFeedback: View {
 
 private struct SleepIslandIcon: View {
     var body: some View {
-        Image(systemName: "moon.zzz.fill")
-            .foregroundStyle(SleepyActivityColors.lavender)
+        SleepyFoxMark(size: 20)
             .accessibilityLabel(Text("sleep_activity"))
+    }
+}
+
+// Bundle the existing transparent fox mark in the widget target. A Live Activity
+// draws its own SwiftUI imagery; it does not inherit the app's notification icon.
+private struct SleepyFoxMark: View {
+    let size: CGFloat
+    var body: some View {
+        Image("SleepyFoxMark")
+            .renderingMode(.original)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+    }
+}
+
+private struct SleepyBrandLabel: View {
+    var body: some View {
+        Label {
+            Text("Sleepy")
+        } icon: {
+            SleepyFoxMark(size: 16).accessibilityHidden(true)
+        }
     }
 }
 

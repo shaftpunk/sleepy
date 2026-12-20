@@ -5,6 +5,8 @@ import { sessionGeneration } from "../auth/sessionLifecycle";
 import { supabase } from "../lib/supabase";
 import { notifySleepPresentationChanged } from "../services/sleepPresentationEvents";
 import { transition, type Attempt, type Command, type Action } from "./attempt";
+import { onAppActive } from "../lib/appLifecycle";
+import { subscribeRows } from "../services/realtimeHub";
 
 type State = { latest: Attempt | null; queue: Command[]; denied?: boolean; conflict?: Command[] };
 const changed = "sleepy:settle";
@@ -76,15 +78,12 @@ export function useSettlingDelivery() {
       }
     }
     deliver();
+    // The interval only reads localStorage; requests happen only for queued commands.
     const timer = window.setInterval(deliver,30000);
-    window.addEventListener("online",deliver);
-    document.addEventListener("visibilitychange",deliver);
-    document.addEventListener("resume",deliver);
+    const offActive = onAppActive(deliver);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("online",deliver);
-      document.removeEventListener("visibilitychange",deliver);
-      document.removeEventListener("resume",deliver);
+      offActive();
     };
   },[owner]);
 }
@@ -139,23 +138,21 @@ export function useSettling(baby: string | null) {
       if (!(event instanceof StorageEvent) && !read(key).queue.length) void refresh();
     }
     sync();
-    const channel = supabase.channel("settling-" + baby)
-      .on("postgres_changes",{event:"*", schema:"public", table:"settling_attempts", filter:"baby_id=eq."+baby},refresh)
-      .subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
+    // Shared channel; a re-subscription after a lost connection re-reads.
+    const offChannel = subscribeRows("settling_attempts","baby_id",baby,{ change:() => void refresh(), resync:sync });
+    // Realtime keeps the attempt current while visible; re-read after a reconnect
+    // or a pause long enough for the socket to have dropped events.
+    const offActive = onAppActive(({ hiddenMs, reconnected }) => { if (reconnected || hiddenMs >= 60000) sync(); });
     window.addEventListener("sleepy:settle-denied",denied);
     window.addEventListener(changed,update);
     window.addEventListener("storage",update);
-    window.addEventListener("online",sync);
-    document.addEventListener("visibilitychange",sync);
     return () => {
       disposed = true;
-
+      offChannel();
+      offActive();
       window.removeEventListener("sleepy:settle-denied",denied);
       window.removeEventListener(changed,update);
       window.removeEventListener("storage",update);
-      window.removeEventListener("online",sync);
-      document.removeEventListener("visibilitychange",sync);
-      void supabase.removeChannel(channel);
     };
   },[key,baby,owner,scope]);
 

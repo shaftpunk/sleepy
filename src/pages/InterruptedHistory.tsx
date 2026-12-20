@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
-import { supabase } from "../lib/supabase";
+import { useState, useEffect, useMemo } from "react";
 import type { Gap } from "../episodes";
+import { fetchShortWakes } from "../services/shortWakesService";
+import { subscribeRows } from "../services/realtimeHub";
 import type { SleepSession, ActiveSleep } from "../analytics/types";
 import { interruptedEpisodes } from "../analytics/weekProfile";
 import { completedLocalDays } from "../analytics/sleepHistory";
@@ -21,21 +22,16 @@ export default function InterruptedHistory({
   const { t, locale, lang } = useTranslation();
   const [links, setLinks] = useState<Gap[]>([]);
   const from = completedLocalDays(now).at(-1)!.startMs;
+  // Re-read when the sleep data really changes (an edit can move a linked
+  // gap without touching sleep_breaks), not when an equal list is re-delivered.
+  const sessionsKey = useMemo(() => sessions.map(s => s.id + ":" + s.startMs + ":" + s.endMs).join("|"), [sessions]);
   useEffect(() => {
     let live = true,
       version = 0;
     async function load() {
       const id = ++version;
       try {
-        const { data, error } = await supabase
-          .from("short_wakes")
-          .select(
-            "baby_id,sleep_id,previous_id,began,wake,onset,endtime,continued",
-          )
-          .eq("baby_id", babyId)
-          .eq("continued", true)
-          .gte("onset", new Date(from).toISOString())
-          .limit(500);
+        const { data, error } = await fetchShortWakes(babyId, new Date(from).toISOString(), { continuedOnly: true, limit: 500 });
         if (live && id === version)
           setLinks(!error && data && data.length < 500 ? (data as Gap[]) : []);
       } catch {
@@ -44,30 +40,19 @@ export default function InterruptedHistory({
     }
     const refresh = () => void load();
     refresh();
-    const channel = supabase
-      .channel("insights-breaks:" + crypto.randomUUID())
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "sleep_breaks",
-          filter: "baby_id=eq." + babyId,
-        },
-        refresh,
-      )
-      .subscribe();
+    // Shared sleep_breaks channel (also used by the Home question flow).
+    const offBreaks = subscribeRows("sleep_breaks", "baby_id", babyId, { change: refresh, resync: refresh });
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     window.addEventListener("sleepy:break", refresh);
     return () => {
       live = false;
-      void supabase.removeChannel(channel);
+      offBreaks();
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("sleepy:break", refresh);
     };
-  }, [babyId, from, sessions]);
+  }, [babyId, from, sessionsKey]);
   if (!links.length) return null;
   const groups = interruptedEpisodes(babyId, sessions, links, now, active);
   if (!groups) return null;

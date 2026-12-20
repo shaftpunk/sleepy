@@ -5,6 +5,7 @@ import { useAppStore } from "../stores/appStore";
 import { configureSleepLiveActivities, refreshSleepLiveActivities, clearSleepLiveActivities, liveActivitiesSupported, liveActivityBridge, applySleepPresentationChange } from "../services/liveActivityService";
 import { SLEEP_PRESENTATION_CHANGED, type SleepPresentationChange } from "../services/sleepPresentationEvents";
 import { subscribeToSleepChanges } from "../services/sleepRealtime";
+import { onAppActive } from "../lib/appLifecycle";
 
 export default function SleepLiveActivityLifecycle() {
   const { user, loading } = useAuth();
@@ -17,22 +18,21 @@ export default function SleepLiveActivityLifecycle() {
   }, [loading, user?.id, babies, babyId, smart, until]);
   useEffect(() => {
     if (!liveActivitiesSupported()) return;
-    const refresh = () => { void refreshSleepLiveActivities(); };
-    const visible = () => { if (!document.hidden) refresh(); };
+    // Coalesce bursts (native foreground + web activation, start + settle events)
+    // into one snapshot read; that read is shared with Home (getActiveSleep).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { void refreshSleepLiveActivities(); }, 150); };
     const changed = (event: Event) => { void applySleepPresentationChange((event as Event & { sleepChange?: SleepPresentationChange }).sleepChange ?? {}); };
     // Capacitor's document resume fires on willEnterForeground, which can still
     // be hidden/inactive. The native didBecomeActive event runs afterward.
     const foreground = liveActivityBridge.addListener("foreground", refresh).catch(() => null);
     window.addEventListener(SLEEP_PRESENTATION_CHANGED, changed);
-    window.addEventListener("focus", visible);
-    document.addEventListener("resume", refresh); document.addEventListener("visibilitychange", visible);
-    const off = babyId ? [subscribeToSleepChanges(babyId, refresh)] : [];
+    const off = [onAppActive(refresh), ...(babyId ? [subscribeToSleepChanges(babyId, refresh)] : [])];
     return () => {
+      clearTimeout(timer);
       off.forEach(unsubscribe => unsubscribe());
       void foreground.then(handle => handle?.remove());
       window.removeEventListener(SLEEP_PRESENTATION_CHANGED, changed);
-      window.removeEventListener("focus", visible);
-      document.removeEventListener("resume", refresh); document.removeEventListener("visibilitychange", visible);
     };
   }, [babyId]);
   useEffect(() => () => { void clearSleepLiveActivities(); }, []);

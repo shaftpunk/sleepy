@@ -1,32 +1,20 @@
-import { supabase } from "../lib/supabase";
+import { subscribeRows, type RowChange } from "./realtimeHub";
+import { noteRemoteSleepChange } from "./sleepPresentationEvents";
 
-let subscriptionCounter = 0;
-
+/* All `sleep` listeners for a baby share one channel (see realtimeHub). The
+   callback keeps its original first argument; the payload and a resync
+   callback are optional additions so existing callers are unchanged. */
 export function subscribeToSleepChanges(
   babyId: string,
-  onChange: (sleepStarted?: boolean) => void,
+  onChange: (sleepStarted?: boolean, change?: RowChange) => void,
+  onResync?: () => void,
 ) {
-  // Each call gets its own channel topic so multiple subscribers
-  // can listen to the same baby independently.
-  const channel = supabase
-    .channel(
-      `sleep-${babyId}-${++subscriptionCounter}`,
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "sleep",
-        filter: `baby_id=eq.${babyId}`,
-      },
-      (change) => {
-        onChange(change.eventType !== "DELETE" && change.new.endtime === null && change.new.deleted_at == null);
-      },
-    )
-    .subscribe();
-
-  return () => {
-    void supabase.removeChannel(channel);
-  };
+  return subscribeRows("sleep", "baby_id", babyId, {
+    change: change => {
+      noteRemoteSleepChange(babyId, change);
+      const row = change?.new;
+      onChange(Boolean(change && change.eventType !== "DELETE" && row && row.endtime === null && row.deleted_at == null), change);
+    },
+    resync: () => { noteRemoteSleepChange(babyId); (onResync ?? (() => onChange(false)))(); },
+  });
 }

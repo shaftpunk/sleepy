@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { useAppStore } from "../stores/appStore";
 import { translate, type TranslationKey } from "../i18n";
-import { notifySleepPresentationChanged, sleepPresentationRevision } from "./sleepPresentationEvents";
+import { notifySleepPresentationChanged, remoteSleepRevision, sleepPresentationRevision } from "./sleepPresentationEvents";
 import { endSleep } from "./endSleepCommand";
 import { sessionGeneration } from "../auth/sessionLifecycle";
 const activePresentationReads = new Map<string, number>();
@@ -61,15 +61,19 @@ function calculateMinutes(
 }
 
 async function getCurrentUserId(): Promise<string> {
+  // The persisted session (refreshed by supabase-js when expired) identifies the
+  // writer; RLS still verifies the JWT on the write itself. getUser() added a
+  // network round trip to Auth before every sleep write.
   const {
-    data: { user },
+    data: { session },
     error,
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getSession();
 
   if (error) {
     throw error;
   }
 
+  const user = session?.user;
   if (!user) {
     throw new Error(t("errors.mustBeLoggedIn"));
   }
@@ -136,7 +140,7 @@ export async function startSleep(
     throw error;
   }
 
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ rows: [data as SleepRecord] });
   onCreated?.(data as SleepRecord);
   return data as SleepRecord;
 }
@@ -182,7 +186,10 @@ export async function undoSleepAction(row: SleepRecord) {
   const { data, error } = await query.select("id").maybeSingle();
   if (error) throw error;
   if (!data) throw conflict();
-  notifySleepPresentationChanged();
+  // The guarded update succeeded, so the row is exactly the receipt plus fields.
+  notifySleepPresentationChanged(row.endtime
+    ? { rows: [{ ...row, ...fields, updated_at: now, updated_by_user_id: user } as SleepRecord] }
+    : { removedIds: [row.id] });
 }
 
 export async function resumeSleep(
@@ -230,7 +237,7 @@ export async function resumeSleep(
     throw error;
   }
 
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ rows: [data as SleepRecord] });
   return data as SleepRecord;
 }
 
@@ -295,7 +302,7 @@ export async function createManualSleep(
     throw error;
   }
 
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ rows: [data as SleepRecord] });
   return data as SleepRecord;
 }
 
@@ -311,7 +318,7 @@ export async function updateActiveSleepStart(sleep: SleepRecord, starttime: stri
     .eq("id", sleep.id).eq("baby_id", sleep.baby_id).eq("starttime", sleep.starttime)
     .is("endtime", null).is("deleted_at", null).select().single();
   if (error) throw error;
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ rows: [data as SleepRecord] });
   return data as SleepRecord;
 }
 
@@ -367,7 +374,7 @@ export async function updateSleep(
     throw error;
   }
 
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ rows: [data as SleepRecord] });
   return data as SleepRecord;
 }
 
@@ -405,7 +412,7 @@ export async function deleteSleep(
     throw error;
   }
 
-  notifySleepPresentationChanged();
+  notifySleepPresentationChanged({ removedIds: [id] });
 }
 
 /**
@@ -435,20 +442,24 @@ export async function splitSleep(
     throw error;
   }
 
+  // split_sleep_session's return shape is not versioned in this repository, so
+  // listeners re-read instead of trusting it as a complete patch.
   notifySleepPresentationChanged();
   return (
     data ?? []
   ) as SleepRecord[];
 }
 
-export async function getActiveSleep(
-  babyId: string,
-  options: { notifyPresentation?: boolean; signal?: AbortSignal } = {},
-) {
-  const generation = sessionGeneration(), writeRevision = sleepPresentationRevision();
-  const readRevision = (activePresentationReads.get(babyId) ?? 0) + 1;
-  if (options.notifyPresentation !== false) activePresentationReads.set(babyId, readRevision);
-  let query = supabase
+const activeReads = new Map<string, Promise<{ data: unknown; error: unknown }>>();
+function readActiveSleep(babyId: string, generation: number, writeRevision: number) {
+  // Identical reads started in the same session, local write revision and
+  // remote change revision share one request. A local write or a Realtime
+  // change in between starts a new read, so no caller can receive a result that
+  // predates the change it is reacting to.
+  const key = generation + ":" + writeRevision + ":" + remoteSleepRevision(babyId) + ":" + babyId;
+  let pending = activeReads.get(key);
+  if (!pending) {
+    pending = Promise.resolve(supabase
     .from("sleep")
     .select("*")
     .eq(
@@ -469,9 +480,33 @@ export async function getActiveSleep(
         ascending: false,
       },
     )
-    .limit(1);
-  if (options.signal) query = query.abortSignal(options.signal);
-  const { data, error } = await query.maybeSingle();
+    .limit(1)
+    .maybeSingle()).then(result => ({ data: result.data, error: result.error }));
+    const shared = pending;
+    activeReads.set(key, shared);
+    void shared.finally(() => { if (activeReads.get(key) === shared) activeReads.delete(key); }).catch(() => {});
+  }
+  return pending;
+}
+
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("Aborted"));
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason ?? new Error("Aborted"));
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+export async function getActiveSleep(
+  babyId: string,
+  options: { notifyPresentation?: boolean; signal?: AbortSignal } = {},
+) {
+  const generation = sessionGeneration(), writeRevision = sleepPresentationRevision();
+  const readRevision = (activePresentationReads.get(babyId) ?? 0) + 1;
+  if (options.notifyPresentation !== false) activePresentationReads.set(babyId, readRevision);
+  const { data, error } = await abortable(readActiveSleep(babyId, generation, writeRevision), options.signal);
 
   if (error) {
     throw error;

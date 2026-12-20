@@ -20,6 +20,8 @@ export default function GuardianConsentPrompt({ userId }: { userId: string }) {
   });
 
   useEffect(() => {
+    // Postponed for this session: nothing to show, so nothing to ask the server.
+    if (later) return;
     let current = true;
     void (async () => {
       try {
@@ -30,7 +32,7 @@ export default function GuardianConsentPrompt({ userId }: { userId: string }) {
       } catch { /* The prompt is optional; never interrupt the app. */ }
     })();
     return () => { current = false; };
-  }, [userId]);
+  }, [userId, later]);
 
   const children = babies.filter(baby => pending.includes(baby.id));
   if (later || (children.length === 0 && state !== "saved")) return null;

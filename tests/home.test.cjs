@@ -146,7 +146,7 @@ test('Undo writes only the recorded version belonging to the caregiver and baby'
     updated_by_user_id: 'parent', updated_at: 'first-version', deleted_at: null };
   let stored = { ...receipt };
   const supabase = {
-    auth: { getUser: async () => ({ data: { user: { id: 'parent' } } }) },
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'parent' } } }, error: null }) },
     from() {
       const filters = [];
       let patch;

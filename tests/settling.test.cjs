@@ -72,7 +72,12 @@ function device(){
    '../lib/supabase':{supabase:db},'../auth/AuthProvider':{useAuth:()=>({user:{id:'owner'}})},
    '../auth/sessionLifecycle':{sessionGeneration:()=>generation},
    '../services/sleepPresentationEvents':{notifySleepPresentationChanged(){}},
-   './storage':storage,'./attempt':domain
+   './storage':storage,'./attempt':domain,
+   // Shared channel and coalesced activation, as wired in the app.
+   '../services/realtimeHub':{subscribeRows(table,column,value,{change,resync}){
+     assert.deepEqual([table,column,value],['settling_attempts','baby_id',value]);db.realtime=change;db.resync=resync;return ()=>{db.removed=true}}},
+   '../lib/appLifecycle':{onAppActive(listener){const online=()=>listener({hiddenMs:0,reconnected:true});env.window.addEventListener('online',online);
+     return ()=>env.window.removeEventListener('online',online)}}
  },env)
  hook.useSettlingDelivery()
  const stopDelivery=cleanup

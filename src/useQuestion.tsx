@@ -4,6 +4,13 @@ import { useAuth } from "./auth/AuthProvider";
 import { useTranslation } from "./i18n";
 import { type Gap, type Question, shortGap } from "./episodes";
 import { QuestionSheet } from "./Breaks";
+import { onAppActive, visibleInterval } from "./lib/appLifecycle";
+import { subscribeToSleepChanges } from "./services/sleepRealtime";
+import { subscribeRows } from "./services/realtimeHub";
+import { fetchShortWakes } from "./services/shortWakesService";
+
+/** Gap consumers (clock summaries, today's planner) only use recent gaps. */
+const GAP_WINDOW_MS = 3 * 86400000;
 const changed = "sleepy:break";
 function useBreaks(baby?: string | null) {
   const { user } = useAuth(),
@@ -18,20 +25,20 @@ function useBreaks(baby?: string | null) {
     const prefix = "break:" + owner + ":" + baby + ":";
     async function refresh() {
       const request = ++seq;
-      const { data, error } = await supabase
-        .from("short_wakes")
-        .select("*")
-        .eq("baby_id", baby);
+      const { data, error } = await fetchShortWakes(baby!, new Date(Date.now() - GAP_WINDOW_MS).toISOString());
       if (live && request === seq && (!error || error.code === "42501"))
         set(data ?? []);
     }
+    const outboxKeys = () => Object.keys(localStorage).filter(k => k.startsWith(prefix));
+    // force: re-read the gap list even with an empty outbox (mount, changes).
+    let force = true;
     async function sync() {
       if (busy || !navigator.onLine) return;
       busy = true;
       try {
-        for (const key of Object.keys(localStorage).filter((k) =>
-          k.startsWith(prefix),
-        )) {
+        const pending = outboxKeys();
+        if (!pending.length && !force) return;
+        for (const key of pending) {
           if (!live) return;
           const raw = localStorage.getItem(key);
           if (!raw) continue;
@@ -51,6 +58,7 @@ function useBreaks(baby?: string | null) {
             if (!data && live) warn(true);
           }
         }
+        force = false;
         await refresh();
       } catch {
         /* Retry after reconnect. */
@@ -59,24 +67,24 @@ function useBreaks(baby?: string | null) {
       }
     }
     const run = () => void sync();
+    // Saving an answer, a settled sleep and a reconnect deliver the outbox and re-read.
+    const forced = () => { force = true; run(); };
     run();
-    const timer = setInterval(run, 60000);
-    for (const e of [changed, "online", "focus", "sleepy:settled"])
-      window.addEventListener(e, run);
-    const channel = supabase.channel("breaks:" + crypto.randomUUID());
-    for (const table of ["sleep", "sleep_breaks"])
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table, filter: "baby_id=eq." + baby },
-        () => void refresh(),
-      );
-    channel.subscribe();
+    // Retry undelivered answers only while some are queued (was a 60 s poll of
+    // the full-history gap view, also while hidden).
+    const offRetry = visibleInterval(() => { if (outboxKeys().length) run(); }, 60000);
+    const offActive = onAppActive(({ reconnected }) => { if (reconnected) forced(); else if (outboxKeys().length) run(); });
+    for (const e of [changed, "sleepy:settled"]) window.addEventListener(e, forced);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changedRows = () => { clearTimeout(timer); timer = setTimeout(() => void refresh(), 250); };
+    // Shared channels: the sleep channel is the same one Home and analytics use.
+    const offSleep = subscribeToSleepChanges(baby, changedRows, changedRows);
+    const offBreaks = subscribeRows("sleep_breaks", "baby_id", baby, { change: changedRows, resync: changedRows });
     return () => {
       live = false;
-      clearInterval(timer);
-      void supabase.removeChannel(channel);
-      for (const e of [changed, "online", "focus", "sleepy:settled"])
-        window.removeEventListener(e, run);
+      clearTimeout(timer);
+      offRetry(); offActive(); offSleep(); offBreaks();
+      for (const e of [changed, "sleepy:settled"]) window.removeEventListener(e, forced);
     };
   }, [baby, owner]);
   function save(q: Question, answer: boolean) {

@@ -244,11 +244,22 @@ test('a remote active sleep event cancels an existing queued alert for the selec
     },
     subscribe() { return this; },
   };
-  const exports = {};
-  const code = ts.transpileModule(fs.readFileSync('src/services/sleepRealtime.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  vm.runInNewContext(code, { exports, require: () => ({ supabase: { channel: () => channel } }) });
+  // sleepRealtime multiplexes through the shared realtime hub; load both for real.
+  const mocks = { supabase: { supabase: { channel: () => channel, removeChannel: async () => {} } },
+    sessionLifecycle: { sessionGeneration: () => 1 } };
+  const real = { realtimeHub: 'src/services/realtimeHub.ts', sleepPresentationEvents: 'src/services/sleepPresentationEvents.ts' };
+  const loadReal = file => {
+    const moduleExports = {};
+    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(code, { exports: moduleExports, WeakSet, Map, require: name => {
+      const key = name.split('/').pop();
+      return real[key] ? loadReal(real[key]) : mocks[key];
+    } });
+    return moduleExports;
+  };
+  const exports = loadReal('src/services/sleepRealtime.ts');
   exports.subscribeToSleepChanges('baby', started => {
     if (started) cancellation = reconcile(null);
   });

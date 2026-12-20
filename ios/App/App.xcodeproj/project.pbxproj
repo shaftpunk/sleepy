@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A78000000000000000000001 /* Assets.xcassets in Widget Resources */ = {isa = PBXBuildFile; fileRef = A78000000000000000000002; };
 		A76000000000000000000001 /* SleepyFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A76000000000000000000002; };
 		A75000000000000000000001 /* WakeSleepIntent.swift in App Sources */ = {isa = PBXBuildFile; fileRef = A75000000000000000000002; };
 		A75000000000000000000003 /* WakeSleepIntent.swift in Widget Sources */ = {isa = PBXBuildFile; fileRef = A75000000000000000000002; };
@@ -49,6 +50,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A78000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A76000000000000000000002 /* SleepyFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SleepyFeedback.swift; sourceTree = SOURCE_ROOT; };
 		A75000000000000000000002 /* WakeSleepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/WakeSleepIntent.swift; sourceTree = SOURCE_ROOT; };
 		A75000000000000000000005 /* SleepWakeCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SleepWakeCommand.swift; sourceTree = SOURCE_ROOT; };
@@ -161,7 +163,7 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		A74000000000000000000017 /* SleepyWidgets */ = {isa = PBXGroup; children = (A74000000000000000000008, A7400000000000000000000A, A74000000000000000000015, A7400000000000000000000D, ); path = SleepyWidgets; sourceTree = "<group>"; };
+		A74000000000000000000017 /* SleepyWidgets */ = {isa = PBXGroup; children = (A74000000000000000000008, A7400000000000000000000A, A74000000000000000000015, A7400000000000000000000D, A78000000000000000000002, ); path = SleepyWidgets; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -248,7 +250,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A7400000000000000000001B /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A7400000000000000000000C, ); runOnlyForDeploymentPostprocessing = 0; };
+		A7400000000000000000001B /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A7400000000000000000000C, A78000000000000000000001, ); runOnlyForDeploymentPostprocessing = 0; };
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;

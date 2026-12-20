@@ -22,6 +22,7 @@ exports.mock = (url, body) => {
     );
   if (url.pathname.endsWith("/evidence.ts"))
     return `
+ export function clearEvidenceCache(){}
  export async function evidence(){
  const p=new URLSearchParams(location.search),spread=Number(p.get('spread'))
  return Array.from({length:p.has('sparse')?10:80},(_,i)=>({

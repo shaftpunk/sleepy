@@ -218,6 +218,34 @@ export async function getLastFeed(
 }
 
 /**
+ * The most recent breast feed with a recorded side since `fromDate`: the only
+ * input the next-side suggestion uses (computeNextFeedSide). Replaces reading
+ * every feed of the last 35 days for that purpose.
+ */
+export async function getLastSidedBreastFeed(
+  babyId: string,
+  fromDate: string,
+): Promise<Pick<FeedRecord, "id" | "baby_id" | "starttime" | "feedtype" | "side"> | null> {
+  const { data, error } = await supabase
+    .from("feed")
+    .select("id,baby_id,starttime,feedtype,side")
+    .eq("baby_id", babyId)
+    .is("deleted_at", null)
+    .eq("feedtype", "breast")
+    .not("side", "is", null)
+    .gte("starttime", fromDate)
+    .order("starttime", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as Pick<FeedRecord, "id" | "baby_id" | "starttime" | "feedtype" | "side"> | null;
+}
+
+/**
  * Get the latest feeding records for a baby.
  */
 export async function getRecentFeeds(
