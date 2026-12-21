@@ -28,7 +28,8 @@ jobs:
           path: current
       - name: Inspect exported resources and minimal iOS reference
         run: |
-          set -eu
+          set -e
+          shopt -s nullglob
           xcodebuild -version
           for dir in old current; do
             unzip -q "$dir/App.ipa" -d "$dir"
@@ -52,6 +53,9 @@ jobs:
             xcrun actool "$PWD/Reference.xcassets" --compile "$PWD/$mode" --platform iphoneos --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist "$PWD/$mode/Info.plist" "${flags[@]}"
             xcrun assetutil --info "$mode/Assets.car" > "$mode/Assets.car.json"
           done
+          mkdir thin
+          xcrun actool "$PWD/ios/App/App/Assets.xcassets" --compile "$PWD/thin" --platform iphoneos --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon SleepyFoxPrimary --filter-for-device-model iPhone15,2 --filter-for-device-os-version 18.0 --output-partial-info-plist "$PWD/thin/Info.plist"
+          xcrun assetutil --info thin/Assets.car > thin/Assets.car.json
           python3 - <<'PY'
           import json,plistlib,pathlib
           for p in sorted(pathlib.Path('.').glob('**/Assets.car.json')):
