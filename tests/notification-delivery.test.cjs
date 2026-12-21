@@ -165,9 +165,11 @@ test("one-time same-account pairing, claims, quota and expiration", {skip:!proce
 
 test("temporary lab fails closed and only dispatches one current account installation", async ()=>{
   const out={}, deliveries=[];
-  const flags={NOTIFICATION_LAB_UNTIL:"2099-01-01",NOTIFICATION_LAB_USERS:"authorized"};
+  const flags={NOTIFICATION_LAB_INSTALLATION:"mine",NOTIFICATION_LAB_IOS_SESSION:"phone",
+    NOTIFICATION_LAB_WEB_SESSION:"browser",NOTIFICATION_LAB_UNTIL:"2099-01-01",NOTIFICATION_LAB_USERS:"authorized"};
   const user={id:"authorized",app_metadata:{notification_tester:true}};
-  const db={auth:{getUser:async()=>({data:{user}})},rpc:async()=>({data:true}),from(table){
+  const db={auth:{getClaims:async session_id=>({data:{claims:{sub:user.id,session_id}}}),
+    getUser:async()=>({data:{user}})},rpc:async()=>({data:true}),from(table){
     const filters={};
     return { select(){return this},eq(key,value){
       filters[key]=value;
@@ -185,9 +187,13 @@ test("temporary lab fails closed and only dispatches one current account install
   require("node:vm").runInNewContext(ts.transpileModule(read("supabase/functions/notification-lab/index.ts"),{
     compilerOptions:{esModuleInterop:false,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
   }).outputText,{exports:out,require:id=>deps[id],Deno:{env:{get:k=>flags[k]}},Response,TextEncoder,crypto});
-  const run=(extra={})=>out.default.fetch(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({
+  const run=(extra={},session=extra.channel==="web"?"browser":"phone")=>out.default.fetch(new Request("https://example.invalid",{method:"POST",headers:{Authorization:"Bearer "+session},body:JSON.stringify({
     type:"family",channel:"apns",eventId:crypto.randomUUID(),installationId:"mine",...extra
   })}));
+  assert.equal((await run({check:true},"second-phone")).status,403);
+  assert.equal((await run({channel:"local"},"browser")).status,403);
+  assert.equal((await run({channel:"web"},"phone")).status,403);
+  assert.equal((await run({channel:"web",endpointHash:"unapproved"})).status,403);
   flags.NOTIFICATION_LAB_USERS="";
   assert.equal((await run()).status,403);
   flags.NOTIFICATION_LAB_USERS="authorized";
@@ -207,7 +213,9 @@ test("temporary lab fails closed and only dispatches one current account install
   assert.equal(deliveries[0].n.body,"Neue Familiennachricht");
   assert.doesNotMatch(await response.text(),/untrusted|fixture|authorized/);
   const endpointHash=require("node:crypto").createHash("sha256").update("fixture-web").digest("hex");
+  flags.NOTIFICATION_LAB_WEB_HASH="unowned";
   assert.equal((await run({channel:"web",endpointHash:"unowned"})).status,409);
+  flags.NOTIFICATION_LAB_WEB_HASH=endpointHash;
   const ids=new Set();
   for (const type of ["feeding","sleep-start","sleep-end","family","test"]) {
     for (const channel of ["apns","web","local"]) {
