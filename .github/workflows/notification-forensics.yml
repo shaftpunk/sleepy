@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +56,12 @@ jobs:
           mkdir thin
           xcrun actool "$PWD/ios/App/App/Assets.xcassets" --compile "$PWD/thin" --platform iphoneos --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon SleepyFoxPrimary --filter-for-device-model iPhone15,2 --filter-for-device-os-version 18.0 --output-partial-info-plist "$PWD/thin/Info.plist"
           xcrun assetutil --info thin/Assets.car > thin/Assets.car.json
+          for png in current/Payload/App.app/SleepyFoxPrimary*.png; do
+            ref="control/AppIcon${png##*SleepyFoxPrimary}"
+            sips -s format bmp "$png" --out "$RUNNER_TEMP/signed.bmp" >/dev/null
+            sips -s format bmp "$ref" --out "$RUNNER_TEMP/reference.bmp" >/dev/null
+            if cmp -s "$RUNNER_TEMP/signed.bmp" "$RUNNER_TEMP/reference.bmp"; then echo "MATCH $ref"; else echo "Compare with differing Xcode: $ref"; fi
+          done
           python3 - <<'PY'
           import json,plistlib,pathlib
           for p in sorted(pathlib.Path('.').glob('**/Assets.car.json')):
