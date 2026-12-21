@@ -43,7 +43,7 @@ if (process.argv[2]==='reserve') {
     if(build?.attributes.processingState==='VALID'){
       const {internalBuildState,externalBuildState} = (await read('builds/'+build.id+'/buildBetaDetail')).attributes
       console.log('Production '+n+' VALID, internal '+internalBuildState+', external '+externalBuildState)
-      if (env.GITHUB_REF_NAME==='rc/build-58' && internalBuildState!=='MISSING_EXPORT_COMPLIANCE') {
+      if (env.GITHUB_REF_NAME==='rc/build-59' && internalBuildState!=='MISSING_EXPORT_COMPLIANCE') {
         const groups = await read('apps/'+app+'/betaGroups?limit=200')
         let assigned = 0
         for (const group of groups.filter(g => g.attributes.isInternalGroup)) {

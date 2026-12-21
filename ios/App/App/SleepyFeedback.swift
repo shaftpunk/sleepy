@@ -25,6 +25,7 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
     private let requestID = "sleepy.next-onset"
     private let log = Logger(subsystem: "no.strandeconsulting.sleepy", category: "PreparationReminder")
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "visibleSources", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testNotice", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testReceipt", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
@@ -38,6 +39,17 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
         return (notification.request.identifier == requestID || notification.request.identifier.hasPrefix("sleepy.lab.")) ? [.banner, .list, .sound] : []
     }
     public func didReceive(response: UNNotificationResponse) {}
+    // Read only the local OS envelope. Never return text, userInfo or device identifiers.
+    @objc public func visibleSources(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().getDeliveredNotifications { items in
+            let recent = items.sorted { $0.date > $1.date }.prefix(5)
+            let sources: [[String: Any]] = recent.map { item in
+                let remote = item.request.trigger is UNPushNotificationTrigger
+                return ["channel": remote ? "APNs" : "Local", "at": item.date.timeIntervalSince1970 * 1000]
+            }
+            call.resolve(["sources": sources])
+        }
+    }
     // Separate identifiers keep synthetic alerts outside the preparation slot.
     @objc public func testNotice(_ call: CAPPluginCall) {
         guard let id = call.getString("eventId"), UUID(uuidString: id) != nil,
@@ -50,7 +62,7 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
                 call.reject("Permission unavailable"); return
             }
             let content = UNMutableNotificationContent()
-            content.title = "Sleepy"
+            content.title = "Sleepy · LOCAL · " + String(id.prefix(8))
             content.body = body
             content.sound = .default
             content.userInfo = ["eventId": id]

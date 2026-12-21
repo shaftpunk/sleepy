@@ -169,18 +169,22 @@ test("temporary lab fails closed and only dispatches one current account install
   const user={id:"authorized",app_metadata:{notification_tester:true}};
   const db={auth:{getUser:async()=>({data:{user}})},rpc:async()=>({data:true}),from(table){
     const filters={};
-    return { select(){return this},eq(key,value){filters[key]=value;return this}, maybeSingle(){
+    return { select(){return this},eq(key,value){
+      filters[key]=value;
+      if(table==="push_subscriptions") return {data:value==="authorized"?[{endpoint:"fixture-web"}]:[]};
+      return this;
+    }, maybeSingle(){
       if(table==="notification_languages") return {data:{language:"de"}};
       return {data:filters.user_id==="authorized" && filters.installation_id==="mine" ?
         {installation_id:"mine",device_token:"fixture",revision:1}:null};
     }};
   }};
-  const deps={"npm:@supabase/supabase-js@2.57.4":{createClient:()=>db},
+  const deps={"npm:@supabase/supabase-js@2.57.4":{createClient:()=>db},"npm:web-push@3.6.7":{default:{setVapidDetails(){}}},
     "../_shared/privateNotification.ts":await import("../supabase/functions/_shared/privateNotification.ts"),
     "../_shared/nativePush.ts":{deliver:async (_,r,n)=>{deliveries.push({r,n});return {sent:1}}}};
   require("node:vm").runInNewContext(ts.transpileModule(read("supabase/functions/notification-lab/index.ts"),{
-    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
-  }).outputText,{exports:out,require:id=>deps[id],Deno:{env:{get:k=>flags[k]}},Response});
+    compilerOptions:{esModuleInterop:false,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+  }).outputText,{exports:out,require:id=>deps[id],Deno:{env:{get:k=>flags[k]}},Response,TextEncoder,crypto});
   const run=(extra={})=>out.default.fetch(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({
     type:"family",channel:"apns",eventId:crypto.randomUUID(),installationId:"mine",...extra
   })}));
@@ -199,8 +203,32 @@ test("temporary lab fails closed and only dispatches one current account install
   assert.equal(deliveries.length,1);
   assert.equal(deliveries[0].r.recipient,"authorized");
   assert.equal(deliveries[0].r.devices.length,1);
+  assert.equal(deliveries[0].n.title,"Sleepy · APNS · "+deliveries[0].n.eventId.slice(0,8));
   assert.equal(deliveries[0].n.body,"Neue Familiennachricht");
   assert.doesNotMatch(await response.text(),/untrusted|fixture|authorized/);
+  const endpointHash=require("node:crypto").createHash("sha256").update("fixture-web").digest("hex");
+  assert.equal((await run({channel:"web",endpointHash:"unowned"})).status,409);
+  const ids=new Set();
+  for (const type of ["feeding","sleep-start","sleep-end","family","test"]) {
+    for (const channel of ["apns","web","local"]) {
+      const previous=deliveries.length;
+      const result=await run({type,channel,endpointHash});
+      assert.equal(result.status,200);
+      const info=await result.json();
+      assert.equal(info.title,"Sleepy · "+channel.toUpperCase()+" · "+info.eventId.slice(0,8));
+      assert.equal(info.language,"de");
+      assert.equal(info.type,type);
+      assert.equal(ids.has(info.eventId),false);
+      ids.add(info.eventId);
+      assert.equal(deliveries.length,previous+(channel==="local"?0:1));
+      if(channel!=="local") {
+        const {r,n}=deliveries.at(-1);
+        assert.equal(r.devices.length,channel==="apns"?1:0);
+        assert.equal(r.browsers.length,channel==="web"?1:0);
+        assert.equal(n.eventId,info.eventId);
+      }
+    }
+  }
   flags.NOTIFICATION_LAB_UNTIL="2001-01-01";
   assert.equal((await run()).status,403);
 });

@@ -32,7 +32,7 @@ export function configureTest(root) {
   edit('ios/App/App/App.entitlements','</dict>',shared+'\n<key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix)'+test+'</string></array>\n</dict>',1)
   writeFileSync(file('ios/App/SleepyWidgets/Test.entitlements'),
     '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'+shared+'</dict></plist>\n')
-  copyFileSync(file('ios/TestConfig/Icon1024.png'),file('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'))
+  copyFileSync(file('ios/TestConfig/Icon1024.png'),file('ios/App/App/Assets.xcassets/SleepyFoxPrimary.appiconset/SleepyFoxPrimary.png'))
   writeFileSync(file('capacitor.config.json'), JSON.stringify({...cap,appId:test,appName:'Sleepy TEST',webDir:'dist-ios-test'},null,2))
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) configureTest(process.cwd())

@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 
 type Env = Record<string, string | undefined>;
 export function isolated(mode: string, env: Env) {
-  const internalRelease = env.GITHUB_REF === "refs/heads/rc/build-58" &&
+  const internalRelease = env.GITHUB_REF === "refs/heads/rc/build-59" &&
     env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
-    env.GITHUB_WORKFLOW_REF === "shaftpunk/sleepy/.github/workflows/ios-release.yml@refs/heads/rc/build-58";
+    env.GITHUB_WORKFLOW_REF === "shaftpunk/sleepy/.github/workflows/ios-release.yml@refs/heads/rc/build-59";
   return mode === "isolated" || env.SLEEPY_TEST_REF !== undefined || env.SLEEPY_TARGET === "test" ||
     env.VERCEL_ENV === "preview" || env.VITE_VERCEL_ENV === "preview" ||
     env.VERCEL_GIT_COMMIT_REF === "feat/restore-premium-analysis" ||

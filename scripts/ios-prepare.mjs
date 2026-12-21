@@ -33,7 +33,7 @@ try {
   if (!existsSync('ios')) run(process.execPath, [cap, 'add', 'ios']);
   run(process.execPath, [cap, 'sync', 'ios']);
   if (!isTest) {
-    const icon = readFileSync('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
+    const icon = readFileSync('ios/App/App/Assets.xcassets/SleepyFoxPrimary.appiconset/SleepyFoxPrimary.png');
     if (createHash('sha256').update(icon).digest('hex') !== '94775a527dccad099d1279a4c19fd6b4175d1ad58f558390b1e2858f84fb45fb') {
       throw new Error('Release AppIcon differs from the approved Sleepy fox after Capacitor sync.');
     }

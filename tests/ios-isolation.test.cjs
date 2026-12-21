@@ -11,7 +11,7 @@ test('TEST project is a separate install with a private keychain and test-only w
   const read=p=>fs.readFileSync(path.join(root,p),'utf8')
   for(const file of ['capacitor.config.json','ios/TestConfig/Icon1024.png','ios/App/App.xcodeproj/project.pbxproj',
       'ios/App/App/Info.plist','ios/App/App/App.entitlements','ios/App/SleepyWidgets/Info.plist',
-      'ios/App/SleepyWidgets/SleepLiveActivityWidget.swift','ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png']){
+      'ios/App/SleepyWidgets/SleepLiveActivityWidget.swift','ios/App/App/Assets.xcassets/SleepyFoxPrimary.appiconset/SleepyFoxPrimary.png']){
     fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
     fs.copyFileSync(file,path.join(root,file))
   }
@@ -31,7 +31,7 @@ test('TEST project is a separate install with a private keychain and test-only w
   assert.ok(!widget['keychain-access-groups'])
   for(const e of [app,widget])assert.deepEqual(e['com.apple.security.application-groups'],[group])
   assert.ok(!read('ios/App/SleepyWidgets/SleepLiveActivityWidget.swift').includes('sleepy://'))
-  const icon=fs.readFileSync(path.join(root,'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'))
+  const icon=fs.readFileSync(path.join(root,'ios/App/App/Assets.xcassets/SleepyFoxPrimary.appiconset/SleepyFoxPrimary.png'))
   assert.equal(icon.readUInt32BE(16),1024)
   assert.equal(icon[25],2)
   assert.ok(icon.equals(fs.readFileSync('ios/TestConfig/Icon1024.png')))

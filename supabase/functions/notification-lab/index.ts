@@ -46,6 +46,8 @@ export default {
         await new Promise(resolve => setTimeout(resolve,12000));
         if (Date.now() >= until) return fail(403);
       }
+      // A visible short ID maps to the full UUID retained in the private test receipt.
+      notice.title = "Sleepy · " + channel.toUpperCase() + " · " + eventId.slice(0,8);
       const route: Routes = { recipient:user.id,locale:language,devices:[],browsers:[] };
       if (channel === "apns") {
         if (typeof installationId !== "string") return fail(400);

@@ -20,6 +20,7 @@ const labels: Record<Language, string[]> = {
 
 const ios = Capacitor.getPlatform() === "ios";
 const bridge = registerPlugin<{
+  visibleSources(): Promise<{sources:{channel:string;at:number}[]}>;
   testNotice(options: { eventId: string; body: string }): Promise<void>;
   testReceipt(options: { eventId: string }): Promise<{ count: number; channel?: string; at?: number }>;
 }>("SleepyPredictionReminder");
@@ -37,6 +38,7 @@ export default function NotificationDevices({tester,account}: {tester: boolean;a
   const [code,setCode] = useState("");
   const [status,setStatus] = useState("");
   const [busy,setBusy] = useState(false);
+  const [sources,setSources] = useState("");
   const [authorized,setAuthorized] = useState(false);
   async function connect(remove = false) {
     setBusy(true);
@@ -58,6 +60,18 @@ export default function NotificationDevices({tester,account}: {tester: boolean;a
       {!ios && <button type="button" disabled={busy} onClick={()=>void connect(true)}>{unlink}</button>}
       <p role="status">{status}</p>
     </details>}
+    {ios && <div className="notification-settings__card">
+      <button type="button" onClick={async () => {
+        try {
+          const {sources: rows} = await bridge.visibleSources();
+          setSources(rows.map(row => row.channel+" · "+new Date(row.at).toISOString()).join(" / ") || "0");
+        } catch { setSources("—"); }
+      }}>{{ no:"Vis varselkilder", en:"Show notification sources", da:"Vis notifikationskilder",
+        sv:"Visa aviseringskällor", fi:"Näytä ilmoitusten lähteet", de:"Mitteilungsquellen anzeigen",
+        es:"Ver fuentes de notificaciones", fr:"Afficher les sources des notifications",
+        it:"Mostra origini delle notifiche", pl:"Pokaż źródła powiadomień" }[language]}</button>
+      <p role="status">{sources}</p>
+    </div>}
     {tester && (authorized ? <Lab language={language} storageKey={"sleepy.lab."+account}/> :
       <button type="button" onClick={async ()=>{
         const {data,error} = await supabase.functions.invoke("notification-lab",{body:{check:true}});
@@ -97,6 +111,7 @@ function Lab({language,storageKey}: {language:Language;storageKey:string}) {
       if (error || !data || data.eventId !== eventId) throw Error();
       if (via === "local") {
         if (type === "onset") { data.body = t("onsetReminder.body"); data.language = language; }
+        data.title = "Sleepy · LOCAL · "+eventId.slice(0,8);
         await bridge.testNotice({eventId,body:data.body});
         data.result = "Scheduled in 15 seconds";
       } else if (via === "preview") {
