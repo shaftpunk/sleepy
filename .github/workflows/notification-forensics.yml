@@ -62,7 +62,9 @@ jobs:
           root=pathlib.Path("current/Payload/App.app")
           master=lib["catalog_pixels"]((root/"Assets.car").read_bytes())
           for folder in ["control","phone","thin"]:
-              assert lib["catalog_pixels"]((pathlib.Path(folder)/"Assets.car").read_bytes())==master
+              # Unfiltered reference has independent phone and tablet entries.
+              if folder != "control":
+                  assert lib["catalog_pixels"]((pathlib.Path(folder)/"Assets.car").read_bytes())==master
               for png in pathlib.Path(folder).glob("*.png"):
                   actual=root/png.name.replace("AppIcon","SleepyFoxPrimary")
                   a,b=bytearray(),bytearray()
