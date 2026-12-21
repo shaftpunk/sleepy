@@ -25,8 +25,9 @@ function loadRuntime(error, old = false) {
     file = path.normalize(file);
     if (cache.has(file)) return cache.get(file);
     const exports = {}; cache.set(file, exports);
+    // "Old Edge" is the pre-fix deployed baseline a4c73ae (HEAD now contains the fix).
     const source = old && file.endsWith('subscriptionRuntime.ts')
-      ? cp.execFileSync('git', ['show', 'HEAD:supabase/functions/_shared/subscriptionRuntime.ts'], { encoding: 'utf8' })
+      ? cp.execFileSync('git', ['show', 'a4c73ae:supabase/functions/_shared/subscriptionRuntime.ts'], { encoding: 'utf8' })
       : fs.readFileSync(file, 'utf8');
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
       exports, Date, Promise, Request, Response, AbortSignal, TextEncoder, TextDecoder, URL, Uint8Array, setTimeout,
