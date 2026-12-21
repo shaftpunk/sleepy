@@ -23,8 +23,11 @@ export default {
         global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
       });
       const { data: { user }, error } = await caller.auth.getUser();
-      if (error || !user || user.app_metadata?.notification_tester !== true ||
-          !Deno.env.get("NOTIFICATION_LAB_USERS")?.split(",").map(s => s.trim()).includes(user.id)) return fail(403);
+      if (error || !user || user.app_metadata?.notification_tester !== true) return fail(403);
+      const scope = Deno.env.get("NOTIFICATION_LAB_USERS");
+      const selfOnly = scope === "self-only" &&
+        user.app_metadata.notification_test_until === Deno.env.get("NOTIFICATION_LAB_UNTIL");
+      if (!selfOnly && !scope?.split(",").map(s => s.trim()).includes(user.id)) return fail(403);
 
       // Build 59 local probes carry no installation ID. Pin the verified login
       // session as well as the destination. A second login must be re-approved.
@@ -35,7 +38,7 @@ export default {
       if (verified.error || !claims?.session_id || claims.sub !== user.id) return fail(403);
       const native = claims.session_id === Deno.env.get("NOTIFICATION_LAB_IOS_SESSION");
       const web = claims.session_id === Deno.env.get("NOTIFICATION_LAB_WEB_SESSION");
-      if (native === web) return fail(403);
+      if (!selfOnly && native === web) return fail(403);
       const input = await req.json();
       if (input.check === true) return Response.json({ authorized: true }, { headers });
       const { channel, type, eventId, installationId, endpointHash } = input;
@@ -43,10 +46,10 @@ export default {
           typeof eventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(eventId) ||
           typeof type !== "string" || !(Object.hasOwn(kinds,type) || (type === "onset" && channel === "local") ||
             (["activity","island","wake-error"].includes(type) && channel === "preview"))) return fail(400);
-      if (channel === "web") {
+      if (!selfOnly && channel === "web") {
         if (!web || !endpointHash || endpointHash !== Deno.env.get("NOTIFICATION_LAB_WEB_HASH")) return fail(403);
-      } else if (!native) return fail(403);
-      if (channel === "apns" && (!installationId ||
+      } else if (!selfOnly && !native) return fail(403);
+      if (!selfOnly && channel === "apns" && (!installationId ||
           installationId !== Deno.env.get("NOTIFICATION_LAB_INSTALLATION"))) return fail(409);
       const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const quota = await db.rpc("reserve_notification_test", {p_user:user.id,p_event:eventId});

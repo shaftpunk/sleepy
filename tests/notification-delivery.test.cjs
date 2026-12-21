@@ -237,6 +237,20 @@ test("temporary lab fails closed and only dispatches one current account install
       }
     }
   }
+  flags.NOTIFICATION_LAB_USERS="self-only";
+  assert.equal((await run({check:true})).status,403);
+  user.app_metadata.notification_test_until=flags.NOTIFICATION_LAB_UNTIL;
+  assert.equal((await run({check:true},"other-login")).status,200);
+  const before=deliveries.length;
+  assert.equal((await run({installationId:"other",user_id:"other"})).status,409);
+  assert.equal((await run({channel:"web",endpointHash:"another-owner"})).status,409);
+  assert.equal(deliveries.length,before);
+  assert.equal((await run({user_id:"other",body:"override"},"other-login")).status,200);
+  assert.equal(deliveries.at(-1).r.recipient,"authorized");
+  assert.equal(deliveries.at(-1).r.devices.length,1);
+  assert.equal((await run({channel:"web",endpointHash},"browser")).status,200);
+  user.app_metadata.notification_test_until="stale";
+  assert.equal((await run({check:true})).status,403);
   flags.NOTIFICATION_LAB_UNTIL="2001-01-01";
   assert.equal((await run()).status,403);
 });
