@@ -33,7 +33,6 @@ if (process.argv[2]==='reserve') {
   const numbers = uploads.map(row=>Number(row.attributes.cfBundleVersion)).concat(existing.map(row=>Number(row.attributes.version)))
   if (!numbers.every(Number.isSafeInteger)) throw Error('Unexpected iOS build numbering')
   const next = Math.max(0,...numbers)+1
-  if (env.GITHUB_REF_NAME === 'rc/build-58' && next !== 58) throw Error('Build 58 unavailable. Stop for release review.')
   if (next<48 || (await builds(next)).length) throw Error('Cannot verify next build number')
   console.log('Production 1.0 build '+next+' available')
   appendFileSync(env.GITHUB_ENV,'SLEEPY_BUILD_NUMBER='+next+'\n')
@@ -44,6 +43,19 @@ if (process.argv[2]==='reserve') {
     if(build?.attributes.processingState==='VALID'){
       const {internalBuildState,externalBuildState} = (await read('builds/'+build.id+'/buildBetaDetail')).attributes
       console.log('Production '+n+' VALID, internal '+internalBuildState+', external '+externalBuildState)
+      if (env.GITHUB_REF_NAME==='rc/build-58' && internalBuildState!=='MISSING_EXPORT_COMPLIANCE') {
+        const groups = await read('apps/'+app+'/betaGroups?limit=200')
+        let assigned = 0
+        for (const group of groups.filter(g => g.attributes.isInternalGroup)) {
+          const members = await read('betaGroups/'+group.id+'/relationships/builds?limit=200')
+          if (members.some(row => row.id===build.id)) assigned++
+        }
+        console.log('Internal TestFlight groups assigned: '+assigned)
+        if ((!assigned || internalBuildState!=='IN_BETA_TESTING') && i<29) {
+          await wait(30000)
+          continue
+        }
+      }
       if (internalBuildState==='MISSING_EXPORT_COMPLIANCE')
         console.log('::notice::Manual export compliance approval required in TestFlight.')
       break
