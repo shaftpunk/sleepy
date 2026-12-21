@@ -13,6 +13,24 @@ import { ReminderSetting } from "../PredictionReminderLifecycle";
 import { buildClock, localAngle, point, type ClockInput } from "./sleepClockModel";
 
 import type { SleepSession } from "../../analytics/types";
+// WebKit can briefly clear a painted image when src changes, even after a
+// preload. Keep both sources attached and expose only one ready pose.
+function ClockFox({asleep}: {asleep: boolean}) {
+  const [initialPose] = useState(asleep);
+  const [awakeReady, setAwakeReady] = useState(false);
+  const [sleepReady, setSleepReady] = useState(false);
+  const ready = asleep ? sleepReady : awakeReady;
+  const showSleeping = ready ? asleep : initialPose;
+  return (
+    <span className="dial-fox" aria-hidden="true">
+      <img alt="" src={fox} decoding="sync" onLoad={() => setAwakeReady(true)}
+        style={{visibility: showSleeping ? "hidden" : "visible"}}/>
+      <img alt="" src={sleepingFox} decoding="sync" onLoad={() => setSleepReady(true)}
+        style={{visibility: showSleeping ? "visible" : "hidden"}}/>
+    </span>
+  );
+}
+
 const ClockPlan = lazy(() => import("./ClockPlan"));
 const Band = import.meta.env.VITE_SLEEP_PROBABILITY_BANDS === "true"
   ? lazy(() => import("./ProbabilityBand").catch(() => ({default: () => null}))) : null;
@@ -111,7 +129,7 @@ export default function SleepClock(props:Props) {
         {history.map(x=><Target key={x.row.id} path={x.path} label={recorded(x.a,x.b)} open={()=>setSheet("record:"+x.row.id)}/>)}
       </svg>
       <button type="button" className="dial-center" aria-haspopup="dialog" onClick={since!=null ? props.adjust : openCenter} disabled={loading || !babyId}>
-        <span className="dial-fox"><img alt="" src={active?sleepingFox:fox}/></span>
+        <ClockFox asleep={!!active}/>
         {loading?<span>{t("common.loading")}</span>:since!=null?<>
 
           <span className="settling-label">{t("settling.progress")}</span>

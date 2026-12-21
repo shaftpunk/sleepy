@@ -8,13 +8,14 @@ const allLanguages=process.argv.includes('--all-languages');
 const LANGS=allLanguages?(process.argv.find(v=>v.startsWith('--langs='))?.split('=')[1].split(',')??['no','en','da','sv','fi','de','es','fr','it','pl']):['no','en'];
 const bandsReview=process.argv.includes('--bands');
 const settlingOnly = process.argv.includes('--settling');
-const clockOnly = settlingOnly || process.argv.includes('--clock');
+const foxReview = process.argv.includes("--fox");
+const clockOnly = foxReview || settlingOnly || process.argv.includes('--clock');
 const logOnly = ['--log-only', '--history-only', '--diaper-history'].some(flag => process.argv.includes(flag));
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { chromium } = require(process.argv[2] || 'playwright');
+const chromium = require(process.argv[2] || 'playwright')[foxReview ? process.env.FOX_ENGINE || 'webkit' : 'chromium'];
 const port = process.env.SLEEPY_LAYOUT_PORT || '5180';
 const root = path.resolve(__dirname, '..'), base = `http://127.0.0.1:${port}`;
 const output = bandsReview ? path.join(os.homedir(),'Sleepy-Previews','probability') : path.join(os.tmpdir(), settlingOnly ? 'sleepy-review' : 'sleepy-mobile-layout');
@@ -154,7 +155,7 @@ async function main() {
     const metadata = path.join(root, 'node_modules/.vite/deps/_metadata.json');
     for (let n=0; n<150 && !fs.existsSync(metadata); n++) await new Promise(r=>setTimeout(r,100));
     browser = await chromium.launch({ headless: true, ...(process.env.SLEEPY_CHROMIUM_PATH ? { executablePath: process.env.SLEEPY_CHROMIUM_PATH } : {}) });
-    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(clockOnly && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
+    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(foxReview && {deviceScaleFactor:Number(process.env.FOX_DPR || 3)}),...(clockOnly && !foxReview && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
     if (logOnly) await page.clock.setFixedTime(new Date('2026-11-21T18:00:00Z'));
     if (process.argv.includes('--sleep-insights')) await page.clock.setFixedTime(new Date('2026-11-23T08:00:00Z'));
     if(process.argv.includes('--sleep-wave-only')||process.argv.includes('--analysis-only'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
@@ -172,11 +173,11 @@ async function main() {
       if (u.origin !== base) return route.abort();
       // Paid-gate mode is a server policy: the synthetic resolver returns enforced=true.
       let body = u.pathname === '/src/main.tsx' ? fixture : mock(u.pathname);
-      if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
+      if((foxReview || process.argv.includes('--restoration')) && u.pathname.endsWith('/sleepRealtime.ts'))body=`export function subscribeToSleepChanges(baby,fn){const update=()=>fn(false);window.addEventListener('fixture-sleep',update);return ()=>window.removeEventListener('fixture-sleep',update)}`;
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("single"))sleeps.splice(1);if(p.has("insights-sleeping"))window.__homeActive=sleeps.find(s=>!s.endtime);';
       if(process.argv.includes('--restoration') && u.pathname.endsWith('/sleepService.ts'))body+=';if(p.has("episode-fixture")){const r=sleeps[1],start=Date.parse(r.starttime);const second={...r,id:"continued",starttime:iso(start+38*60000),durationminutes:22};r.endtime=iso(start+30*60000);r.durationminutes=30;sleeps.push(second);window.__episode=[{baby_id:r.baby_id,sleep_id:second.id,previous_id:r.id,continued:true,began:r.starttime,wake:r.endtime,onset:second.starttime,endtime:second.endtime}]}';
       // The interrupted-sleep read tries the recent_short_wakes RPC first; answer as production does while it is not installed.
-      if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('export const supabase={','export const supabase={async rpc(name){return name==="recent_short_wakes"?{data:null,error:{code:"PGRST202"}}:{data:null,error:null}},');
+      if((foxReview || process.argv.includes('--restoration')) && u.pathname==='/src/lib/supabase.ts')body=body.replace('export const supabase={','export const supabase={async rpc(name){return name==="recent_short_wakes"?{data:null,error:{code:"PGRST202"}}:{data:null,error:null}},');
       if(process.argv.includes('--restoration') && u.pathname==='/src/lib/supabase.ts')body=body.replace('async limit(){return {data:[],error:null};}', 'async limit(){return {data:table==="short_wakes"?window.__episode||[]:[],error:null};}');
       if(process.argv.includes('--compatibility-only') && u.pathname.includes('@capacitor_core')){
         body=body.replace("getPlatform:()=>'ios'", "getPlatform:()=>location.search.includes('web')?'web':'ios'");
@@ -199,6 +200,7 @@ async function main() {
     if(bandsReview)return await require("./helpers/bands-layout.cjs").check(page,base,output,errors);
     if(process.argv.includes("--prediction-review"))return await require("./helpers/prediction-layout.cjs").check(page,base,output,errors);
     if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);
+    if(foxReview) return await require("./helpers/fox-review.cjs").check(page,base,output,errors);
     if(clockOnly) {
       await require('./helpers/home-clock.cjs').checkClock(page,base,output,errors);
       await page.close();

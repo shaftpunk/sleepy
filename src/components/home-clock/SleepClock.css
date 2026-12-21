@@ -80,7 +80,7 @@
   position:absolute;inset:20% 21%;display:flex;flex-direction:column;align-items:center;justify-content:center;
   width:58%;height:60%;margin:0;padding:0;gap:4px;line-height:1.2;border:0;border-radius:50%;
   background:transparent;box-shadow:none;color:var(--primary);font-size:clamp(15px,4.5cqw,19px);font-weight:500;
-  & img {height:19cqw;width:26cqw;object-fit:contain;transform-origin:bottom center}
+  & .dial-fox img {height:100%;width:100%;object-fit:contain;transform-origin:bottom center}
   & strong {font-size:clamp(42px,14.1cqw,58px);font-weight:550;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
   & em {color:var(--gold);font-style:normal;font-size:clamp(14px,4.4cqw,18px);font-weight:550}
   & small {margin-top:6px;font-size:clamp(13px,3.9cqw,16px);font-weight:400}
@@ -105,8 +105,8 @@
 @media (prefers-reduced-motion:no-preference) {
   .dial-ambient {animation:dial-breathe var(--cycle) ease-in-out infinite}
   .dial-halo {animation:dial-pulse 3s ease-in-out infinite}
-  .dial-center img {animation:dial-fox var(--cycle) ease-in-out infinite}
-  .home-dial[data-paused] :is(.dial-ambient,.dial-halo,.dial-center img) {animation-play-state:paused}
+  .dial-center .dial-fox {animation:dial-fox var(--cycle) ease-in-out infinite}
+  .home-dial[data-paused] :is(.dial-ambient,.dial-halo,.dial-center .dial-fox) {animation-play-state:paused}
 }
 :root [data-theme] .clock-home.home-minimal {
   & .home-sleep-actions:not(.is-ending) {grid-template-columns:1fr 1fr 1.34fr}
@@ -120,14 +120,9 @@
 }
 @media(max-width:370px){:root [data-theme] .clock-home.home-minimal .home-sleep-actions:not(.is-ending) .sleep-action svg{display:none}}
 
-.dial-fox {position:relative;display:block;line-height:0}
-.home-dial[data-asleep=false] .dial-fox::before,.home-dial[data-asleep=false] .dial-fox::after {
-  content:"";position:absolute;pointer-events:none;background:linear-gradient(#ffd995,#ffb344);
-  clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
-  top:30%;left:-2%;width:10px;height:10px
-}
-.home-dial[data-asleep=false] .dial-fox::after {top:0;left:93%;width:12px;height:12px}
-.dial-fox img {display:block}
+/* One breathing box. No clipping or separate paint outside the artwork. */
+.dial-fox {display:grid;grid-template:100% / 100%;flex:none;width:26cqw;height:19cqw;transform-origin:bottom center}
+.dial-fox img {display:block;grid-area:1/1;min-width:0;min-height:0}
 :root [data-theme] .clock-home .dial-center .dial-fox {line-height:0}
 :root [data-theme] .clock-home .home-sleep-actions .home-change-time {align-content:center;justify-content:center}
 :root [data-theme=light] .clock-home .dial-range span {color:var(--secondary)}
