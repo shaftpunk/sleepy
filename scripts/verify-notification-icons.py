@@ -110,7 +110,7 @@ def catalog_pixels(car):
     return icons[0]
 
 
-def standalone(file, master):
+def standalone(file, master, rgb_out=None):
     # iOS optimized (CgBI) or standard PNG. Reconstruct PNG filters before comparison.
     b = file.read_bytes()
     apple = b[12:16] == b"CgBI"
@@ -141,6 +141,8 @@ def standalone(file, master):
             row[i] = (row[i]+(0,a,up,(a+up)//2,paeth)[kind]) & 255
         for x in range(w):
             anchor = 3*(int((y+.5)*1024/h)*1024 + int((x+.5)*1024/w))
+            if rgb_out is not None:
+                rgb_out.extend(row[x*channels+(2-c if apple else c)] for c in range(3))
             total += sum(abs(row[x*channels+(2-c if apple else c)]-master[anchor+c]) for c in range(3))
         previous = row
     require(total/(3*w*h) < 12, "Non-fox icon: " + file.name)
