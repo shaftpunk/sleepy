@@ -8,6 +8,12 @@ test('test builds fail closed and exclude production variables',async()=>{
   assert.ok(isolated('production',{VERCEL_ENV:'preview'}))
   assert.ok(isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/feat/restore-premium-analysis'}))
   assert.ok(!isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/rc/4dc3e3d'}))
+  const release={GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/rc/build-58',GITHUB_EVENT_NAME:'workflow_dispatch',
+    GITHUB_WORKFLOW_REF:'shaftpunk/sleepy/.github/workflows/ios-release.yml@refs/heads/rc/build-58'}
+  assert.equal(isolated('native',release),false)
+  for(const override of [{GITHUB_REF:'refs/heads/rc/build-59'},{GITHUB_EVENT_NAME:'push'},
+    {GITHUB_WORKFLOW_REF:''},{SLEEPY_TARGET:'test'},{VERCEL_ENV:'preview'},env])
+    assert.ok(isolated('native',{...release,...override}))
   for(const ref of ['refs/heads/rc/x','refs/heads/rc/4dc3e3d/extra','refs/heads/rcx/4dc3e3d','refs/tags/rc/4dc3e3d'])
     assert.ok(isolated('native',{GITHUB_ACTIONS:'true',GITHUB_REF:ref}))
   assert.ok(isolated('isolated',{}))

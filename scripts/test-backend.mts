@@ -2,11 +2,14 @@ import { createHash } from "node:crypto";
 
 type Env = Record<string, string | undefined>;
 export function isolated(mode: string, env: Env) {
+  const internalRelease = env.GITHUB_REF === "refs/heads/rc/build-58" &&
+    env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
+    env.GITHUB_WORKFLOW_REF === "shaftpunk/sleepy/.github/workflows/ios-release.yml@refs/heads/rc/build-58";
   return mode === "isolated" || env.SLEEPY_TEST_REF !== undefined || env.SLEEPY_TARGET === "test" ||
     env.VERCEL_ENV === "preview" || env.VITE_VERCEL_ENV === "preview" ||
     env.VERCEL_GIT_COMMIT_REF === "feat/restore-premium-analysis" ||
-    // rc/** refs are sign-only release candidates: the workflow never uploads them and Vercel skips them.
-    (mode === "native" && env.GITHUB_ACTIONS === "true" && env.GITHUB_REF !== "refs/heads/main" &&
+    // Hash-named RCs sign only. The named internal RC requires the exact release workflow.
+    (mode === "native" && env.GITHUB_ACTIONS === "true" && env.GITHUB_REF !== "refs/heads/main" && !internalRelease &&
       !/^refs\/heads\/rc\/[0-9a-f]{7,40}$/.test(env.GITHUB_REF ?? ""));
 }
 
