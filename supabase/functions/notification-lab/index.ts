@@ -1,0 +1,75 @@
+// Temporary self-test, closed by default. Never accept message text, arbitrary
+// URLs, household IDs, user IDs, tokens or subscription material as a destination.
+import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import webpush from "npm:web-push@3.6.7";
+import { privateNotification } from "../_shared/privateNotification.ts";
+import { deliver, type Routes } from "../_shared/nativePush.ts";
+
+const headers = { "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store" };
+const kinds = { feeding: "feeding", family: "family", "sleep-start": "sleep", "sleep-end": "sleep", test: "test" } as const;
+const fail = (status: number) => new Response(null, { status, headers });
+
+export default {
+  async fetch(req: Request): Promise<Response> {
+    if (req.method === "OPTIONS") return fail(204);
+    if (req.method !== "POST") return fail(405);
+    try {
+      const until = Date.parse(Deno.env.get("NOTIFICATION_LAB_UNTIL") ?? "");
+      if (!(until > Date.now())) return fail(403);
+      const url = Deno.env.get("SUPABASE_URL")!;
+      const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      });
+      const { data: { user }, error } = await caller.auth.getUser();
+      if (error || !user || user.app_metadata?.notification_tester !== true ||
+          !Deno.env.get("NOTIFICATION_LAB_USERS")?.split(",").map(s => s.trim()).includes(user.id)) return fail(403);
+
+      const input = await req.json();
+      if (input.check === true) return Response.json({ authorized: true }, { headers });
+      const { channel, type, eventId, installationId, endpointHash } = input;
+      if (!["apns","web","local","preview"].includes(channel) ||
+          typeof eventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(eventId) ||
+          typeof type !== "string" || !(Object.hasOwn(kinds,type) || (type === "onset" && channel === "local") ||
+            (["activity","island","wake-error"].includes(type) && channel === "preview"))) return fail(400);
+      const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const quota = await db.rpc("reserve_notification_test", {p_user:user.id,p_event:eventId});
+      if (quota.error || quota.data !== true) return fail(429);
+      const pref = await db.from("notification_languages").select("language").eq("user_id",user.id).maybeSingle();
+      if (pref.error || !pref.data) return fail(409);
+      const language = pref.data.language;
+      const notice = { ...privateNotification(kinds[type as keyof typeof kinds] ?? "test", language), eventId };
+      // Fixed one-shot delay lets the tester lock the phone. Resolve ownership
+      // after the delay, so revoked installations cannot receive a queued alert.
+      if (input.delay === true && (channel === "apns" || channel === "web")) {
+        await new Promise(resolve => setTimeout(resolve,12000));
+        if (Date.now() >= until) return fail(403);
+      }
+      const route: Routes = { recipient:user.id,locale:language,devices:[],browsers:[] };
+      if (channel === "apns") {
+        if (typeof installationId !== "string") return fail(400);
+        const row = await db.from("native_push_tokens").select("installation_id,device_token,revision")
+          .eq("user_id",user.id).eq("installation_id",installationId).eq("enabled",true)
+          .eq("topic","no.strandeconsulting.sleepy").eq("environment","production").maybeSingle();
+        if (!row.data || row.error) return fail(409);
+        route.devices.push(row.data);
+      } else if (channel === "web") {
+        const rows = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id",user.id);
+        if (rows.error) return fail(409);
+        for (const row of rows.data) {
+          const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(row.endpoint));
+          const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+          if (hash === endpointHash) route.browsers.push(row);
+        }
+        if (route.browsers.length !== 1) return fail(409);
+        webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:sleepy@example.com",
+          Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
+      }
+      const result = channel === "local" || channel === "preview" ? "authorized" :
+        (await deliver(db,route,notice)).sent === 1 ? "provider accepted" : "not confirmed";
+      return Response.json({eventId,channel,type,language,title:notice.title,body:notice.body,
+        timestamp:new Date().toISOString(),result},{headers});
+    } catch { return fail(503); }
+  },
+};

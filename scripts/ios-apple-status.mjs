@@ -33,6 +33,7 @@ if (process.argv[2]==='reserve') {
   const numbers = uploads.map(row=>Number(row.attributes.cfBundleVersion)).concat(existing.map(row=>Number(row.attributes.version)))
   if (!numbers.every(Number.isSafeInteger)) throw Error('Unexpected iOS build numbering')
   const next = Math.max(0,...numbers)+1
+  if (env.GITHUB_REF_NAME === 'rc/build-58' && next !== 58) throw Error('Build 58 unavailable. Stop for release review.')
   if (next<48 || (await builds(next)).length) throw Error('Cannot verify next build number')
   console.log('Production 1.0 build '+next+' available')
   appendFileSync(env.GITHUB_ENV,'SLEEPY_BUILD_NUMBER='+next+'\n')

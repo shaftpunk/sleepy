@@ -85,6 +85,11 @@ test('web push uses fox badge for known legacy senders without changing content,
     assert.equal(result.options.icon, '/icons/icon-192.png'); assert.equal(result.options.badge, '/icons/badge-96.png');
     assert.equal(result.options.tag, 'unchanged'); assert.equal(result.options.data.url, '/log');
   }
+  for (const icon of ['/vite.svg', '/icons/sleepy-moon-master.png', '/capacitor.svg', '/favicon.ico']) {
+    const result = await push({ icon, badge: icon });
+    assert.equal(result.options.icon, '/icons/icon-192.png');
+    assert.equal(result.options.badge, '/icons/badge-96.png');
+  }
   const custom = await push({ icon: '/feature.png', badge: '/feature-badge.png' });
   assert.equal(custom.options.icon, '/feature.png'); assert.equal(custom.options.badge, '/feature-badge.png');
   let wait, closed = false;

@@ -13,6 +13,7 @@ const log = fs.openSync(path.join(output, 'vite.log'), 'w');
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5207', '--strictPort'], { cwd: root, windowsHide: true, stdio: ['ignore', log, log] });
 const fixture = `import React from '/node_modules/.vite/deps/react.js';
 import DOM from '/node_modules/.vite/deps/react-dom_client.js';
+import Devices from '/src/components/NotificationDevices.tsx';
 import Splash from '/src/components/SplashScreen.tsx';
 import NotificationSettings from '/src/components/NotificationSettings.tsx';
 import SleepEvents from '/src/components/SleepEventNotificationSettings.tsx';
@@ -24,14 +25,15 @@ const p=new URLSearchParams(location.search),theme=p.get('theme')||'dark';
 document.documentElement.dataset.theme=theme;document.documentElement.dataset.appearance=theme;document.documentElement.dataset.visualTheme='default';
 useAppStore.setState({language:p.get('lang')||'en',theme,currentBabyId:'synthetic-baby'});
 const h=React.createElement,view=p.get('view');
-const content=view==='splash'?h(Splash,{duration:1200}):view==='family'?h(FamilyMessage,{babyId:'synthetic-baby',babyName:'Synthetic Baby',onClose:()=>{}}):
+const content=view==='lab'?h(Devices,{tester:p.has('tester'),account:'fixture'}):view==='splash'?h(Splash,{duration:1200}):view==='family'?h(FamilyMessage,{babyId:'synthetic-baby',babyName:'Synthetic Baby',onClose:()=>{}}):
 h('main',{className:'settings-page'},h(NotificationSettings,{userId:'synthetic-user',babyId:'synthetic-baby',bbyid:'Hamar'},h(SleepEvents,{babyId:'synthetic-baby',babyName:'Synthetic Baby'})),h(LiveActivitySettings));
 DOM.createRoot(document.getElementById('root')).render(content);`;
 const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module">import RefreshRuntime from "/@react-refresh";RefreshRuntime.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;</script></head><body><div id="root"></div><script type="module" src="/__icons-fixture.js"></script></body></html>';
 function stub(name) {
+  if (name.endsWith('/lib/supabase.ts')) return `export const supabase={functions:{invoke:async (_, {body})=>({data:body.check?{authorized:true}:{...body,title:'Sleepy',language:'no',body:'Fixture',result:'authorized',timestamp:new Date().toISOString()}})}};`;
   if (name.endsWith('/AuthProvider.tsx')) return `export const useAuth=()=>({user:{id:'synthetic-user'}});`;
   if (name.endsWith('/pushService.ts')) return `export const hasPushSubscription=async()=>true,attributePushSubscription=async()=>{},enablePushNotifications=async()=>{},disablePushNotifications=async()=>{};`;
-  if (name.endsWith('/nativePushService.ts')) return `export const isNativeIOS=()=>true,nativePushState=()=> 'denied',subscribeNativePush=()=>()=>{};`;
+  if (name.endsWith('/nativePushService.ts')) return `export const nativePushInstallationProof=()=>({}),isNativeIOS=()=>true,nativePushState=()=> 'denied',subscribeNativePush=()=>()=>{};`;
   if (name.endsWith('/notificationSettingsService.ts')) return `export const getNotificationSettings=async()=>({feeding_reminder_enabled:true,feeding_reminder_minutes:180}),getSleepEventNotificationSettings=async()=>({notify_sleep_started:true,notify_sleep_ended:true}),updateSleepEventNotificationSettings=async()=>{};`;
   if (name.endsWith('/liveActivityService.ts')) return `export const setSleepLiveActivitiesEnabled=async()=>{throw Error('Synthetic preference error');};`;
   if (name.endsWith('/familyMessageService.ts')) return `export async function sendFamilyMessage(){const result=new URLSearchParams(location.search).get('result');if(result==='error')throw Error('Synthetic delivery error');return {sent:result==='empty'?0:1};}`;
@@ -80,6 +82,18 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         const image = await page.locator('.splash-app-icon').evaluate(async img => { await img.decode(); return { width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, hidden: img.getAttribute('aria-hidden') }; });
         assert.deepEqual(image, { width: 192, height: 192, alt: '', hidden: 'true' });
         await page.screenshot({ path: path.join(output, `${engine}-splash.png`) }); checks++;
+        await visit("view=lab&lang=no");
+        await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
+        assert.equal(await page.getByText("Open notification lab").count(),0); checks++;
+        await visit("view=lab&lang=no&tester");
+        await page.getByText("Open notification lab").click({timeout:5000});
+        for(const type of ["activity","island","wake-error"]) {
+          await page.getByText(type+" preview",{exact:true}).click({timeout:5000});
+          await page.getByRole("status").getByText("Copy preview only",{exact:false}).waitFor({timeout:5000});
+          const text=await page.getByRole("status").innerText();
+          assert.ok(text.includes(type) && !text.includes("Fixture"));
+          checks++;
+        }
         await page.goto(base + '/favicon.svg'); assert.equal((await page.locator('svg image').getAttribute('href')).startsWith('data:image/png;base64,'), true); checks++;
         assert.deepEqual(errors, [], 'no component exceptions');
         await context.close();

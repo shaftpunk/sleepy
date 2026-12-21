@@ -1,3 +1,4 @@
+import NotificationDevices from "../components/NotificationDevices";
 import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import SleepExport from "../components/SleepExport"
 import { hasPendingSettling } from "../settling/storage";
@@ -226,6 +227,7 @@ function NotificationsSection() {
       {user && baby && <ReminderSetting key={user.id + baby.id} user={user.id} baby={baby.id} />}
       {baby && <SleepEventNotificationSettings key={baby.id} babyId={baby.id} babyName={baby.name} />}
     </NotificationSettings>}
+    {user && <NotificationDevices key={user.id} account={user.id} tester={user.app_metadata?.notification_tester === true} />}
     <LiveActivitySettings />
     <Link className="settings-index-row settings-inline-link" to="/settings/notifications/sound">
       <span>{t("sound.title")}</span><span aria-hidden="true">&rsaquo;</span>

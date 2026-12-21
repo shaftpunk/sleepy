@@ -25,6 +25,8 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
     private let requestID = "sleepy.next-onset"
     private let log = Logger(subsystem: "no.strandeconsulting.sleepy", category: "PreparationReminder")
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "testNotice", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "testReceipt", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise)
@@ -33,9 +35,42 @@ public class SleepyPredictionReminderPlugin: CAPPlugin, CAPBridgedPlugin, Notifi
         bridge?.notificationRouter.localNotificationHandler = self
     }
     public func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions {
-        return notification.request.identifier == requestID ? [.banner, .list, .sound] : []
+        return (notification.request.identifier == requestID || notification.request.identifier.hasPrefix("sleepy.lab.")) ? [.banner, .list, .sound] : []
     }
     public func didReceive(response: UNNotificationResponse) {}
+    // Separate identifiers keep synthetic alerts outside the preparation slot.
+    @objc public func testNotice(_ call: CAPPluginCall) {
+        guard let id = call.getString("eventId"), UUID(uuidString: id) != nil,
+              let body = call.getString("body"), body.count <= 512 else {
+            call.reject("Invalid fixture"); return
+        }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized else {
+                call.reject("Permission unavailable"); return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Sleepy"
+            content.body = body
+            content.sound = .default
+            content.userInfo = ["eventId": id]
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 15, repeats: false)
+            center.add(UNNotificationRequest(identifier: "sleepy.lab." + id, content: content, trigger: trigger)) { error in
+                if error != nil { call.reject("Scheduling failed") } else { call.resolve() }
+            }
+        }
+    }
+    @objc public func testReceipt(_ call: CAPPluginCall) {
+        guard let id = call.getString("eventId"), UUID(uuidString: id) != nil else {
+            call.reject("Invalid fixture"); return
+        }
+        UNUserNotificationCenter.current().getDeliveredNotifications { items in
+            let matches = items.filter { ($0.request.content.userInfo["eventId"] as? String) == id }
+            guard let item = matches.first else { call.resolve(["count": 0]); return }
+            call.resolve(["count": matches.count, "channel": item.request.trigger is UNPushNotificationTrigger ? "apns" : "local",
+                          "at": item.date.timeIntervalSince1970 * 1000])
+        }
+    }
     @objc public func getState(_ call: CAPPluginCall) {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { pending in

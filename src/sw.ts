@@ -29,6 +29,7 @@ self.addEventListener("push", (event: PushEvent) => {
     badge?: string;
     url?: string;
     tag?: string;
+    eventId?: string;
   };
 
   try {
@@ -42,15 +43,17 @@ self.addEventListener("push", (event: PushEvent) => {
 
   const title = payload.title ?? "Sleepy";
 
+  // Retired web senders can reference artwork from an older installation.
+  const retired = new Set(["/vite.svg", "/favicon.ico", "/icons/sleepy-moon-master.png", "/capacitor.svg"]);
   const options: NotificationOptions = {
     body: payload.body ?? "",
-    icon: payload.icon ?? "/icons/icon-192.png",
+    icon: payload.icon && !retired.has(payload.icon) ? payload.icon : "/icons/icon-192.png",
     // Existing senders use the full-color app icon as their badge. Android's
     // small badge needs an alpha silhouette; preserve explicitly custom badges.
-    badge: payload.badge === "/icons/icon-192.png"
+    badge: !payload.badge || retired.has(payload.badge) || payload.badge === "/icons/icon-192.png"
       ? "/icons/badge-96.png"
-      : payload.badge ?? "/icons/badge-96.png",
-    tag: payload.tag ?? "sleepy-notification",
+      : payload.badge,
+    tag: payload.eventId ? "sleepy.lab." + payload.eventId : payload.tag ?? "sleepy-notification",
 
     data: {
       url: payload.url ?? "/",

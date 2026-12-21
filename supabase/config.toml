@@ -10,6 +10,11 @@ entrypoint = "./functions/send-push/index.ts"
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/send-push/*.html" ]
 
+[functions.notification-lab]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/notification-lab/index.ts"
+
 [functions.send-native-push]
 enabled = true
 verify_jwt = true

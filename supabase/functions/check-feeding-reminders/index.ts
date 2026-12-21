@@ -1,7 +1,6 @@
-import { privateNotification } from "../_shared/privateNotification.ts";
-import { reminderAuthorized, allowedPushEndpoint } from "../_shared/reminderAuth.ts";
+import { dispatch } from "../_shared/nativePush.ts";
+import { reminderAuthorized } from "../_shared/reminderAuth.ts";
 import webpush from "npm:web-push@3.6.7";
-import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 export default {
@@ -186,103 +185,9 @@ export default {
           continue;
         }
 
-        /*
-         * Find push subscriptions belonging
-         * to this USER.
-         *
-         * A user may have several devices.
-         */
-        const {
-          data: subscriptions,
-          error: subscriptionError,
-        } = await supabase
-          .from("push_subscriptions")
-          .select(
-            "id, endpoint, p256dh, auth, user_id",
-          )
-          .eq("user_id", setting.user_id);
-
-        if (subscriptionError) {
-          console.error("Could not load subscriptions for user");
-
-          continue;
-        }
-
-        const notice = privateNotification("feeding");
-        const payload = JSON.stringify({
-          ...notice, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
-        });
-        let sentForSetting = 0;
-
-        for (
-          const subscription of
-          subscriptions ?? []
-        ) {
-          try {
-            if (!allowedPushEndpoint(subscription.endpoint)) continue;
-            await webpush.sendNotification(
-              {
-                endpoint:
-                  subscription.endpoint,
-
-                keys: {
-                  p256dh:
-                    subscription.p256dh,
-
-                  auth:
-                    subscription.auth,
-                },
-              },
-
-              payload,
-            );
-
-            sentForSetting++;
-            notificationsSent++;
-          } catch (error: unknown) {
-            const statusCode =
-              error && typeof error === "object" && "statusCode" in error
-                ? (error as { statusCode?: number }).statusCode
-                : undefined;
-
-            console.error("Push failed");
-
-            /*
-             * Remove expired subscriptions.
-             */
-            if (
-              statusCode === 404 ||
-              statusCode === 410
-            ) {
-              const {
-                error:
-                  deleteSubscriptionError,
-              } = await supabase
-                .from(
-                  "push_subscriptions",
-                )
-                .delete()
-                .eq(
-                  "id",
-                  subscription.id,
-                );
-
-              if (
-                deleteSubscriptionError
-              ) {
-                console.error("Could not remove expired push subscription");
-              }
-            }
-          }
-        }
-
-        /*
-         * Only mark the feeding as notified
-         * if at least one push was successfully sent.
-         */
-        const native = await sendNativeNotifications(supabase, [setting.user_id], notice);
-        sentForSetting += native.sent;
-        notificationsSent += native.sent;
+        const { delivered: sentForSetting } = await dispatch(supabase, [setting.user_id],
+          "feeding:" + setting.baby_id + ":" + latestFeed.id, "feeding");
+        notificationsSent += sentForSetting;
         if (sentForSetting > 0) {
           const {
             error: updateError,

@@ -1,7 +1,5 @@
-import { privateNotification } from "../_shared/privateNotification.ts";
-import { allowedPushEndpoint } from "../_shared/reminderAuth.ts";
+import { dispatch } from "../_shared/nativePush.ts";
 import webpush from "npm:web-push@3.6.7";
-import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import {
   validateFamilyMessageRequest,
@@ -35,9 +33,8 @@ export default {
         return json({ error: "Unauthorized" }, 401);
       }
 
-      const payload = validateFamilyMessageRequest(
-        await req.json(),
-      );
+      const input = await req.json();
+      const payload = validateFamilyMessageRequest(input);
 
       if (!payload) {
         return json({ error: "Invalid message" }, 400);
@@ -130,86 +127,13 @@ export default {
         } satisfies DeliverySummary);
       }
 
-      const { data: subscriptions, error: subscriptionError } = await supabase
-        .from("push_subscriptions")
-        .select("id, endpoint, p256dh, auth")
-        .in("user_id", recipientIds);
-
-      if (subscriptionError) throw subscriptionError;
-
-      const summary: DeliverySummary = {
-        recipients: recipientIds.length,
-        subscriptions: subscriptions?.length ?? 0,
-        attempted: 0,
-        delivered: 0,
-        failed: 0,
-        pushStatuses: [],
-      };
-
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-
-      const pushPayload = JSON.stringify({
-        ...privateNotification("family"),
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-      });
-
-      for (const subscription of subscriptions ?? []) {
-        if (!allowedPushEndpoint(subscription.endpoint)) continue;
-        summary.attempted++;
-
-        try {
-          const response = await webpush.sendNotification(
-            {
-              endpoint: subscription.endpoint,
-              keys: {
-                p256dh: subscription.p256dh,
-                auth: subscription.auth,
-              },
-            },
-            pushPayload,
-          );
-          const statusCode = response.statusCode;
-
-          summary.delivered++;
-          summary.pushStatuses.push(statusCode);
-
-          console.log("family-message push accepted:", {
-            statusCode,
-          });
-        } catch (error) {
-          const statusCode =
-            error && typeof error === "object" && "statusCode" in error
-              ? (error as { statusCode?: number }).statusCode
-              : undefined;
-
-          summary.failed++;
-
-          if (typeof statusCode === "number") {
-            summary.pushStatuses.push(statusCode);
-          }
-
-          console.error("family-message push failed:", {
-            statusCode,
-          });
-
-          if (statusCode === 404 || statusCode === 410) {
-            const { error: deleteError } = await supabase
-              .from("push_subscriptions")
-              .delete()
-              .eq("id", subscription.id);
-
-            if (deleteError) {
-              console.error("family-message: could not remove expired subscription");
-            }
-          }
-        }
-      }
-
-      const native = await sendNativeNotifications(supabase, recipientIds, privateNotification("family"));
-      summary.attempted += native.attempted;
-      summary.delivered += native.sent;
-      summary.failed += native.failed;
+      // Legacy clients lack an action UUID. Coalesce rapid repeats per sender and child.
+      const action = typeof input.event_id === "string" && /^[a-f0-9-]{36}$/i.test(input.event_id)
+        ? input.event_id : "legacy-" + Math.floor(Date.now() / 10000);
+      const delivery = await dispatch(supabase, recipientIds,
+        "family:" + sender.id + ":" + babyId + ":" + action, "family");
+      const summary: DeliverySummary = { recipients: recipientIds.length, ...delivery };
 
       console.log("family-message complete:", {
         ...summary,

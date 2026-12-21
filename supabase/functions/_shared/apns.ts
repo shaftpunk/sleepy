@@ -56,11 +56,11 @@ async function postApns(
   } finally { client?.close(); }
 }
 
-export async function sendApns(deviceToken: string, payload: { title: string; body: string; url: string }): Promise<number> {
+export async function sendApns(deviceToken: string, payload: { title: string; body: string; url: string; eventId?: string }): Promise<number> {
   const topic = Deno.env.get("APNS_TOPIC");
   if (topic !== "no.strandeconsulting.sleepy") throw new Error("APNs topic must match Sleepy's bundle ID");
   const result = await postApns(deviceToken, "api.push.apple.com", topic, "alert", {
-    aps: { alert: { title: payload.title, body: payload.body }, sound: "default" }, url: payload.url,
+    aps: { alert: { title: payload.title, body: payload.body }, sound: "default" }, url: payload.url, ...(payload.eventId ? { eventId: payload.eventId } : {}),
   });
   return result.status;
 }

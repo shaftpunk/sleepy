@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,12 @@ try {
   const cap = 'node_modules/@capacitor/cli/bin/capacitor';
   if (!existsSync('ios')) run(process.execPath, [cap, 'add', 'ios']);
   run(process.execPath, [cap, 'sync', 'ios']);
+  if (!isTest) {
+    const icon = readFileSync('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
+    if (createHash('sha256').update(icon).digest('hex') !== '94775a527dccad099d1279a4c19fd6b4175d1ad58f558390b1e2858f84fb45fb') {
+      throw new Error('Release AppIcon differs from the approved Sleepy fox after Capacitor sync.');
+    }
+  }
   run(process.execPath,['scripts/verify-ios.mjs',config.appId,'ios/App/App']);
   console.log('Ready to open in Xcode: npx cap open ios');
   console.log('Set your signing team and verify the bundle identifier before running.');

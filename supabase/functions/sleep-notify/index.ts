@@ -1,8 +1,6 @@
-import { privateNotification } from "../_shared/privateNotification.ts";
-import { allowedPushEndpoint } from "../_shared/reminderAuth.ts";
+import { dispatch } from "../_shared/nativePush.ts";
 import { endLiveActivities } from "./liveActivities.ts";
 import webpush from "npm:web-push@3.6.7";
-import { sendNativeNotifications } from "../_shared/nativePush.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 /*
@@ -202,70 +200,13 @@ export default {
         return json({ sent: 0, reason: "No opted-in recipients" });
       }
 
-      const { data: subscriptions, error: subscriptionError } =
-        await supabase
-          .from("push_subscriptions")
-          .select("id, endpoint, p256dh, auth, user_id")
-          .in("user_id", recipientIds);
-
-      if (subscriptionError) {
-        throw subscriptionError;
-      }
-
-      const text = privateNotification("sleep");
-      const payloadJson = JSON.stringify({
-        ...text,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-      });
-
-      let sent = 0;
-
-      for (const subscription of subscriptions ?? []) {
-        if (!allowedPushEndpoint(subscription.endpoint)) continue;
-        try {
-          await webpush.sendNotification(
-            {
-              endpoint: subscription.endpoint,
-              keys: {
-                p256dh: subscription.p256dh,
-                auth: subscription.auth,
-              },
-            },
-            payloadJson,
-          );
-
-          sent++;
-        } catch (error) {
-          const statusCode =
-            error && typeof error === "object" && "statusCode" in error
-              ? (error as { statusCode?: number }).statusCode
-              : undefined;
-
-          console.error("sleep-notify push failed:", {
-            statusCode,
-          });
-
-          if (statusCode === 404 || statusCode === 410) {
-            const { error: deleteError } = await supabase
-              .from("push_subscriptions")
-              .delete()
-              .eq("id", subscription.id);
-
-            if (deleteError) {
-              console.error("sleep-notify: could not remove expired subscription");
-            }
-          }
-        }
-      }
-
-      const native = await sendNativeNotifications(supabase, recipientIds, text);
-      sent += native.sent;
+      const { delivered: sent, subscriptions } = await dispatch(supabase, recipientIds,
+        "sleep:" + sleepId + ":" + event, "sleep");
 
       console.log("sleep-notify complete:", {
         event,
         recipients: recipientIds.length,
-        subscriptions: subscriptions?.length ?? 0,
+        subscriptions,
         sent,
       });
 

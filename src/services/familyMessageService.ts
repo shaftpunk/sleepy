@@ -13,6 +13,7 @@ export async function sendFamilyMessage(
     {
       body: {
         baby_id: babyId,
+        event_id: crypto.randomUUID(),
       },
     },
   );

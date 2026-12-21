@@ -13,16 +13,15 @@
 //     claimed reminder is not returned to another run until its lease
 //     (15 min) expires. complete_feeding_reminder records the delivery, or
 //     releases the claim when nothing was delivered so the next run retries.
-//   * Push subscriptions for all due users are read in one query.
+//   * Each due event atomically reserves routes, including recipient locale.
 //   * If the SQL function is not installed yet (PGRST202) it falls back to the
 //     previous per-setting rule, so the deploy order does not matter.
 // Unchanged: authorization, payload privacy, endpoint allow-list, removal of
 // expired subscriptions, native push, and marking a feed as notified only
 // after at least one delivery. No reminder is disabled for inactive users.
-import { privateNotification } from "../../../functions/_shared/privateNotification.ts";
-import { reminderAuthorized, allowedPushEndpoint } from "../../../functions/_shared/reminderAuth.ts";
+import { dispatch } from "../../../functions/_shared/nativePush.ts";
+import { reminderAuthorized } from "../../../functions/_shared/reminderAuth.ts";
 import webpush from "npm:web-push@3.6.7";
-import { sendNativeNotifications } from "../../../functions/_shared/nativePush.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 
 type Due = { setting_id: string; user_id: string; baby_id: string; feed_id: string; token?: string };
@@ -70,40 +69,10 @@ export default {
       const supabase = createClient(supabaseUrl, serviceRoleKey);
 
       const due = await dueReminders(supabase);
-      const users = [...new Set(due.map(row => row.user_id))];
-      const subscriptionsByUser = new Map<string, { id: string; endpoint: string; p256dh: string; auth: string }[]>();
-      if (users.length) {
-        const { data: subscriptions, error } = await supabase.from("push_subscriptions")
-          .select("id, endpoint, p256dh, auth, user_id").in("user_id", users);
-        if (error) console.error("Could not load subscriptions");
-        for (const row of subscriptions ?? []) {
-          const list = subscriptionsByUser.get(row.user_id) ?? [];
-          list.push(row);
-          subscriptionsByUser.set(row.user_id, list);
-        }
-      }
-
-      const notice = privateNotification("feeding");
-      const payload = JSON.stringify({ ...notice, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" });
       let notificationsSent = 0;
       for (const reminder of due) {
-        let sentForSetting = 0;
-        for (const subscription of subscriptionsByUser.get(reminder.user_id) ?? []) {
-          try {
-            if (!allowedPushEndpoint(subscription.endpoint)) continue;
-            await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, payload);
-            sentForSetting++;
-          } catch (error: unknown) {
-            const statusCode = error && typeof error === "object" && "statusCode" in error ? (error as { statusCode?: number }).statusCode : undefined;
-            console.error("Push failed");
-            if (statusCode === 404 || statusCode === 410) {
-              const { error: deleteError } = await supabase.from("push_subscriptions").delete().eq("id", subscription.id);
-              if (deleteError) console.error("Could not remove expired push subscription");
-            }
-          }
-        }
-        const native = await sendNativeNotifications(supabase, [reminder.user_id], notice);
-        sentForSetting += native.sent;
+        const { delivered: sentForSetting } = await dispatch(supabase, [reminder.user_id],
+          "feeding:" + reminder.baby_id + ":" + reminder.feed_id, "feeding");
         notificationsSent += sentForSetting;
         if (reminder.token) {
           const { error: completeError } = await supabase.rpc("complete_feeding_reminder", {
