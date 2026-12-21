@@ -1,0 +1,65 @@
+name: Signed notification forensics
+on:
+  push:
+    branches: [rc/notification-forensics]
+    paths: [.github/workflows/notification-forensics.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50529313437
+          name: Sleepy-AppStore-IPA
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50748903046
+          name: Sleepy-AppStore-IPA
+          path: current
+      - name: Inspect exported resources and minimal iOS reference
+        run: |
+          set -eu
+          xcodebuild -version
+          for dir in old current; do
+            unzip -q "$dir/App.ipa" -d "$dir"
+            app="$dir/Payload/App.app"
+            codesign --verify --deep --strict "$app"
+            for car in "$app"/Assets.car "$app"/PlugIns/*/Assets.car; do
+              echo "$car"
+              xcrun assetutil --info "$car" > "$car.json"
+            done
+          done
+          python3 scripts/verify-notification-icons.py current/Payload/App.app
+          mkdir -p Reference.xcassets control phone
+          cp -R ios/App/App/Assets.xcassets/SleepyFoxPrimary.appiconset Reference.xcassets/AppIcon.appiconset
+          echo '{"info":{"author":"xcode","version":1}}' > Reference.xcassets/Contents.json
+          echo 'import UIKit
+          @main class Delegate: UIResponder, UIApplicationDelegate {}' > Reference.swift
+          xcrun --sdk iphoneos swiftc -parse-as-library -target arm64-apple-ios15.0 Reference.swift -o control/Reference
+          for mode in control phone; do
+            flags=()
+            if [ "$mode" = phone ]; then flags=(--filter-for-device-model iPhone15,2 --filter-for-device-os-version 18.0); fi
+            xcrun actool "$PWD/Reference.xcassets" --compile "$PWD/$mode" --platform iphoneos --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist "$PWD/$mode/Info.plist" "${flags[@]}"
+            xcrun assetutil --info "$mode/Assets.car" > "$mode/Assets.car.json"
+          done
+          python3 - <<'PY'
+          import json,plistlib,pathlib
+          for p in sorted(pathlib.Path('.').glob('**/Assets.car.json')):
+              root=p.parent
+              print('CAT',root)
+              info=plistlib.loads((root/'Info.plist').read_bytes())
+              print({k:v for k,v in info.items() if 'Icon' in k or k=='MinimumOSVersion'})
+              print([s.name for s in root.glob('*.png')])
+              for item in json.loads(p.read_text()):
+                  print({k:v for k,v in item.items() if k in ('Name','RenditionName','AssetType','Idiom','PixelWidth','PixelHeight','Scale','Appearances','SHA1Digest','Role','Subtype','Icon Image Name','IconImageName','SizeOnDisk')})
+          PY
