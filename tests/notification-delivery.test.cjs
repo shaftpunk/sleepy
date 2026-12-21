@@ -254,3 +254,39 @@ test("temporary lab fails closed and only dispatches one current account install
   flags.NOTIFICATION_LAB_UNTIL="2001-01-01";
   assert.equal((await run()).status,403);
 });
+
+test("same-owner APNs recovery preserves paired delivery and blocks stale or foreign writes",
+  {skip:!process.env.SLEEPY_TEST_PGLITE,timeout:20000},async()=>{
+  const db=await householdDatabase();
+  try {
+    const a=uuid(501),b=uuid(502),old=uuid(503),fresh=uuid(504),other=uuid(505);
+    const token="a".repeat(64), key="c".repeat(64);
+    await db.exec("insert into auth.users(id) values ('"+a+"'),('"+b+"'); create table public.push_subscriptions(id int,user_id uuid,endpoint text,p256dh text,auth text)");
+    for(const p of ["migrations/20261110120000_native_push_tokens","proposed/20261224120000_notification_languages","proposed/20261224121000_notification_delivery"])
+      await db.exec(read("supabase/"+p+".sql"));
+    const reg=async (id,rev,t=token,k=key)=>(await db.query("select public.set_native_push_registration($1,$2,$3,$4,$5) ok",[id,k,rev,t,t!==null])).rows[0].ok;
+    await asUser(db,a);
+    assert.equal(await reg(old,1),true);
+    assert.equal(await reg(other,1,"b".repeat(64)),true);
+    assert.equal(await reg(fresh,1,null),true);
+    await assert.rejects(reg(fresh,2),/native_push_tokens_address_key/);
+    await db.exec("reset role");
+    await db.query("insert into private.notification_pairs values($1,sha256('web'),$2)",[a,old]);
+    await db.exec(read("supabase/proposed/20261224123000_native_push_rebind.sql"));
+    await asUser(db,b);
+    await assert.rejects(reg(uuid(506),1),/Registration unavailable/);
+    await asUser(db,a);
+    await assert.rejects(reg(fresh,3,token,"f".repeat(64)),/Invalid installation credential/);
+    assert.equal(await reg(fresh,1),false);
+    assert.equal(await reg(fresh,4,token.toUpperCase()),true);
+    assert.equal(await reg(old,99),false);
+    assert.equal(await reg(old,100,null),false);
+    assert.equal(await reg(fresh,5),true);
+    const rows=(await db.query("select installation_id from public.native_push_tokens where enabled")).rows;
+    assert.deepEqual(rows.map(r=>r.installation_id).sort(),[fresh,other].sort());
+    await db.exec("reset role");
+    assert.equal((await db.query("select native_id from private.notification_pairs")).rows[0].native_id,fresh);
+    await db.exec("set role anon");
+    await assert.rejects(reg(fresh,6),/permission denied/);
+  } finally { await db.close(); }
+});
