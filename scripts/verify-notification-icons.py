@@ -38,7 +38,11 @@ def digest(data):
 
 def verify_web(root):
     for file, expected in WEB.items():
-        require(digest((root / file).read_bytes()) == expected, "Unexpected web identity: " + file)
+        data = (root / file).read_bytes()
+        # Git on Windows may materialize text resources with CRLF endings.
+        if file.endswith(".svg"):
+            data = data.replace(b"\r\n", b"\n")
+        require(digest(data) == expected, "Unexpected web identity: " + file)
     require({p.name for p in (root / "icons").iterdir()} == {Path(k).name for k in WEB if "/" in k},
             "Unexpected web icon variants")
     require("/icons/apple-touch-icon.png" in (root / "index.html").read_text(), "Apple touch icon missing")
