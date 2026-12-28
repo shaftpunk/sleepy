@@ -24,7 +24,7 @@ jobs:
     # Only rc/build-60 has approval for an internal-only TestFlight upload. Other RCs sign only.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rc/')
     name: Build signed App Store IPA
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
       - name: Check out repository
