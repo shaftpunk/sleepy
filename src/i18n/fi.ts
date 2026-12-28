@@ -197,6 +197,7 @@ const fi = {
     error: "Vaipanvaihtoa ei voitu tallentaa",
   },
   onsetReminder: {
+    title: "🌙 Pian on uniaika",
     iphoneOnly: "Saatavilla iPhone-sovelluksessa.",
     setting: "Muistuta ennen todennäköistä unta",
     timing: "Valinnainen tällä iPhonella valitulle vauvalle, noin 10 minuuttia ennen todennäköistä unta. Edellyttää ilmoitusten sallimista.",

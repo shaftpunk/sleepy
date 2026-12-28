@@ -197,6 +197,7 @@ const en = {
     error: "Could not save diaper change",
   },
   onsetReminder: {
+    title: "🌙 Sleep may be near",
     iphoneOnly: "Available in the iPhone app.",
     setting: "Notify me before likely sleep",
     timing: "Optional on this iPhone for the selected baby, about 10 minutes before likely sleep. Requires notification permission.",

@@ -1,3 +1,5 @@
+import { previewLabels } from "../i18n/previewLabels";
+import EventPreviews from "./EventPreviews";
 import {
   useEffect,
   useMemo,
@@ -35,7 +37,7 @@ export default function NotificationSettings({
   userId, babyId, bbyid,
   children,
 }: NotificationSettingsProps) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const nativeState = useSyncExternalStore(subscribeNativePush, nativePushState);
 
   function formatMinutes(totalMinutes: number): string {
@@ -309,6 +311,7 @@ export default function NotificationSettings({
         </div>
       </div>
 
+      {Object.hasOwn(previewLabels, lang) && <EventPreviews key={userId} userId={userId} />}
       {children}
 
       <div className="notification-settings__section-title">

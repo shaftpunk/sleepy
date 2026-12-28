@@ -197,6 +197,7 @@ const fr = {
     error: "Impossible d’enregistrer le change",
   },
   onsetReminder: {
+    title: "🌙 Le sommeil approche",
     iphoneOnly: "Disponible dans l’app iPhone.",
     setting: "M’avertir avant le sommeil probable",
     timing: "Facultatif sur cet iPhone pour le bébé sélectionné, environ 10 minutes avant le sommeil probable. Nécessite l’autorisation des notifications.",

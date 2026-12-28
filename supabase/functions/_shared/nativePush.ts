@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 import webpush from "npm:web-push@3.6.7";
 import { allowedPushEndpoint } from "./reminderAuth.ts";
-import { privateNotification } from "./privateNotification.ts";
+import { eventNotification, privateNotification } from "./privateNotification.ts";
 import { sendApns } from "./apns.ts";
 
 type Device = { installation_id: string; device_token: string; revision: number };
 type Browser = { id: string; endpoint: string; p256dh: string; auth: string; paired?: string };
-export type Routes = { recipient: string; locale: string; devices: Device[]; browsers: Browser[] };
+export type Routes = { event_previews?: boolean; recipient: string; locale: string; devices: Device[]; browsers: Browser[] };
 type Notice = ReturnType<typeof privateNotification> & { eventId?: string };
 
 // Suppress paired web destinations on acceptance OR uncertain APNs outcome.
@@ -58,11 +58,11 @@ export async function deliver(db: SupabaseClient, route: Routes, notice: Notice)
 }
 
 export async function dispatch(db: SupabaseClient, users: string[], event: string, kind: "feeding" | "sleep" | "family") {
-  const { data, error } = await db.rpc("claim_notification_routes", { p_users: users, p_event: event });
+  const { data, error } = await db.rpc("claim_notification_previews", { p_users: users, p_event: event });
   if (error) throw new Error("Notification reservation unavailable");
   const summary = { subscriptions: 0, attempted: 0, delivered: 0, failed: 0, pushStatuses: [] as number[] };
   for (const route of (data ?? []) as Routes[]) {
-    const result = await deliver(db, route, privateNotification(kind, route.locale));
+    const result = await deliver(db, route, eventNotification(kind, route.locale, route.event_previews, event));
     if (kind === "feeding" && result.attempted && !result.sent && !result.uncertain) {
       const retry = await db.rpc("retry_rejected_reminder", { p_user: route.recipient, p_event: event });
       if (retry.error) console.warn("Could not record rejected reminder");

@@ -18,3 +18,23 @@ export function privateNotification(kind: Kind, language?: string) {
   const copy = language && Object.hasOwn(messages, language) ? messages[language] : messages.en;
   return { title: "Sleepy", body: copy[kind], url: destinations[kind] };
 }
+
+const events = {
+  feeding: [["🍼 Tid for mat", "Det valgte tidsintervallet siden forrige måltid har gått."],
+    ["🍼 Feeding reminder", "Your reminder interval since the last feed has passed."]],
+  started: [["😴 Søvn startet", "En ny søvnøkt er registrert i søvnloggen."],
+    ["😴 Sleep started", "A new sleep session was recorded in the sleep log."]],
+  ended: [["☀️ Søvn avsluttet", "Åpne søvnloggen for å se hvor lenge søvnen varte."],
+    ["☀️ Sleep ended", "Open the sleep log to see how long the session lasted."]],
+  family: [["👨‍👩‍👧 Familievarsel", "Noen i familien har sendt deg et varsel."],
+    ["👨‍👩‍👧 Family alert", "A family member sent you an alert."]],
+} as const;
+
+export function eventNotification(kind: Kind, language: string, enabled: unknown, event: string) {
+  const fallback = privateNotification(kind, language);
+  if (enabled !== true || (language !== "no" && language !== "en")) return fallback;
+  const key = kind === "sleep" ? /^sleep:[^:]+:(started|ended)$/.exec(event)?.[1] : kind;
+  if (key !== "feeding" && key !== "started" && key !== "ended" && key !== "family") return fallback;
+  const [title, body] = events[key][language === "no" ? 0 : 1];
+  return { ...fallback, title, body };
+}

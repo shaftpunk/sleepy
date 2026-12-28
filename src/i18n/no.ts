@@ -196,6 +196,7 @@ const no = {
     error: "Kunne ikke registrere bleieskift",
   },
   onsetReminder: {
+    title: "🌙 Snart sovetid",
     iphoneOnly: "Tilgjengelig i iPhone-appen.",
     setting: "Varsle meg før forventet søvn",
     timing: "Valgfritt på denne iPhonen for valgt barn, omtrent 10 minutter før forventet søvn. Krever varslingstillatelse.",

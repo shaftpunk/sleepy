@@ -197,6 +197,7 @@ const it = {
     error: "Impossibile salvare il cambio pannolino",
   },
   onsetReminder: {
+    title: "🌙 Si avvicina il momento di dormire",
     iphoneOnly: "Disponibile nell’app per iPhone.",
     setting: "Avvisami prima del probabile sonno",
     timing: "Facoltativo su questo iPhone per il bambino selezionato, circa 10 minuti prima del probabile sonno. Richiede l’autorizzazione alle notifiche.",

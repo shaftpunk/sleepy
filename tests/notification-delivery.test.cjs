@@ -48,8 +48,8 @@ test("feeding sends once per route at the threshold and skips the next tick", as
   let now = 3599999;
   const sent = [];
   const db = {
-    rpc: async (name, p) => name === "claim_notification_routes" ? { data: [{
-      recipient:p.p_users[0],locale:"no",devices:[{installation_id:"i",device_token:"u"}],browsers:[{endpoint:"fixture"}]
+    rpc: async (name, p) => name === "claim_notification_previews" ? { data: [{
+      event_previews:true,recipient:p.p_users[0],locale:"no",devices:[{installation_id:"i",device_token:"u"}],browsers:[{endpoint:"fixture"}]
     }] } : ({data:name==="feeding_reminder_member" && p.p_user==="u" && p.p_baby==="b"}),
     from(table) {
       const rows = {notification_settings:[setting],feed:[{id:"f",endtime: new Date(0).toISOString()}],
@@ -76,7 +76,7 @@ test("feeding sends once per route at the threshold and skips the next tick", as
     assert.equal(sent.length,count);
     now++;
   }
-  assert.equal(sent[0].body,"Ny påminnelse");
+  assert.equal(sent[0].title,"🍼 Tid for mat");
   assert.equal(sent[1].body,sent[0].body);
   assert.equal(sent[0].icon,"/icons/icon-192.png");
   assert.equal(setting.last_feeding_notification_for,"f");
@@ -127,6 +127,7 @@ test("one-time same-account pairing, claims, quota and expiration", {skip:!proce
     await db.exec(read("supabase/migrations/20261110120000_native_push_tokens.sql"));
     for(const file of ["120000_notification_languages","121000_notification_delivery","122000_notification_lab"])
       await db.exec(read("supabase/proposed/20261224"+file+".sql"));
+    await db.exec(read("supabase/proposed/20261228120000_event_previews.sql"));
     await db.exec("insert into public.push_subscriptions values(1,'"+a+"','one','p','k'),(2,'"+b+"','two','p','k');"+
       "insert into native_push_tokens(installation_id,installation_key_hash,user_id,revision,enabled,device_token) values ('"+i+"',encode(sha256(convert_to('proof','UTF8')),'hex'),'"+a+"',1,true,'fixture')");
     await asUser(db,a);
@@ -137,16 +138,19 @@ test("one-time same-account pairing, claims, quota and expiration", {skip:!proce
     await asUser(db,a);
     assert.equal(await pair("one"),true);
     assert.equal(await pair("one"),false);
-    const claim=()=>db.query("select * from public.claim_notification_routes(array[$1,$2]::uuid[],'event')",[a,b]);
+    await db.query("insert into notification_languages(user_id,language,event_previews) values($1,'no',true)",[a]);
+    const claim=()=>db.query("select * from public.claim_notification_previews(array[$1,$2]::uuid[],'event')",[a,b]);
     await assert.rejects(claim());
     await assert.rejects(db.query("select public.reserve_notification_test($1,$2)",[a,i]));
     await asUser(db,null,"service_role");
     const {rows}=await claim();
     assert.equal(rows.length,2);
+    assert.equal(rows.find(r=>r.recipient===a).event_previews,true);
+    assert.equal(rows.find(r=>r.recipient===b).event_previews,false);
     assert.equal(rows.find(r=>r.recipient===a).browsers[0].paired,i);
     assert.equal(rows.find(r=>r.recipient===b).devices.length,0);
     assert.equal((await claim()).rows.length,0);
-    const reminder=async ()=>(await db.query("select * from public.claim_notification_routes(array[$1]::uuid[],'feeding:fixture')",[a])).rows;
+    const reminder=async ()=>(await db.query("select * from public.claim_notification_previews(array[$1]::uuid[],'feeding:fixture')",[a])).rows;
     for(let attempt=1;attempt<=3;attempt++) {
       assert.equal((await reminder()).length,1);
       await db.query("select public.retry_rejected_reminder($1,'feeding:fixture')",[a]);
@@ -289,4 +293,18 @@ test("same-owner APNs recovery preserves paired delivery and blocks stale or for
     await db.exec("set role anon");
     await assert.rejects(reg(fresh,6),/permission denied/);
   } finally { await db.close(); }
+});
+
+test("only explicit recipient opt-in reveals fixed event types", async () => {
+  const {eventNotification,privateNotification}=await import("../supabase/functions/_shared/privateNotification.ts");
+  for(const lang of ["no","en"]) for(const [kind,event,emoji] of [
+    ["sleep","sleep:secret:started","😴"],["sleep","sleep:secret:ended","☀️"],
+    ["feeding","feeding:secret","🍼"],["family","family:secret","👨"]]){
+    const base=privateNotification(kind,lang);
+    for(const enabled of [false,undefined,"true",1]) assert.deepEqual(eventNotification(kind,lang,enabled,event),base);
+    const n=eventNotification(kind,lang,true,event);
+    assert.ok(n.title.startsWith(emoji) && n.body!==base.body && n.url===base.url);
+    assert.ok(!JSON.stringify(n).includes("secret"));
+  }
+  assert.deepEqual(eventNotification("sleep","no",true,"bad"),privateNotification("sleep","no"));
 });

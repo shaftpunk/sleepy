@@ -197,6 +197,7 @@ const da = {
     error: "Bleskiftet kunne ikke gemmes",
   },
   onsetReminder: {
+    title: "🌙 Snart sovetid",
     iphoneOnly: "Tilgængelig i iPhone-appen.",
     setting: "Giv besked før sandsynlig søvn",
     timing: "Valgfrit på denne iPhone for det valgte barn, ca. 10 minutter før sandsynlig søvn. Kræver tilladelse til notifikationer.",

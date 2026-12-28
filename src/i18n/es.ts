@@ -197,6 +197,7 @@ const es = {
     error: "No se ha podido guardar el cambio de pañal",
   },
   onsetReminder: {
+    title: "🌙 Se acerca la hora de dormir",
     iphoneOnly: "Disponible en la app para iPhone.",
     setting: "Avisarme antes del sueño probable",
     timing: "Opcional en este iPhone para el bebé seleccionado, unos 10 minutos antes del sueño probable. Requiere permiso de notificaciones.",

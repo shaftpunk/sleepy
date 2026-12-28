@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-release-ipa:
-    # Only rc/build-59 has approval for an internal-only TestFlight upload. Other RCs sign only.
+    # Only rc/build-60 has approval for an internal-only TestFlight upload. Other RCs sign only.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rc/')
     name: Build signed App Store IPA
     runs-on: macos-latest
@@ -266,7 +266,7 @@ jobs:
           </plist>
           PLIST
 
-          if [[ "$GITHUB_REF" == refs/heads/rc/build-59 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/rc/build-60 ]]; then
             plutil -insert testFlightInternalTestingOnly -bool YES "$RUNNER_TEMP/ExportOptions.plist"
           fi
           plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
@@ -340,7 +340,7 @@ jobs:
           retention-days: 14
 
       - name: Upload IPA to App Store Connect
-        if: inputs.upload_to_testflight && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/rc/build-59' && !inputs.live_activity_diagnostics))
+        if: inputs.upload_to_testflight && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/rc/build-60' && !inputs.live_activity_diagnostics))
         shell: bash
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -369,7 +369,7 @@ jobs:
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
       - name: Report TestFlight processing after successful upload
-        if: inputs.upload_to_testflight && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/rc/build-59' && !inputs.live_activity_diagnostics))
+        if: inputs.upload_to_testflight && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/rc/build-60' && !inputs.live_activity_diagnostics))
         continue-on-error: true
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

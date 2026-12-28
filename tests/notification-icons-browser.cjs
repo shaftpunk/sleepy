@@ -30,7 +30,7 @@ h('main',{className:'settings-page'},h(NotificationSettings,{userId:'synthetic-u
 DOM.createRoot(document.getElementById('root')).render(content);`;
 const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module">import RefreshRuntime from "/@react-refresh";RefreshRuntime.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;</script></head><body><div id="root"></div><script type="module" src="/__icons-fixture.js"></script></body></html>';
 function stub(name) {
-  if (name.endsWith('/lib/supabase.ts')) return `export const supabase={functions:{invoke:async (_, {body})=>({data:body.check?{authorized:true}:{...body,title:'Sleepy',language:'no',body:'Fixture',result:'authorized',timestamp:new Date().toISOString()}})}};`;
+  if (name.endsWith('/lib/supabase.ts')) return `export const supabase={from:()=>({select(){return this},eq(){return this},upsert(v){this.value=v;return this},single:async function(){return {data:this.value}},maybeSingle:async()=>({data:null})}),functions:{invoke:async (_, {body})=>({data:body.check?{authorized:true}:{...body,title:'Sleepy',language:'no',body:'Fixture',result:'authorized',timestamp:new Date().toISOString()}})}};`;
   if (name.endsWith('/AuthProvider.tsx')) return `export const useAuth=()=>({user:{id:'synthetic-user'}});`;
   if (name.endsWith('/pushService.ts')) return `export const hasPushSubscription=async()=>true,attributePushSubscription=async()=>{},enablePushNotifications=async()=>{},disablePushNotifications=async()=>{};`;
   if (name.endsWith('/nativePushService.ts')) return `export const nativePushInstallationProof=()=>({}),isNativeIOS=()=>true,nativePushState=()=> 'denied',subscribeNativePush=()=>()=>{};`;
@@ -62,6 +62,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
           await page.setViewportSize({ width: theme === 'light' ? 320 : 390, height: 844 });
           await visit(`lang=${lang}&theme=${theme}`);
           await page.waitForSelector('.notification-settings__card', { timeout: 10000 }).catch(error => { throw Error(error.message + '; component errors: ' + JSON.stringify(errors)); });
+          if (['no','en'].includes(lang)) {
+            const preview = page.getByRole('checkbox', {name: /Vis hendelser|Show events/});
+            await preview.check({timeout:5000});
+            assert.ok(await preview.isChecked());
+            await preview.uncheck();
+          }
           assert.ok(await page.locator('.notification-feature-icon').count() >= 5);
           assert.equal(await page.locator('.notification-feature-icon:not([aria-hidden="true"])').count(), 0);
           assert.equal(await page.locator('.notification-feature-icon:not([focusable="false"])').count(), 0);

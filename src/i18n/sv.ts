@@ -197,6 +197,7 @@ const sv = {
     error: "Kunde inte spara blöjbytet",
   },
   onsetReminder: {
+    title: "🌙 Snart sovdags",
     iphoneOnly: "Finns i iPhone-appen.",
     setting: "Påminn mig före trolig sömn",
     timing: "Valfritt på den här iPhonen för valt barn, cirka 10 minuter före trolig sömn. Kräver tillåtelse för notiser.",

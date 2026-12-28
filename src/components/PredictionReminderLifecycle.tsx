@@ -79,7 +79,7 @@ function EnabledReminder({ user, baby }: { user: string; baby: { id: string; bir
     void reconcileReminder(peak && anchor ? {
       event: [user, baby.id, anchor.id].join("."),
       peak: peak.peakTime, expires,
-      title: t("common.appName"),
+      title: t("onsetReminder.title"),
       body: t("onsetReminder.body"),
     } : null, isCurrent);
   }, [sessions, active, loading, user, baby, t, expires, generation, isSleepHistoryCurrent, sleepHistoryFreshness]);

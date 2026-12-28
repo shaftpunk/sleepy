@@ -197,6 +197,7 @@ const pl = {
     error: "Nie udało się zapisać zmiany pieluchy",
   },
   onsetReminder: {
+    title: "🌙 Zbliża się pora snu",
     iphoneOnly: "Dostępne w aplikacji na iPhone’a.",
     setting: "Powiadom przed prawdopodobnym snem",
     timing: "Opcjonalne na tym iPhonie dla wybranego dziecka, około 10 minut przed prawdopodobnym snem. Wymaga zgody na powiadomienia.",

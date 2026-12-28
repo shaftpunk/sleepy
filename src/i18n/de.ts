@@ -197,6 +197,7 @@ const de = {
     error: "Windelwechsel konnte nicht gespeichert werden",
   },
   onsetReminder: {
+    title: "🌙 Bald ist Schlafenszeit",
     iphoneOnly: "In der iPhone-App verfügbar.",
     setting: "Vor dem voraussichtlichen Schlaf erinnern",
     timing: "Optional auf diesem iPhone für das ausgewählte Baby, etwa 10 Minuten vor dem voraussichtlichen Schlaf. Erfordert die Erlaubnis für Mitteilungen.",
