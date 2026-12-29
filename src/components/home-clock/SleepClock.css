@@ -59,9 +59,7 @@
 .dial-range {font-size:14px;line-height:20px;color:var(--primary);margin-top:8px}
 .dial-range span {color:var(--arc-light)}
 .dial-shell {
-  /* Scale down on short screens without squeezing the clock labels in landscape. */
-  --usable-height: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  width:min(98vw, 442px, max(270px, var(--usable-height) * .47));
+  width:min(98vw, 442px, 100cqh);
   margin:0;
   left:50%;
   transform:translateX(-50%);
@@ -167,3 +165,71 @@
 .care-sheet .sleep-planner .sleep-planner-header {text-align:left}
 
 .home-dial .plan-open::before {content:"";position:absolute;inset:6px 0;background:var(--lavender-soft, var(--ui-control));border-radius:16px;z-index:-1}
+
+/* Budget the safe areas once. Intrinsic flex sizes keep extra controls,
+   enlarged text and errors in normal document flow, above the tab reserve. */
+:root[data-visual-theme="default"]:has(.clock-home) {
+  --head-space: calc(env(safe-area-inset-top, 0px) + clamp(3px, 4dvh - 26px, 12px));
+  /* Reserve extra room if the tab labels grow or wrap with enlarged text. */
+  --footer-space: calc(var(--tab-height) + var(--tab-offset) + max(0px, 4rem - 64px) + clamp(4px, 5dvh - 34px, 16px));
+  & body, & #root, & [data-theme], & .app-shell { min-height:100dvh; }
+  & .app-shell { padding-top: var(--head-space); }
+  & .dial-range { margin-top:12px; }
+  & .clock-home.home-minimal {
+    --density: comfortable;
+    min-height: calc(100dvh - var(--head-space) - var(--footer-space));
+  }
+}
+:root:not([data-visual-theme="default"]) .dial-space {
+  flex-basis:min(98vw,442px,max(270px,(100svh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * .47));
+}
+.home-dial { display:flex; flex-direction:column; flex:auto; }
+.dial-space {
+  flex: 1 0 max(220px, 13rem);
+  container-type:size;
+  display:grid;
+  grid-template-columns:100%;
+  align-items:center;
+}
+@media (max-height: 940px) {
+  :root[data-visual-theme="default"]:has(.clock-home) {
+    --tab-height: 56px;
+    & .clock-home.home-minimal {
+      --density: compact;
+      & .home-quick-actions { margin-top:6px; }
+      & .home-recent, & .settling-toggle { margin-top:0; }
+      & .home-recent-row { min-height:44px; padding-block:2px; }
+      & .activity-heading h2 {font-size:18px}
+    }
+  }
+}
+@media (max-height: 735px) {
+  :root[data-visual-theme="default"]:has(.clock-home) {
+    --tab-height:54px;
+    & .clock-home.home-minimal {
+      --density: ultra-compact;
+      & .dial-space { flex-basis:max(190px, 12rem); }
+      & .home-recent-list { display:flex; }
+      & .home-recent-list li { flex:1; min-width:0; border:0; }
+      & .home-recent-list li+li { border-left:1px solid var(--line); }
+      & .home-recent-row {
+        grid-template-columns:100%;
+        grid-template-areas:"label" "time" "detail";
+        text-align:center; padding:0 2px; line-height:1.2;
+      }
+      & .home-recent-icon { display:none; }
+      & .home-recent-time {justify-self:center}
+      & .home-recent-label {font-size:14px}
+      & .home-recent-detail {font-size:12px;overflow-wrap:anywhere}
+    }
+  }
+}
+@container (max-width: 265px) {
+  .dial-face text {font-size:20px}
+  :root [data-theme] .clock-home .dial-center {
+    gap:1px;font-size:13px;
+    & strong {font-size:16cqw}
+    & em,& small {font-size:12px;margin:0}
+    & .dial-fox {height:16cqw}
+  }
+}

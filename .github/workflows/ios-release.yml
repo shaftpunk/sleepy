@@ -7,6 +7,10 @@ on:
         description: Upload the verified build to App Store Connect after release approval
         type: boolean
         default: false
+      assign_internal_groups:
+        description: Add this TestFlight build to existing internal groups
+        type: boolean
+        default: false
       live_activity_diagnostics:
         description: Include temporary internal Live Activity diagnostics
         type: boolean
@@ -377,6 +381,7 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASSIGN_INTERNAL_GROUPS: ${{ inputs.assign_internal_groups }}
         run: node scripts/ios-apple-status.mjs check
 
       - name: Clean up signing materials

@@ -94,7 +94,7 @@ function mock(url) {
     export async function deleteDiaperChange(...args){window.__deletedDiaper=args;const index=daily.findIndex(row=>row.id===args[0]);if(index>=0)daily.splice(index,1);}
     export async function createDiaperChange(babyId,type,changedAt){window.__savedDiaper={id:"new",baby_id:babyId,type,changed_at:changedAt};daily.push(window.__savedDiaper);}
   `;
-  if (url === '/src/lib/supabase.ts') return `export const supabase={channel(){const channel={on(_type,_filter,callback){this.callback=callback;window.__timelineDiaperChanged=callback;return this;},subscribe(){return this;}};return channel;},removeChannel(channel){if(window.__timelineDiaperChanged===channel.callback)delete window.__timelineDiaperChanged;},from(table){return {select(){let baby,start;return {eq(_,id){baby=id;return this;},order(){return this;},async limit(){return {data:[],error:null};},gte(_,value){start=value;return this;},lt(_,end){window.__diaperCountQuery=[baby,start,end];return {count:5,error:null,order(){return this;},async range(){return {data:[],error:null};}};}};},insert(row){return {select(){return {async single(){if(table!=='diaper_changes')throw Error(table);window.__diaperRows??=[];window.__diaperRows.push(row);return {data:row,error:null};}};}};} };},auth:{onAuthStateChange:f=>{window.recovery=()=>f('PASSWORD_RECOVERY');return {data:{subscription:{unsubscribe(){}}}}},getUser:async()=>({data:{user:{id:'user'}}})}};`;
+  if (url === '/src/lib/supabase.ts') return `export const supabase={channel(){const channel={on(_type,_filter,callback){this.callback=callback;window.__timelineDiaperChanged=callback;return this;},subscribe(){return this;}};return channel;},removeChannel(channel){if(window.__timelineDiaperChanged===channel.callback)delete window.__timelineDiaperChanged;},from(table){return {select(){let baby,start;return {eq(_,id){baby=id;return this;},async maybeSingle(){return {data:null,error:null};},order(){return this;},async limit(){return {data:[],error:null};},gte(_,value){start=value;return this;},lt(_,end){window.__diaperCountQuery=[baby,start,end];return {count:5,error:null,order(){return this;},async range(){return {data:[],error:null};}};}};},insert(row){return {select(){return {async single(){if(table!=='diaper_changes')throw Error(table);window.__diaperRows??=[];window.__diaperRows.push(row);return {data:row,error:null};}};}};} };},auth:{onAuthStateChange:f=>{window.recovery=()=>f('PASSWORD_RECOVERY');return {data:{subscription:{unsubscribe(){}}}}},getUser:async()=>({data:{user:{id:'user'}}})}};`;
   if (url === '/src/services/sleepService.ts') return records + failure + `
     if(p.has('probability-fixture')){const at=(days,h,m=0)=>{const d=new Date();d.setDate(d.getDate()-days);d.setHours(h,m,0,0);return d.getTime()};const row=(start,end)=>({id:String(start),baby_id:'baby',starttime:iso(start),endtime:iso(end),durationminutes:(end-start)/60000,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,i)=>{const d=i+1;return [row(at(d+1,23,30),at(d,p.has("matched-week")&&d>=8?6:7)),row(at(d,d<=9?9:11,30),at(d,d<=9?10:12,30)),row(at(d,20),at(d,21))]}).flat());}
     if(p.has('next-sleep-fixture')&&!p.has('empty')){sleeps.splice(0,sleeps.length,...Array.from({length:12},(_,d)=>Array.from({length:6},(_,i)=>{const end=now-(d+1)*86400000-i*4*3600000;return {id:String(end),baby_id:'baby',starttime:iso(end-3600000),endtime:iso(end),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null}})).flat(),{id:'last',baby_id:'baby',starttime:iso(now-2*3600000),endtime:iso(now-3600000),durationminutes:60,sleep_type:'sleep',rate:'4',deleted_at:null});sleeps.sort((a,b)=>Date.parse(b.endtime)-Date.parse(a.endtime));}
@@ -155,7 +155,7 @@ async function main() {
     const metadata = path.join(root, 'node_modules/.vite/deps/_metadata.json');
     for (let n=0; n<150 && !fs.existsSync(metadata); n++) await new Promise(r=>setTimeout(r,100));
     browser = await chromium.launch({ headless: true, ...(process.env.SLEEPY_CHROMIUM_PATH ? { executablePath: process.env.SLEEPY_CHROMIUM_PATH } : {}) });
-    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(foxReview && {deviceScaleFactor:Number(process.env.FOX_DPR || 3)}),...(clockOnly && !foxReview && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
+    const page = await browser.newPage({timezoneId:'Europe/Oslo',...(settlingOnly && {reducedMotion:'reduce'}),...(foxReview && {deviceScaleFactor:Number(process.env.FOX_DPR || 3)}),...(clockOnly && !process.argv.includes("--adaptive") && !foxReview && !settlingOnly && {recordVideo:{dir:output,size:{width:390,height:844}}})});
     if (logOnly) await page.clock.setFixedTime(new Date('2026-11-21T18:00:00Z'));
     if (process.argv.includes('--sleep-insights')) await page.clock.setFixedTime(new Date('2026-11-23T08:00:00Z'));
     if(process.argv.includes('--sleep-wave-only')||process.argv.includes('--analysis-only'))await page.clock.install({time:new Date('2026-11-16T11:08:00Z')});
@@ -190,6 +190,12 @@ async function main() {
       if((settlingOnly || process.argv.includes('--restoration')) && u.pathname==='/src/lib/supabase.ts') body=require('./helpers/settling-layout.cjs').mock(body);
       if(process.argv.includes('--prediction-review') && u.pathname==='/src/lib/supabase.ts')body=require('./helpers/prediction-layout.cjs').mock(body);
       if(bandsReview)body=require('./helpers/bands-layout.cjs').mock(u,body);
+      if(process.argv.includes('--adaptive') && u.pathname.endsWith('/sleepService.ts'))
+        body=body.replace('getActiveSleep=async()=>','getActiveSleep=async()=>p.has("loading")?new Promise(()=>{}):');
+      if(process.argv.includes('--adaptive') && u.pathname.endsWith('.css')){
+        const response=await route.fetch();
+        return route.fulfill({response,body:(await response.text()).replace(/env\(safe-area-inset-(top|bottom)[^)]*\)/g,'var(--safe-$1,0px)')});
+      }
       if (body) {
         const hash = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.vite/deps/_metadata.json'), 'utf8')).browserHash;
         return route.fulfill({ contentType: 'application/javascript', body: body.replace(/(\/node_modules\/\.vite\/deps\/[^'"?]+\.js)(['"])/g, `$1?v=${hash}$2`) });
@@ -197,6 +203,7 @@ async function main() {
       return route.continue();
     });
     if(process.argv.includes('--restoration'))return await require('./helpers/restoration.cjs').check(page,base,output,errors);
+    if(process.argv.includes('--adaptive'))return await require('./helpers/adaptive.cjs')(page,base,errors);
     if(bandsReview)return await require("./helpers/bands-layout.cjs").check(page,base,output,errors);
     if(process.argv.includes("--prediction-review"))return await require("./helpers/prediction-layout.cjs").check(page,base,output,errors);
     if(settlingOnly) return await require('./helpers/settling-layout.cjs').check(page,base,output,errors);

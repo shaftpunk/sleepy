@@ -90,6 +90,7 @@ export default function SleepClock(props:Props) {
       <span> · {hour(dial.start)}–{cross && (sameDay(dial.end,now)?day:t("home.clockTomorrow"))}{cross?" ":""}{hour(dial.end)}</span>
       <button type="button" className="plan-open" disabled={loading||!babyId} aria-haspopup="dialog" onClick={()=>setSheet("plan")}>{t("sleepInsights.plan")} &rsaquo;</button>
     </div>
+    <div className="dial-space">
     <div className="dial-shell">
       <div className="dial-ambient"/>
       <svg viewBox="0 0 380 380" className="dial-face" fill="none" aria-label={range(dial.start,dial.end)}>
@@ -148,6 +149,7 @@ export default function SleepClock(props:Props) {
           {awake!=null?<small>{t("home.nextSleepAwake",{duration:duration((now-awake)/60000)})}</small>:<em>{t("home.logMissing")}</em>}
         </>}
       </button>
+    </div>
     </div>
     {active && props.took != null && <small className="settling-summary">{t("settling.took",{minutes:props.took < 1 ? "<1" : Math.round(props.took)})}</small>}
     <div className="dial-key">
