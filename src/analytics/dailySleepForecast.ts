@@ -52,6 +52,7 @@ export type DailySleepForecast = {
   predictedNaps: PredictedNap[];
   lastUpdated: number;
   diagnostics: {
+    activeWake?: number;
     scenarioDays: number;
     effectiveSampleSize: number;
     nextSleepAgreement: "agree" | "disagree" | "not-evaluated";
@@ -100,7 +101,7 @@ export const FORECAST_RULES = {
 
 type Episode = { startMs: number; endMs: number; minutes: number; night: boolean; napsSinceNight: number | null };
 type Weighted = { value: number; weight: number; day: string };
-type Scenario = { day: string; weight: number; naps: { onsetOffsetMin: number; durationMin: number }[]; ended: "night" | "incomplete" };
+type Scenario = { nightOffset?: number; day: string; weight: number; naps: { onsetOffsetMin: number; durationMin: number }[]; ended: "night" | "incomplete" };
 
 const MINUTE = 60000;
 
@@ -161,14 +162,15 @@ export function historicalScenarios(sessions: SleepSession[], now: number, ageDa
     const day = dayKeyOf(anchor.endMs);
     if ((best.get(day)?.weight ?? 0) >= weight) return;
     const naps: Scenario["naps"] = [];
+    let nightOffset: number | undefined;
     let ended: Scenario["ended"] = "incomplete", previousEnd = anchor.endMs;
     for (const event of all.slice(index + 1)) {
       if (!hasCoverage(previousEnd, event.startMs)) break;
-      if (event.night) { ended = "night"; break; }
+      if (event.night) { nightOffset = event.startMs - anchor.endMs; ended = "night"; break; }
       naps.push({ onsetOffsetMin: (event.startMs - anchor.endMs) / MINUTE, durationMin: event.minutes });
       previousEnd = event.endMs;
     }
-    best.set(day, { day, weight, naps, ended });
+    best.set(day, { day, weight, naps, ended, nightOffset });
   });
   return { scenarios: [...best.values()], last };
 }
@@ -505,6 +507,7 @@ function activeDaytimeForecast(sessions: SleepSession[], active: ActiveSleep, no
   const quantile = (rows: typeof scenarios, value: (s: typeof scenarios[number]) => number, q: number) => weightedQuantile(rows.map(s => ({ value: value(s), weight: s.weight, day: s.day })), q);
   const wakeLow = quantile(scenarios, s => s.wake, .1), wakeHigh = quantile(scenarios, s => s.wake, .9);
   if (wakeHigh - wakeLow > 90) return finish("duration-unknown");
+  diagnostics.activeWake = round5(start + quantile(scenarios, s => s.wake, .5) * MINUTE);
   let previousEnd = start + wakeHigh * MINUTE, width = Math.max(30 * MINUTE, (wakeHigh - wakeLow) * MINUTE);
   const midnight = new Date(startOfLocalDay(now)); midnight.setDate(midnight.getDate() + 1);
   for (let k = 0; k < FORECAST_RULES.maxRemainingDayNaps; k++) {
@@ -532,4 +535,19 @@ function activeDaytimeForecast(sessions: SleepSession[], active: ActiveSleep, no
     previousEnd = nap.wakeTime.typicalMs; width = onset.latestMs - onset.earliestMs + FORECAST_RULES.laterWidthGrowthMinutes * MINUTE;
   }
   return finish("horizon");
+}
+
+// Use only observed nights at the requested horizon. Missing logs are not bedtimes.
+export function bedtimeRange(sessions:SleepSession[],now:number,age:number|null,count:number) {
+  const {last,scenarios}=historicalScenarios(sessions,now,age);
+  if(!last) return;
+  const sum=(rows:Scenario[])=>rows.reduce((n,s)=>n+s.weight,0);
+  const sample=scenarios.filter(s=>s.naps.length===count && s.nightOffset!=null);
+  if(days(sample)<FORECAST_RULES.minScenarioDays || effective(sample)<FORECAST_RULES.minEffectiveEvidence ||
+    sum(sample)<FORECAST_RULES.continueShare*sum(scenarios)) return;
+  const at=(q:number)=>last.endMs+weightedQuantile(sample.map(s=>({day:s.day,weight:s.weight,value:s.nightOffset!})),q);
+  const mid=round5(at(.5));
+  if(mid<=now || !sameLocalDay(mid,now) || minutesSinceLocalMidnight(mid)<NIGHT_CONTEXT.activeNightFrom ||
+    at(.9)-at(.1)>FORECAST_RULES.maxOnsetWidthMinutes*MINUTE) return;
+  return atLeast({earliestMs:floor5(at(.1)),typicalMs:mid,latestMs:ceil5(at(.9))},30*MINUTE);
 }

@@ -1,3 +1,4 @@
+import WhatIf from "../../intelligence/WhatIf";
 import PlanDetails from "../../intelligence/PlanDetails";
 import { useFeatureAccess } from "../../entitlements/preview";
 ﻿import PlanPreview from "../PlanPreview";
@@ -68,6 +69,7 @@ export default function ClockPlan({
         <PlanPreview birth={birth} now={now} upgrade={false} />
       )}
       {canUse("advanced_analysis") && <PlanDetails key={babyId} sessions={sessions} active={active} now={minute} birth={birth} next={next} daily={daily}/>}
+      {canUse("advanced_analysis") && <WhatIf key={String(babyId)+active?.id} sessions={sessions} active={active} now={minute} birth={birth} next={next} daily={daily}/>}
       <DailySleepPlanner
         sessions={sessions}
         active={active}
