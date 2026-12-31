@@ -1,3 +1,4 @@
+import { usePending } from "../offline/usePending";
 import { useFeatureAccess, useFeatureLocked } from "../entitlements/preview";
 import { useId, useState, type ReactNode } from "react";
 
@@ -46,6 +47,7 @@ export default function SleepModal({
   onClose,
   onSaved,
 }: Props) {
+  const offline = usePending();
   const { t } = useTranslation();
   const canUse = useFeatureAccess();
   const locked = useFeatureLocked();
@@ -152,6 +154,13 @@ export default function SleepModal({
           ? String(rate)
           : null;
 
+      if (!navigator.onLine) {
+        if (active || (sleep && (!sleep.updated_at || sleep.baby_id!==currentBabyId))) throw Error("Revision");
+        await offline.enqueue(currentBabyId,{kind:"sleep",start:starttime,end:endtime,rate:rateValue,
+          edit:sleep?{id:sleep.id,updated:sleep.updated_at!}:undefined});
+        onClose();
+        return;
+      }
       if (sleep && active) {
         await updateActiveSleepStart(sleep, starttime);
       } else if (sleep) {

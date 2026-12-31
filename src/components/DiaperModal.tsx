@@ -1,3 +1,4 @@
+import { usePending } from "../offline/usePending";
 import "./DiaperModal.css";
 import { useId, useRef, useState } from "react";
 import { useModalAccessibility } from "../hooks/useModalAccessibility";
@@ -12,6 +13,7 @@ export default function DiaperModal({ babyId, change, allowDelete, initialTime, 
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const offline = usePending();
   const { t } = useTranslation();
   const titleId = useId();
   const busy = useRef(false);
@@ -34,6 +36,13 @@ export default function DiaperModal({ babyId, change, allowDelete, initialTime, 
         await deleteDiaperChange(change.id, babyId);
       } else if (type) {
         const changedAt = new Date(time).toISOString();
+        if (!navigator.onLine) {
+          if (change && change.baby_id!==babyId) throw Error("Scope");
+          await offline.enqueue(babyId,{kind:"diaper",type,at:changedAt,
+            edit:change?{id:change.id,at:change.changed_at,type:change.type}:undefined});
+          onClose();
+          return;
+        }
         if (change) await updateDiaperChange(change.id, babyId, type, changedAt);
         else await createDiaperChange(babyId, type, changedAt);
       }

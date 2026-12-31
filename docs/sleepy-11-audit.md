@@ -1,0 +1,11 @@
+# Sleepy 1.1 engineering log
+
+A · Based on 7206a52, including 6e6ed64 build 60, 9d2e743 private previews and localized preparation, 539d7eb notification forensics and earlier API work. Status-60 only changes Apple status tooling. Windows baseline with Node 24 and in-memory PGlite ran 647 tests in 71.3 s, 632 passed and 15 skipped. No secrets copied. Native release workflow permits internal upload only from rc/build-60.
+
+Home and ClockPlan already condition forecasts on age, logged wake, time awake, prior duration and weighted historical trajectories. The daily model abstains on weak support. Insights pages load existing history. Use the existing advanced_analysis and smart_insights policy, including preview and expiry semantics. Leave RevenueCat, reminder lifecycle, APNs, native timers and Shadow observer untouched.
+
+## Offline audit and privacy scope
+
+Start checks active and previous sleep before insertion. Stop uses idempotent end_sleep shared with native. Manual edits and feed/diaper commands normally require a server. Settling has separate recovery and stays separate. Fixed a console-only feeding failure. New free offline path requires a previously verified writable context, IndexedDB, Web Locks and Web Crypto. Only explicit offline submissions are queued. Online ambiguous failures stay visible for manual reconciliation. No automatic retry of a potentially committed mutation.
+
+Approved storage only for pending tracking. One AES-GCM ciphertext per scoped account, household and child, fresh IV, nonextractable key in IndexedDB, scope-bound authenticated data. Protects against casual inspection, not same-origin script compromise or device loss. No analytics copies. Save from Home in order after reconnect. Local wake closes an unsent start. Server stops use end_sleep. Recheck membership and account before replay, use stable insert UUIDs, guarded revisions for edits. Conflicts remain pending. Successful replay removes the entry. Discard requires confirmation. Explicit sign-out warns before clearing. Browser storage eviction, unverified cold starts, terminated app during commit, revoked credentials and concurrent insertion races require device QA. Offline delete and active-start edits are intentionally unsupported. Offline pending state is separate from the server timer and does not drive notifications.

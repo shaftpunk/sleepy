@@ -1,3 +1,4 @@
+import { usePending } from "../offline/usePending";
 import { useId, useState } from "react";
 
 import {
@@ -40,6 +41,7 @@ export default function FeedModal({
   onClose,
   onSaved,
 }: Props) {
+  const offline = usePending();
   const { t, lang } = useTranslation();
   const titleId = useId();
   const dialogRef = useModalAccessibility(onClose);
@@ -124,6 +126,12 @@ export default function FeedModal({
           new Date(time).toISOString(),
       };
 
+      if (!navigator.onLine) {
+        if (feed && (!feed.updated_at || feed.baby_id!==currentBabyId)) throw Error("Revision");
+        await offline.enqueue(currentBabyId,{kind:"feed",values,edit:feed?{id:feed.id,updated:feed.updated_at!}:undefined});
+        onClose();
+        return;
+      }
       if (feed) {
         await updateFeed(
           feed.id,
@@ -135,12 +143,8 @@ export default function FeedModal({
 
       await onSaved();
       onClose();
-    } catch (error) {
-      if (removing) setDeleteFailed(true);
-      console.error(
-        "Failed to save feeding:",
-        error,
-      );
+    } catch {
+      setDeleteFailed(true);
     } finally {
       setSaving(false);
     }
@@ -314,7 +318,7 @@ export default function FeedModal({
           onClick={() => { if (window.confirm(t("common.confirmDeleteFeed"))) void handleSave(true); }}>
           {t("common.deleteFeedingAria")}
         </button>}
-        {deleteFailed && <p className="form-error" role="alert">{t("errors.generic")}</p>}
+        {deleteFailed && <p className="form-error" role="alert">{t("settling.conflict")}</p>}
       </div>
     </div>
   );

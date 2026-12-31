@@ -1,3 +1,5 @@
+import PendingPanel from "../offline/PendingPanel";
+import { usePending } from "../offline/usePending";
 import {useQuestion} from "../useQuestion";
 import {Summary} from "../Breaks";
 import {episode} from "../episodes";
@@ -85,6 +87,7 @@ function offlineSleep(c: Command): SleepRecord {
 }
 
 function HomeActivity() {
+  const offline = usePending();
   const canUse = useFeatureAccess();
   const soundEnabled=useSoundStore(s=>s.enabled)
   const [soundFor,setSoundFor]=useState<string>()
@@ -340,6 +343,15 @@ function HomeActivity() {
       setUndo(null);
       setSaving(true);
 
+      if (!navigator.onLine && currentBabyId && !underway && !pending) {
+        const stamp = new Date(Date.now()-minutesAgo*60000).toISOString();
+        if (activeSleep && (activeSleep.baby_id!==currentBabyId || Date.parse(stamp)<=Date.parse(activeSleep.starttime)))
+          throw Error(t("errors.endTimeAfterStart"));
+        await offline.enqueue(currentBabyId,activeSleep ?
+          {kind:"wake",id:activeSleep.id,start:activeSleep.starttime,end:stamp} :
+          {kind:"sleep",start:stamp,end:null});
+        return true;
+      }
       if (activeSleep) {
         if (pending && pending.p_id === activeSleep.id) return changeSettling("wake", minutesAgo);
         await stopSleep(
@@ -397,6 +409,7 @@ function HomeActivity() {
 
   return <>
     {breaks.sheet}
+    <PendingPanel refresh={loadSleepData}/>
     <SleepClock gaps={breaks.rows} sessions={sessions} birth={currentBaby?.birth_date??""} summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
       edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />

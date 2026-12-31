@@ -1,3 +1,5 @@
+import { clearPending } from "../offline/queue";
+import { translate } from "../i18n";
 import { clearOtherAccounts } from "../settling/storage";
 import {
   createContext,
@@ -83,6 +85,8 @@ export function AuthProvider({
         authEventSeen = true;
         const nextUser = nextSession?.user.id ?? null;
         if (!nextSession || accountUser.current !== nextUser) {
+          if (_event==="SIGNED_OUT" && accountUser.current && !signingOut.current)
+            void clearPending(accountUser.current,()=>true).catch(()=>{});
           invalidateSessionWork();
           clearOtherAccounts(nextUser ?? undefined);
           useAppStore.getState().clearAccountState();
@@ -110,6 +114,8 @@ export function AuthProvider({
     signingOut.current = true;
     try {
       await prepareSignOut();
+      if (accountUser.current) await clearPending(accountUser.current,()=>confirm(
+        translate(useAppStore.getState().language,"settling.pending")+" "+translate(useAppStore.getState().language,"common.cancel")+"?"));
       const { error } = await supabase.auth.signOut();
       if (error) throw new Error(error.message);
       useAppStore.getState().clearAccountState();
