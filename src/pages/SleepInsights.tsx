@@ -1,3 +1,4 @@
+import Weekly from "../intelligence/Weekly";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { dayKeyOf } from "../analytics/time";
@@ -320,6 +321,7 @@ function SleepHistory({
             <p>{t("sleepInsights.method")}</p>
           </details>
         </section>
+        {canUse("smart_insights") && <Weekly key={babyId} sessions={sessions} active={active} now={now} birth={birth}/>}
         {changed && (
           <section className="sleep-insights-card comparison">
             <h2>{t("sleepInsights.continuity")}</h2>

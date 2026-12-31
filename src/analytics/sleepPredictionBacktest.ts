@@ -20,7 +20,7 @@ function summarize(samples: ErrorSample[]): Summary {
     windowCoverage: share(sample => sample.covered) };
 }
 
-/** Development-only. Replay at the first eligible wake-up on each completed date, using only
+/** Historical replay only. Replay at the first eligible wake-up on each completed date, using only
  * records completed at that point. Later events are used exclusively to score.
  */
 export function backtestSleepPredictions(sessions: SleepSession[], now: number, birthDate?: string | null) {
@@ -49,7 +49,7 @@ export function backtestSleepPredictions(sessions: SleepSession[], now: number, 
       ...forecast.predictedNaps.filter(nap => !nap.isNext).map(nap => ({ ...nap.onset, evidenceCount: nap.evidenceCount }))];
     for (const [offset, window] of windows.entries()) {
       const target = actual[index + 1 + offset], previous = actual[index + offset];
-      if (!target || target.startMs - previous.endMs > FORECAST_RULES.maxWakeGapMinutes * MINUTE) break;
+      if (!target || target.startMs <= checkpoint || target.startMs - previous.endMs > FORECAST_RULES.maxWakeGapMinutes * MINUTE) break;
       if (offset > 0 && (dayKeyOf(target.startMs) !== day || (target.endMs - target.startMs) / MINUTE >= FORECAST_RULES.nightMinutes ||
         (previous.endMs - previous.startMs) / MINUTE >= FORECAST_RULES.nightMinutes)) break;
       const samples = scores.get(offset + 1) ?? [];
