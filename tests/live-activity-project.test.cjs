@@ -32,7 +32,7 @@ test('both bundle IDs/version settings and Release profiles are target scoped', 
     for (const config of configurations(objects.PBXNativeTarget[id])) {
       const settings = config.buildSettings;
       assert.equal(settings.PRODUCT_BUNDLE_IDENTIFIER, isApp ? 'no.strandeconsulting.sleepy' : 'no.strandeconsulting.sleepy.widgets');
-      assert.equal(Number(settings.MARKETING_VERSION), 1); assert.equal(Number(settings.CURRENT_PROJECT_VERSION), 1);
+      assert.equal(Number(settings.MARKETING_VERSION), 1.1); assert.equal(Number(settings.CURRENT_PROJECT_VERSION), 1);
       assert.equal(settings.CODE_SIGN_ENTITLEMENTS, isApp ? 'App/App.entitlements' : undefined);
       if (config.name === 'Release') assert.equal(clean(settings.PROVISIONING_PROFILE_SPECIFIER), isApp ? '$(SLEEPY_PROVISIONING_PROFILE_SPECIFIER)' : '$(SLEEPY_WIDGET_PROVISIONING_PROFILE_SPECIFIER)');
     }

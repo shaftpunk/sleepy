@@ -29,15 +29,19 @@ const app = apps[0].id
 if (!/^[1-9][0-9]{7,11}$/.test(app)) throw Error('Unexpected app identity')
 console.log('App Store Connect Apple ID for no.strandeconsulting.sleepy: '+app)
 const builds = n => read('builds?filter[app]='+app+'&filter[version]='+n+
-  '&filter[preReleaseVersion.version]=1.0&filter[preReleaseVersion.platform]=IOS')
+  '&filter[preReleaseVersion.version]=1.1&filter[preReleaseVersion.platform]=IOS')
 if (process.argv[2]==='reserve') {
-  const uploads = await read('apps/'+app+'/buildUploads?filter[cfBundleShortVersionString]=1.0&filter[platform]=IOS&limit=200')
-  const existing = await read('builds?filter[app]='+app+'&filter[preReleaseVersion.version]=1.0&filter[preReleaseVersion.platform]=IOS&limit=200')
-  const numbers = uploads.map(row=>Number(row.attributes.cfBundleVersion)).concat(existing.map(row=>Number(row.attributes.version)))
+  // Keep build numbers increasing across the submitted and new release trains.
+  const numbers = []
+  for (const version of ['1.0', '1.1']) {
+    const uploads = await read('apps/'+app+'/buildUploads?filter[cfBundleShortVersionString]='+version+'&filter[platform]=IOS&limit=200')
+    const existing = await read('builds?filter[app]='+app+'&filter[preReleaseVersion.version]='+version+'&filter[preReleaseVersion.platform]=IOS&limit=200')
+    numbers.push(...uploads.map(row=>Number(row.attributes.cfBundleVersion)), ...existing.map(row=>Number(row.attributes.version)))
+  }
   if (!numbers.every(Number.isSafeInteger)) throw Error('Unexpected iOS build numbering')
   const next = Math.max(0,...numbers)+1
   if (next<48 || (await builds(next)).length) throw Error('Cannot verify next build number')
-  console.log('Production 1.0 build '+next+' available')
+  console.log('Production 1.1 build '+next+' available')
   appendFileSync(env.GITHUB_ENV,'SLEEPY_BUILD_NUMBER='+next+'\n')
 } else {
   const n = env.SLEEPY_BUILD_NUMBER

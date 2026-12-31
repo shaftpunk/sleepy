@@ -7,6 +7,10 @@ on:
         description: Upload the verified build to App Store Connect after release approval
         type: boolean
         default: false
+      internal_only:
+        description: Restrict the exported build to internal TestFlight testers
+        type: boolean
+        default: true
       assign_internal_groups:
         description: Add this TestFlight build to existing internal groups
         type: boolean
@@ -229,16 +233,16 @@ jobs:
           readonly ARCHIVE_INFO_PLIST="$ARCHIVE_APP_PATH/Info.plist"
           test -d "$ARCHIVE_APP_PATH"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ARCHIVE_INFO_PLIST")" = "no.strandeconsulting.sleepy"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ARCHIVE_INFO_PLIST")" = "1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ARCHIVE_INFO_PLIST")" = "1.1"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ARCHIVE_INFO_PLIST")" = "$SLEEPY_BUILD_NUMBER"
           readonly WIDGET_PATH="$ARCHIVE_APP_PATH/PlugIns/SleepyWidgets.appex"
           test -d "$WIDGET_PATH"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "no.strandeconsulting.sleepy.widgets"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.1"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
           python3 scripts/verify-ios-signing.py "$ARCHIVE_APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
-          printf 'Archive version: 1.0\n'
+          printf 'Archive version: 1.1\n'
           printf 'Archive build number: %s\n' "$SLEEPY_BUILD_NUMBER"
 
       - name: Create App Store export options
@@ -272,7 +276,7 @@ jobs:
           </plist>
           PLIST
 
-          if [[ "$GITHUB_REF" == refs/heads/rc/build-60 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/rc/build-60 || "${{ inputs.internal_only }}" == true ]]; then
             plutil -insert testFlightInternalTestingOnly -bool YES "$RUNNER_TEMP/ExportOptions.plist"
           fi
           plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
@@ -309,13 +313,13 @@ jobs:
           readonly APP_PATH="$IPA_ROOT/Payload/App.app"
           test -d "$APP_PATH"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")" = "$BUNDLE_ID"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")" = "1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")" = "1.1"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           readonly WIDGET_PATH="$APP_PATH/PlugIns/SleepyWidgets.appex"
           test -d "$WIDGET_PATH"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WIDGET_PATH/Info.plist")" = "no.strandeconsulting.sleepy.widgets"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WIDGET_PATH/Info.plist")" = "1.1"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WIDGET_PATH/Info.plist")" = "$SLEEPY_BUILD_NUMBER"
           codesign --verify --strict "$WIDGET_PATH"
           python3 scripts/verify-ios-signing.py "$APP_PATH" "$WIDGET_PATH" "$BUNDLE_ID"
@@ -324,7 +328,7 @@ jobs:
             | grep -E 'Identifier=|TeamIdentifier=|Authority=Apple Distribution' || true)"
           test -n "$SIGNING_SUMMARY"
           printf '%s\n' "$SIGNING_SUMMARY"
-          printf 'IPA version: 1.0\n'
+          printf 'IPA version: 1.1\n'
           printf 'IPA build number: %s\n' "$SLEEPY_BUILD_NUMBER"
           printf 'Verified signed IPA: %s\n' "$(basename "$IPA_PATH")"
 
