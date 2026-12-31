@@ -8,14 +8,15 @@ import { dayKeyOf, median } from "./time";
 import type { SleepSession } from "./types";
 
 const MINUTE = 60000;
-type ErrorSample = { error: number; covered: boolean };
-type Summary = { evaluated: number; medianAbsoluteError: number | null; within15: number | null; within30: number | null; windowCoverage: number | null };
+type ErrorSample = { signed:number; error: number; covered: boolean };
+type Summary = { meanAbsoluteError:number|null;bias:number|null;evaluated: number; medianAbsoluteError: number | null; within15: number | null; within30: number | null; windowCoverage: number | null };
 
 function summarize(samples: ErrorSample[]): Summary {
   const evaluated = samples.length;
   const share = (predicate: (sample: ErrorSample) => boolean) =>
     evaluated ? samples.filter(predicate).length / evaluated : null;
-  return { evaluated, medianAbsoluteError: evaluated ? median(samples.map(sample => sample.error)) : null,
+  const mean=(k:"error"|"signed")=>evaluated?samples.reduce((sum,s)=>sum+s[k],0)/evaluated:null;
+  return { meanAbsoluteError:mean("error"),bias:mean("signed"), evaluated, medianAbsoluteError: evaluated ? median(samples.map(sample => sample.error)) : null,
     within15: share(sample => sample.error <= 15), within30: share(sample => sample.error <= 30),
     windowCoverage: share(sample => sample.covered) };
 }
@@ -60,7 +61,7 @@ export function backtestSleepPredictions(sessions: SleepSession[], now: number, 
       });
       const outcome = snapshot && evaluatePrediction(snapshot, target.startMs);
       if (!outcome) continue;
-      samples.push({ error: outcome.absoluteErrorMinutes, covered: outcome.insideWindow });
+      samples.push({ signed:(window.typicalMs-target.startMs)/MINUTE,error: outcome.absoluteErrorMinutes, covered: outcome.insideWindow });
       scores.set(offset + 1, samples);
     }
   }

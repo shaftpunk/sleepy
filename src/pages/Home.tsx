@@ -409,7 +409,7 @@ function HomeActivity() {
 
   return <>
     {breaks.sheet}
-    <PendingPanel refresh={loadSleepData}/>
+    <PendingPanel refresh={kind=>kind==="feed"?loadFeedData():kind==="diaper"?loadDiaperData():loadSleepData()}/>
     <SleepClock gaps={breaks.rows} sessions={sessions} birth={currentBaby?.birth_date??""} summary={id=>{const item=episode(breaks.rows,id);return item?<Summary item={item}/>:null}} settlingSince={since} took={took} adjust={() => setAdjust(underway?.id)} now={now} babyId={currentBabyId} rows={sleepRows} latest={lastSleep} sleeping={activeSleep}
       loading={loading} next={nextSleep} daily={dayForecast} current={isSleepHistoryCurrent() && !activeSleep && !active}
       edit={row => { if (row.id !== pending?.p_id) setEditingSleep(row); }} add={() => setAddingSleep(true)} />

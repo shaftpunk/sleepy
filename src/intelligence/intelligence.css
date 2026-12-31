@@ -1,9 +1,82 @@
-.si {box-sizing:border-box; min-width:0; max-width:100%; text-align:start; font:inherit; color:inherit; line-height:1.5; overflow-wrap:anywhere; padding:.75rem .9rem; margin:.6rem 0; border-radius:1.1rem; background:color-mix(in srgb,currentColor 6%,transparent)}
-.si summary {cursor:pointer; font-weight:650; padding-block:.65rem; min-height:44px; box-sizing:border-box}
-.si :is(select,input,button){font:inherit;box-sizing:border-box;width:100%;max-width:100%;min-height:44px;border-radius:.75rem}
-.si select,.si input[type=time]{color:inherit;background:transparent;border:1px solid currentColor;padding:.4rem}
-.si option{color:CanvasText;background:Canvas}
-.si label {display:block;margin-block:.7rem}
-.si p {margin:.55rem 0}
-.si :focus-visible {outline:2px solid currentColor;outline-offset:2px}
-.si output{display:block;font-variant-numeric:tabular-nums}
+.si input[type="range"] {
+  accent-color: #9772ce;
+}
+.si summary::marker {
+  color: #9772ce;
+}
+.si {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 0.75rem 0.9rem;
+  margin: 0.6rem 0;
+  border-radius: 1.1rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.si summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 0.65rem;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.si :is(select, input, button) {
+  font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 0.75rem;
+}
+.si select,
+.si input[type="time"] {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: 0.4rem;
+}
+.si option {
+  color: CanvasText;
+  background: Canvas;
+}
+.si label {
+  display: block;
+  margin-block: 0.7rem;
+}
+.si p {
+  margin: 0.55rem 0;
+}
+.si :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.si output {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.si output {
+  margin-top: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.si-slot {
+  display: inline-block;
+  white-space: nowrap;
+  margin: 0.15rem 0.3rem 0.15rem 0;
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, #9772ce 16%, transparent);
+}
+.si .si-bed {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.si output[aria-busy="true"] {
+  opacity: 0.75;
+}

@@ -1,0 +1,73 @@
+import type { Language } from "../i18n";
+export const metrics = {
+  en: {
+    mae: "Mean absolute error",
+    bias: "Mean bias",
+    usual: "Typical bedtime",
+    logged: "Days with enough records",
+    after: "After the change",
+  },
+  no: {
+    mae: "Gjennomsnittlig absolutt feil",
+    bias: "Gjennomsnittlig avvik",
+    usual: "Vanlig leggetid",
+    logged: "Dager med nok registreringer",
+    after: "Etter endringen",
+  },
+  da: {
+    mae: "Gennemsnitlig absolut fejl",
+    bias: "Gennemsnitlig afvigelse",
+    usual: "Typisk sengetid",
+    logged: "Dage med nok registreringer",
+    after: "Efter ændringen",
+  },
+  sv: {
+    mae: "Genomsnittligt absolutfel",
+    bias: "Genomsnittlig avvikelse",
+    usual: "Vanlig läggtid",
+    logged: "Dagar med tillräckliga uppgifter",
+    after: "Efter ändringen",
+  },
+  fi: {
+    mae: "Keskimääräinen absoluuttinen virhe",
+    bias: "Keskipoikkeama",
+    usual: "Tavallinen nukkumaanmenoaika",
+    logged: "Riittävästi kirjattuja päiviä",
+    after: "Muutoksen jälkeen",
+  },
+  de: {
+    mae: "Mittlerer absoluter Fehler",
+    bias: "Mittlere Abweichung",
+    usual: "Übliche Schlafenszeit",
+    logged: "Tage mit genügend Einträgen",
+    after: "Nach der Änderung",
+  },
+  es: {
+    mae: "Error absoluto medio",
+    bias: "Sesgo medio",
+    usual: "Hora habitual de dormir",
+    logged: "Días con registros suficientes",
+    after: "Después del cambio",
+  },
+  fr: {
+    mae: "Erreur absolue moyenne",
+    bias: "Biais moyen",
+    usual: "Heure habituelle du coucher",
+    logged: "Jours suffisamment renseignés",
+    after: "Après le changement",
+  },
+  it: {
+    mae: "Errore assoluto medio",
+    bias: "Scostamento medio",
+    usual: "Orario abituale della nanna",
+    logged: "Giorni con dati sufficienti",
+    after: "Dopo la modifica",
+  },
+  pl: {
+    mae: "Średni błąd bezwzględny",
+    bias: "Średnie odchylenie",
+    usual: "Zwykła pora snu",
+    logged: "Dni z wystarczającą liczbą wpisów",
+    after: "Po zmianie",
+  },
+} satisfies Record<Language, Record<string, string>>;

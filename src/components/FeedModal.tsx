@@ -82,7 +82,7 @@ export default function FeedModal({
   const [saving, setSaving] =
     useState(false);
 
-  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   async function handleSave(removing = false) {
     if (saving) return;
@@ -96,7 +96,7 @@ export default function FeedModal({
     try {
       setSaving(true);
 
-      setDeleteFailed(false);
+      setSaveFailed(false);
       if (removing && feed) {
         await deleteFeed(feed.id);
         await onSaved();
@@ -144,7 +144,7 @@ export default function FeedModal({
       await onSaved();
       onClose();
     } catch {
-      setDeleteFailed(true);
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }
@@ -318,7 +318,7 @@ export default function FeedModal({
           onClick={() => { if (window.confirm(t("common.confirmDeleteFeed"))) void handleSave(true); }}>
           {t("common.deleteFeedingAria")}
         </button>}
-        {deleteFailed && <p className="form-error" role="alert">{t("settling.conflict")}</p>}
+        {saveFailed && <p className="form-error" role="alert">{t("settling.conflict")}</p>}
       </div>
     </div>
   );

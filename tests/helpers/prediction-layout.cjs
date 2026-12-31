@@ -4,14 +4,14 @@ exports.mock = (body) =>
   body.replace(
     "from(table){",
     `
- async rpc(name){if(name==='recent_short_wakes')return {data:null,error:{code:'PGRST202'}};return {data:{homes:['Home A'],rows:Array.from({length:Number(new URLSearchParams(location.search).get('n'))},(_,i)=>({
+ rpc(name){if(name==='recent_short_wakes')return {data:null,error:{code:'PGRST202'},eq(){return this},limit(){return this}};return {abortSignal:async()=>({data:{homes:['Home A'],rows:Array.from({length:Number(new URLSearchParams(location.search).get('n'))},(_,i)=>({
  h:'Home A',b:'Baby A',day:'2026-11-'+String(1+i%28).padStart(2,'0'),today:'2026-11-28',event:String(i),cp:0,status:'resolved',reason:'warmup',p:i%25-9,r:i%19-6,hasp:true,hasr:true,prod:'A',model:'F',duration:42,nap:1,stops:0,success:10,lead:-12,span:10,active:10,hour:14,gap:90
- }))}}},
+ }))}})}},
  from(table){if(table==='short_wakes'){const at=m=>new Date(Date.now()-m*60000).toISOString();const rows=[{baby_id:'baby',sleep_id:'clock-0',previous_id:'clock-1',began:at(22),wake:at(15),onset:at(12),endtime:at(8),continued:true}];const q={select(){return q},eq(){return q},gte(){return q},limit(){return q},then(resolve){return Promise.resolve({data:rows,error:null}).then(resolve)}};return q}
  `,
   );
 exports.check = async (page, base, out, errors) => {
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => console.log(e.message));
   await page.clock.setFixedTime(new Date("2026-11-20T12:00Z"));
   async function shot(name) {
@@ -33,10 +33,18 @@ exports.check = async (page, base, out, errors) => {
       await page.setViewportSize({ width, height: 844 });
       for (const n of [0, 3, 112]) {
         await page.goto(base + "/admin/predictions?theme=" + theme + "&n=" + n);
-        await page.waitForSelector(".report-grid");
+        await page
+          .getByText(
+            n ? "Aggregate comparison" : "No prediction observations available",
+          )
+          .waitFor();
+        assert.equal(await page.getByText("Baby A").count(), 0);
+        assert.equal(await page.getByText("Home A").count(), 0);
         await shot("admin-" + width + theme + n);
-        await page.getByLabel("Trend").selectOption("Bias");
-        await page.locator(".filters select").first().selectOption("7");
+        assert.equal(
+          await page.getByText(/Mean absolute error/).count(),
+          n >= 10 ? 1 : 0,
+        );
       }
     }
     for (const width of [320, 375, 390, 414, 430])

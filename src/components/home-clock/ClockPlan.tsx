@@ -1,7 +1,7 @@
 import WhatIf from "../../intelligence/WhatIf";
 import PlanDetails from "../../intelligence/PlanDetails";
 import { useFeatureAccess } from "../../entitlements/preview";
-﻿import PlanPreview from "../PlanPreview";
+import PlanPreview from "../PlanPreview";
 import { useMemo } from "react";
 import type { ClockInput } from "./sleepClockModel";
 import type { SleepSession } from "../../analytics/types";

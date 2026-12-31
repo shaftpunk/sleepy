@@ -1,6 +1,6 @@
 import { useSettlingDelivery } from "./settling/useSettling";
 import PredictionReminderLifecycle from "./components/PredictionReminderLifecycle";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -22,6 +22,21 @@ import NativePushNavigation from "./components/NativePushNavigation";
 import NativeSoundLifecycle from "./components/NativeSoundLifecycle";
 import SleepLiveActivityLifecycle from "./components/SleepLiveActivityLifecycle";
 import HouseholdContextSelector from "./households/HouseholdContextSelector";
+
+class PredictionBoundary extends Component<{ children: React.ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <main className="empty-card" role="alert">
+        <p>Prediction statistics could not be displayed. A script failed or this version is out of date.</p>
+        <button onClick={() => window.location.reload()}>Reload page</button>
+      </main>
+    ) : this.props.children;
+  }
+}
 
 const Predictions = lazy(() => import("./pages/Predictions"));
 const Home = lazy(() => import("./pages/Home"));
@@ -93,7 +108,7 @@ function App() {
           <ShellHouseholdSelector />
           <Suspense fallback={<div className="empty-card">{t("common.loading")}</div>}>
             <Routes>
-              <Route path="/admin/predictions" element={<Predictions />} />
+              <Route path="/admin/predictions" element={<PredictionBoundary><Predictions /></PredictionBoundary>} />
               <Route path="/" element={<Home />} />
               <Route path="/log" element={<History />} />
               <Route path="/log/insights" element={<SleepInsights />} />
