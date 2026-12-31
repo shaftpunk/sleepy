@@ -1,3 +1,5 @@
+import PlanDetails from "../../intelligence/PlanDetails";
+import { useFeatureAccess } from "../../entitlements/preview";
 ﻿import PlanPreview from "../PlanPreview";
 import { useMemo } from "react";
 import type { ClockInput } from "./sleepClockModel";
@@ -25,6 +27,7 @@ export default function ClockPlan({
   gaps,
 }: Props) {
   const { t } = useTranslation();
+  const canUse = useFeatureAccess();
   const minute = Math.ceil(now / 60000) * 60000;
   const active = useMemo(
     () =>
@@ -64,6 +67,7 @@ export default function ClockPlan({
       {!active && next.status !== "ready" && (
         <PlanPreview birth={birth} now={now} upgrade={false} />
       )}
+      {canUse("advanced_analysis") && <PlanDetails key={babyId} sessions={sessions} active={active} now={minute} birth={birth} next={next} daily={daily}/>}
       <DailySleepPlanner
         sessions={sessions}
         active={active}
